@@ -54,6 +54,7 @@ describe('restrictions hold only the rule itself', () => {
     ['a rule under a heading', '## Rules\nDo not use max().', ['Do not use max().']],
     ['a rule inside a comment', 'Fix it.\nx = 1\n# do not touch Dana\'s part\nprint(x)', []],
     ['program text that reads like a rule', 'What is printed?\nprint("you must not pass")\nString s = "do not enter";', []],
+    ['a definition followed by a rule', 'n = number of values. You must not sort them.', ['You must not sort them.']],
     ['a fence that never closes', 'Read n.\n```python\n# you must not share this', []],
     ['words in other scripts', 'Lösung für Übung 3\nDo not use sum().', ['Do not use sum().']],
   ])('%s', (_, text, rules) => { expect(restrictionsOf(text).split('\n').filter(Boolean)).toEqual(rules); });
