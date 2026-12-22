@@ -94,6 +94,33 @@ test('files upload one at a time as raw bytes, with errors kept per file and ret
   expect(client.getState().materials.map((m) => m.id)).toEqual(['mat-2', 'mat-3']);
 });
 
+test('retrying a source the server could not read asks it to read again, then polls', async () => {
+  const failed = material({ status: 'failed', error: 'Could not read.', items: [] });
+  const client = await open([failed, material({ id: 'mat-ok' })]);
+  routes.POST = () => refused('MATERIAL_REJECTED');
+  await expect(client.retry('mat-1')).resolves.toBeUndefined();
+  expect(client.getState()).toMatchObject({ error: 'MATERIAL_REJECTED message', materials: [{ status: 'failed' }, { id: 'mat-ok' }] });
+
+  let finish;
+  routes.POST = () => new Promise((resolve) => { finish = resolve; });
+  const done = client.retry('mat-1');
+  await client.retry('mat-1'); // a second click while the request is on its way
+  expect(count('POST')).toBe(2);
+  expect(calls.at(-1)).toMatchObject({ url: '/api/rooms/room-1/materials/mat-1/reparse', body: undefined });
+  finish(reply(material({ status: 'queued', items: [] }), 202));
+  await done;
+  expect(client.getState()).toMatchObject({ error: null, materials: [{ status: 'queued' }, { id: 'mat-ok' }] });
+
+  routes.GET = view([material({ status: 'done' })]);
+  await vi.advanceTimersByTimeAsync(POLL_MS);
+  expect(client.getState().materials[0].status).toBe('done');
+
+  // Only failed sources are read again, and unknown IDs do nothing.
+  await client.retry('mat-1');
+  await client.retry('nothing');
+  expect(count('POST')).toBe(2);
+});
+
 test('limits are enforced before anything is sent', async () => {
   const client = await open();
   await client.addFiles(Array.from({ length: LIMITS.materialsPerBatch + 1 }, (_, i) => file(`${i}.txt`)));

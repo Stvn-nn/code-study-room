@@ -33,6 +33,7 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
   let counter = 0;
   const queue = [];
   const files = new Map(); // upload id -> { name, body, controller }
+  const rereading = new Set(); // failed materials with a reparse request on its way
 
   function set(patch) {
     state = { ...state, ...patch };
@@ -197,6 +198,26 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     return pack;
   }
 
+  // The server still has the file, so a source that failed to read is read again rather than resent.
+  async function reparseMaterial(id) {
+    if (rereading.has(id) || !state.materials.some((m) => m.id === id && m.status === 'failed')) return;
+    rereading.add(id);
+    const started = epoch;
+    set({ error: null });
+    try {
+      const material = await request(`/materials/${encodeURIComponent(id)}/reparse`, { method: 'POST', schema: MaterialSchema });
+      if (started === epoch) {
+        version += 1;
+        set({ materials: upsert(state.materials, material) });
+        schedulePoll();
+      }
+    } catch (error) {
+      if (started === epoch) set({ error: error.message });
+    } finally {
+      rereading.delete(id);
+    }
+  }
+
   const itemPath = (id) => `/items/${encodeURIComponent(id)}`;
   const packPath = (id) => `/packs/${encodeURIComponent(id)}`;
 
@@ -234,10 +255,13 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       return addFiles([new File([text], name, { type: 'text/plain' })]);
     },
 
-    retry(uploadId) {
-      const item = files.get(uploadId);
+    /** A failed upload is sent again. A source the server could not read is read again. */
+    retry(id) {
+      const item = files.get(id);
+      if (!item) return reparseMaterial(id);
+      const uploadId = id;
       const upload = state.uploads.find((u) => u.id === uploadId);
-      if (!item || upload?.status !== 'failed') return Promise.resolve();
+      if (upload?.status !== 'failed') return Promise.resolve();
       const error = refusal(item.body);
       if (error) {
         setUpload(uploadId, { error });
