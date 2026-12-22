@@ -11,6 +11,11 @@ import { createContent, loadUnits } from './content.js';
 import { createFeedbackEngine } from './feedbackEngine.js';
 import { createLogger } from './logger.js';
 import { createRetriever } from './materials/knowledgeRetriever.js';
+import { createMaterialParser } from './materials/materialParser.js';
+import { createMaterialStore } from './materials/materialStore.js';
+import { createProblemGenerator } from './materials/problemGenerator.js';
+import { createProblemValidator } from './materials/problemValidator.js';
+import { createMaterialRoutes } from './materials/routes.js';
 import { createRateLimiter } from './rateLimiter.js';
 import { readJsonBody, sendError, sendJson } from './requests.js';
 import { createRoomGateway } from './roomGateway.js';
@@ -58,17 +63,24 @@ export function createApp({
   const retriever = createRetriever(units);
   const submissions = createSubmissionStore({ now });
   const feedback = createFeedbackEngine({ retriever, newId: randomUUID });
-  const gateway = createRoomGateway({
-    content, runner, feedback, submissions, timings, limits, now, logger, publicOrigin: config.publicOrigin,
+  const parser = createMaterialParser({ env, wallMs: timings.parserWallMs, logger });
+  const generator = createProblemGenerator({ env, fetchImpl, requestMs: timings.aiRequestMs, logger });
+  const materials = createMaterialStore({
+    content, retriever, parser, generator, validator: createProblemValidator({ runner }), uploadsEnabled: config.uploadsEnabled, limits, logger,
   });
+  const gateway = createRoomGateway({
+    content, runner, feedback, submissions, materials, timings, limits, now, logger, publicOrigin: config.publicOrigin,
+  });
+  const materialRoutes = createMaterialRoutes({ store: materials, gateway, limits, now });
   const sessions = createSessions({ now, inUse: gateway.hasSession, secure: config.production });
   const sessionLimit = createRateLimiter({ perMinute: SESSIONS_PER_ADDRESS, now });
   const serveFile = createStaticFiles(clientDir);
   const headers = securityHeaders(config);
   const publicConfig = {
     runner: { configured: runner.configured, languages: LANGUAGES.filter((l) => runner.languages.includes(l)) },
-    ai: { review: false, generate: false },
-    uploads: { enabled: false, ocr: commandOnPath('tesseract', env) },
+    // A generated question must be checked in the sandbox, so writing one needs both services.
+    ai: { review: generator.configured, generate: generator.configured && runner.configured },
+    uploads: { enabled: config.uploadsEnabled, ocr: commandOnPath('tesseract', env) },
     loopbackOnly: config.loopbackOnly,
   };
 
@@ -83,6 +95,7 @@ export function createApp({
       if (!cookie) throw new RoomError('RATE_LIMITED');
       return sendJson(response, { ok: true }, 200, { 'Set-Cookie': cookie });
     }
+    if (url.pathname.startsWith('/api/rooms/')) return materialRoutes(request, response, url, sessions.find(request));
     throw new RoomError('NOT_FOUND');
   }
 
@@ -146,6 +159,8 @@ export function createApp({
       stopping ??= new Promise((resolve) => {
         clearInterval(housekeeping);
         gateway.close();
+        materials.close();
+        parser.close();
         runner.close();
         if (!server.listening) { resolve(); return; }
         const force = setTimeout(() => {

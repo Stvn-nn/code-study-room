@@ -24,7 +24,7 @@ const remember = (map, id, value, limit) => {
 };
 
 export function createRoomGateway({
-  content, runner, feedback, submissions, materials = null, timings, limits, now = Date.now, logger, publicOrigin = null,
+  content, runner, feedback, submissions, materials, timings, limits, now = Date.now, logger, publicOrigin = null,
 }) {
   const rooms = new Map();
   const codes = new Map(); // code -> roomId
@@ -165,7 +165,7 @@ export function createRoomGateway({
     }
     submissions.deleteRoom(room.id);
     feedback.deleteRoom(room.id);
-    materials?.deleteRoom(room.id);
+    materials.deleteRoom(room.id);
   }
 
   /* ------------------------------------------------- connections and leases */
@@ -355,7 +355,7 @@ export function createRoomGateway({
   function changeSession({ room, participant, message }) {
     let payload = message.payload;
     if (message.type === 'session.publishSet') {
-      if (!materials) throw new RoomError('NOT_FOUND');
+
       // Copies approved text only. Later edits or deletions of the private pack do not reach it.
       payload = { set: { ...materials.approvedSet(room.id, payload.packId), id: randomUUID() } };
     }
