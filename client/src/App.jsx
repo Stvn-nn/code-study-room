@@ -117,9 +117,9 @@ export default function App({ createClient = createRoomClient, createMaterials =
         </span>
         {room && !room.solo && roster && (
           // The roster itself is far down the page on narrow screens, so its count is also here.
-          <a href="#participants" className="csr-btn csr-btn-quiet lg:hidden">
+          <a href="#participants" className="csr-btn csr-btn-quiet lg:hidden" aria-label={`${roster.activeCount} active, go to participants`}>
             <span className={`csr-dot ${connection.status === 'live' ? 'csr-dot-active' : 'csr-dot-stale'}`} aria-hidden="true" />
-            <span>{roster.activeCount} active<span className="sr-only">, go to participants</span></span>
+            {roster.activeCount} active
           </a>
         )}
         {session && <Timer endsAt={session.timerEndsAt} offset={state.clockOffset} />}
