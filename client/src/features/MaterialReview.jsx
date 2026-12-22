@@ -72,22 +72,22 @@ function ItemReview({
     drafts.flush(key);
   };
 
-  const act = async (name, action, { save = true } = {}) => {
+  const act = async (name, action) => {
     if (pending) return;
     setPending(name);
     try {
-      if (!save || await drafts.flushAll()) await action();
+      if (await drafts.flushAll()) await action();
     } catch {
       // The composer reports the failure through `error`.
     } finally {
       setPending(null);
     }
   };
-  // Changes that replace the question text drop the local copy so the server's text shows.
-  const replaceText = (name, action, options) => act(name, async () => {
-    await action();
+  // Restoring and reading again throw away local edits, after any save in flight has finished.
+  const replaceText = (name, action) => {
     drafts.discard('working');
-  }, options);
+    act(name, action);
+  };
 
   const blocker = (item.excluded && 'Include this question first.')
     || (item.status === 'unavailable' && 'This question cannot be used. See the reasons above.')
@@ -163,14 +163,9 @@ function ItemReview({
           />
           <p className="type-caption text-ink-muted">Saved as you go. Reading again replaces your edits.</p>
           <div className="flex flex-wrap gap-2">
-            {button('restore', 'Restore original', () => {
-              drafts.discard('working');
-              act('restore', () => onPatchItem(item.id, { restore: true }), { save: false });
-            })}
-            {button('reparse', 'Read again', () => {
-              drafts.discard('working');
-              act('reparse', () => onReparseItem(item.id), { save: false });
-            })}
+            {button('restore', 'Restore original',
+              () => replaceText('restore', () => onPatchItem(item.id, { restore: true })))}
+            {button('reparse', 'Read again', () => replaceText('reparse', () => onReparseItem(item.id)))}
             {button('exclude', item.excluded ? 'Include again' : 'Exclude',
               () => act('exclude', () => onPatchItem(item.id, { excluded: !item.excluded })), 'quiet')}
           </div>
@@ -182,7 +177,11 @@ function ItemReview({
           <h4>Suggested change</h4>
           <Suggestion suggestion={item.suggestion} current={working} />
           <div className="flex flex-wrap gap-2">
-            {button('accept', 'Accept suggestion', () => replaceText('accept', () => onPatchItem(item.id, { decision: 'accepted' })))}
+            {button('accept', 'Accept suggestion', () => act('accept', async () => {
+              await onPatchItem(item.id, { decision: 'accepted' });
+              // Show the accepted text from the server, not the copy typed before it.
+              drafts.discard('working');
+            }))}
             {button('reject', 'Reject suggestion', () => act('reject', () => onPatchItem(item.id, { decision: 'rejected' })))}
           </div>
         </div>

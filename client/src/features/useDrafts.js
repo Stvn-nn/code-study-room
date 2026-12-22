@@ -52,10 +52,11 @@ export function useDrafts(server, save) {
     }
   }, [put]);
 
-  const flushAll = useCallback(
-    async () => (await Promise.all(Object.keys(store.current).map(flush))).every(Boolean),
-    [flush],
-  );
+  // Includes discarded fields that are still being sent, so a later request cannot overtake them.
+  const flushAll = useCallback(async () => {
+    const keys = new Set([...Object.keys(store.current), ...Object.keys(sending.current)]);
+    return (await Promise.all([...keys].map(flush))).every(Boolean);
+  }, [flush]);
 
   const discard = useCallback((key) => {
     clearTimeout(timers.current[key]);

@@ -181,6 +181,21 @@ describe('MaterialReview editing', () => {
     expect(button('Prepare four levels')).toBeEnabled();
   });
 
+  test('restoring waits for a save that is still on its way', async () => {
+    const calls = [];
+    let finish;
+    const onPatchItem = (id, patch) => {
+      calls.push(Object.keys(patch)[0]);
+      return patch.working === undefined ? Promise.resolve({}) : new Promise((resolve) => { finish = resolve; });
+    };
+    render(<Harness onPatchItem={onPatchItem} />);
+    await userEvent.type(questionText(), ' more');
+    await press('Restore original');
+    expect(calls).toEqual(['working']);
+    await act(async () => { finish({}); });
+    expect(calls).toEqual(['working', 'restore']);
+  });
+
   test('reads a question again from its pages', async () => {
     const handlers = spy();
     render(<Harness handlers={handlers} />);
@@ -237,6 +252,12 @@ describe('MaterialReview consent and preparation', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /question’s text, restrictions/ }));
     await press('Prepare four levels');
     expect(handlers.prepare).toHaveBeenCalledWith('item-1', { kind: 'Hybrid', useAi: true, consent: true, language: 'Python' });
+  });
+
+  test('a reason that only mentions checking a solution is not treated as an answer key', () => {
+    render(<Harness items={[materialItem({ reasons: ['No solution could be checked automatically.'] })]} />);
+    expect(review()).not.toHaveTextContent('Possible answer key');
+    expect(button('Prepare four levels')).toBeEnabled();
   });
 
   test.each([
