@@ -1,0 +1,45 @@
+{
+  "name": "code-study-room",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "workspaces": [
+    "shared",
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"npm run dev -w server\" \"npm run dev -w client\"",
+    "lint": "eslint . --max-warnings 0 && node scripts/check-tokens.mjs",
+    "test": "node scripts/verify/run-tests.mjs all",
+    "build": "vite build --config client/vite.config.js",
+    "start": "npm run start -w server",
+    "test:e2e": "playwright test",
+    "units:build": "node scripts/units/build.mjs",
+    "units:check": "node scripts/units/build.mjs --check",
+    "verify": "bash scripts/verify.sh"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "faye-websocket": "0.11.4",
+    "globals": "17.15.1",
+    "jsdom": "31.3.0",
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "dompurify": "3.5.2"
+  }
+}
