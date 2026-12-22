@@ -7,7 +7,7 @@ const dir = new URL('../../docs/units/', import.meta.url);
 const units = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => UnitSchema.parse(JSON.parse(readFileSync(new URL(f, dir), 'utf8'))));
 const kit = createRequire(import.meta.url)('../../study-kit/server/catalog.cjs');
 // Raised to 33 on the foundation branch once every unit is written. Never lowered.
-const REQUIRED_UNITS = 2;
+const REQUIRED_UNITS = 33;
 
 test('units keep the kit identity, course and title', () => {
   expect(units.length).toBeGreaterThanOrEqual(REQUIRED_UNITS);

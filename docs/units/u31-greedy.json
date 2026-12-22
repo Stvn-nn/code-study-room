@@ -1,0 +1,484 @@
+{
+ "schemaVersion": 1,
+ "id": "u31",
+ "slug": "greedy",
+ "course": "Algorithms",
+ "title": "Greedy algorithms",
+ "concept": "A greedy choice is safe when some best answer also makes it.",
+ "keywords": [
+  "greedy",
+  "interval",
+  "schedule",
+  "meeting",
+  "deadline",
+  "budget",
+  "activity selection"
+ ],
+ "invariants": [
+  {
+   "id": "u31.cheapest",
+   "statement": "Taking the cheapest item first leaves at least as much money for the others as any other choice.",
+   "explanation": "Exchanging an expensive item for a cheaper one never lowers the number of items."
+  },
+  {
+   "id": "u31.finish",
+   "statement": "Choosing the interval that ends first leaves the most room for the rest.",
+   "explanation": "Half-open intervals include their start and not their end, so one can begin exactly when another ends."
+  },
+  {
+   "id": "u31.overlap",
+   "statement": "The number of rooms needed is the largest number of meetings going on at the same time.",
+   "explanation": "At equal times, a meeting that ends frees its room before another one starts."
+  },
+  {
+   "id": "u31.swap",
+   "statement": "When the chosen jobs no longer fit, dropping the longest one keeps the most time for later jobs.",
+   "explanation": "The number of jobs stays the same as before the new one was added, and the total time does not go up."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u31.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Most items for a budget",
+   "prompt": "Read a budget and a list of positive prices. Each item can be bought once. Print the largest number of items the budget can buy.",
+   "inputDescription": "Line 1 is the budget, at least 0. Line 2 has the prices, possibly none.",
+   "outputDescription": "The number of items.",
+   "fields": [
+    {
+     "name": "budget",
+     "type": "int"
+    },
+    {
+     "name": "prices",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "10\n7 2 4 3\n",
+     "output": "3",
+     "note": "2 + 3 + 4 = 9"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no money",
+     "input": "0\n1 2\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "no items",
+     "input": "9\n\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "exactly enough",
+     "input": "6\n1 2 3\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "nothing affordable",
+     "input": "3\n5 4\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "equal prices",
+     "input": "7\n3 3 3\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "budget = int(input())\nbought = 0\nfor price in sorted(int(x) for x in input().split()):\n    if price > budget:\n        break\n    budget -= price\n    bought += 1\nprint(bought)"
+   },
+   "commonBugs": [
+    {
+     "id": "u31.foundation.input-order",
+     "invariantId": "u31.cheapest",
+     "misconception": "Items may be bought in the order they are listed.",
+     "repair": "What happens if the first item uses most of the budget?",
+     "source": "budget = int(input())\nbought = 0\nfor price in [int(x) for x in input().split()]:\n    if price > budget:\n        break\n    budget -= price\n    bought += 1\nprint(bought)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "3",
+      "t4": "0",
+      "t5": "2"
+     }
+    },
+    {
+     "id": "u31.foundation.exact-left",
+     "invariantId": "u31.cheapest",
+     "misconception": "An item that costs exactly the remaining money may be refused.",
+     "repair": "Can you spend the last coin?",
+     "source": "budget = int(input())\nbought = 0\nfor price in sorted(int(x) for x in input().split()):\n    if price >= budget:\n        break\n    budget -= price\n    bought += 1\nprint(bought)",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "0",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which item leaves the most money for the others?",
+    "concept": "Buying from cheapest to most expensive keeps as much money as possible after every purchase. Stop at the first price that does not fit.",
+    "repair": "Sort the example prices and write the money left after each purchase."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u31.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Most non-overlapping intervals",
+   "prompt": "Read intervals, one per line, each with a start and an end, where start is less than end. An interval includes its start but not its end, so one may begin when another ends. Print the largest number of intervals that can be chosen without overlaps.",
+   "inputDescription": "One start and end per line, possibly none.",
+   "outputDescription": "The number of intervals.",
+   "fields": [
+    {
+     "name": "spans",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 4\n2 3\n3 5\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no intervals",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "touching intervals",
+     "input": "1 2\n2 3\n3 4\n",
+     "output": "3"
+    },
+    {
+     "id": "t3",
+     "label": "one long interval",
+     "input": "0 100\n1 2\n3 4\n",
+     "output": "2"
+    },
+    {
+     "id": "t4",
+     "label": "a short one in the middle",
+     "input": "1 10\n9 12\n11 20\n",
+     "output": "2"
+    },
+    {
+     "id": "t5",
+     "label": "the same interval twice",
+     "input": "1 2\n1 2\n",
+     "output": "1"
+    },
+    {
+     "id": "t6",
+     "label": "an early start is a trap",
+     "input": "0 6\n1 3\n3 5\n5 7\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nspans = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nspans.sort(key=lambda s: s[1])\nchosen = 0\nfree = None\nfor start, end in spans:\n    if free is None or start >= free:\n        chosen += 1\n        free = end\nprint(chosen)"
+   },
+   "commonBugs": [
+    {
+     "id": "u31.practice.by-start",
+     "invariantId": "u31.finish",
+     "misconception": "Intervals may be chosen by their start.",
+     "repair": "Can an interval that starts first also block many others?",
+     "source": "import sys\n\nspans = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nspans.sort(key=lambda s: s[0])\nchosen = 0\nfree = None\nfor start, end in spans:\n    if free is None or start >= free:\n        chosen += 1\n        free = end\nprint(chosen)",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "3",
+      "t3": "1",
+      "t4": "2",
+      "t5": "1",
+      "t6": "1"
+     }
+    },
+    {
+     "id": "u31.practice.no-touching",
+     "invariantId": "u31.finish",
+     "misconception": "Intervals that only touch may be treated as overlapping.",
+     "repair": "Is the end point part of the interval?",
+     "source": "import sys\n\nspans = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nspans.sort(key=lambda s: s[1])\nchosen = 0\nfree = None\nfor start, end in spans:\n    if free is None or start > free:\n        chosen += 1\n        free = end\nprint(chosen)",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "2",
+      "t3": "2",
+      "t4": "2",
+      "t5": "1",
+      "t6": "2"
+     }
+    },
+    {
+     "id": "u31.practice.by-length",
+     "invariantId": "u31.finish",
+     "misconception": "The shortest intervals may be chosen first.",
+     "repair": "Can a short interval in the middle block one on each side?",
+     "source": "import sys\n\nspans = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nspans.sort(key=lambda s: s[1] - s[0])\nchosen = 0\ntaken = []\nfor start, end in spans:\n    if all(end <= a or start >= b for a, b in taken):\n        chosen += 1\n        taken.append((start, end))\nprint(chosen)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3",
+      "t3": "2",
+      "t4": "1",
+      "t5": "1",
+      "t6": "3"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which first choice leaves the most room for later intervals?",
+    "concept": "Sort by end. Take an interval if it starts at or after the end of the last one you took.",
+    "repair": "Trace 0 6, 1 3, 3 5, 5 7. Write the time from which you are free after each choice."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u31.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Meeting rooms",
+   "prompt": "Read meetings, one per line, each with a start and an end, where start is less than end. A room is free again at the moment a meeting ends. Print the smallest number of rooms needed.",
+   "inputDescription": "One start and end per line, possibly none.",
+   "outputDescription": "The number of rooms.",
+   "fields": [
+    {
+     "name": "spans",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 4\n2 5\n4 6\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no meetings",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one after another",
+     "input": "1 2\n2 3\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "all at once",
+     "input": "1 9\n2 8\n3 7\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "the same meeting twice",
+     "input": "5 6\n5 6\n",
+     "output": "2"
+    },
+    {
+     "id": "t5",
+     "label": "one long meeting",
+     "input": "0 10\n1 2\n3 4\n",
+     "output": "2"
+    },
+    {
+     "id": "t6",
+     "label": "a busy middle",
+     "input": "1 5\n4 8\n4 6\n7 9\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nchanges = []\nfor row in sys.stdin.read().splitlines():\n    start, end = [int(x) for x in row.split()]\n    changes += [(start, 1), (end, -1)]\nrooms = busy = 0\nfor _, change in sorted(changes):\n    busy += change\n    rooms = max(rooms, busy)\nprint(rooms)"
+   },
+   "commonBugs": [
+    {
+     "id": "u31.application.starts-first",
+     "invariantId": "u31.overlap",
+     "misconception": "A meeting may start before another one has freed its room at the same time.",
+     "repair": "At time 4 in the example, what happens first?",
+     "source": "import sys\n\nchanges = []\nfor row in sys.stdin.read().splitlines():\n    start, end = [int(x) for x in row.split()]\n    changes += [(start, 1), (end, -1)]\nrooms = busy = 0\nfor _, change in sorted(changes, key=lambda c: (c[0], -c[1])):\n    busy += change\n    rooms = max(rooms, busy)\nprint(rooms)",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "2",
+      "t3": "3",
+      "t4": "2",
+      "t5": "2",
+      "t6": "3"
+     }
+    },
+    {
+     "id": "u31.application.neighbors",
+     "invariantId": "u31.overlap",
+     "misconception": "Each meeting may be compared only with the one before it.",
+     "repair": "Can an older meeting still be running?",
+     "source": "import sys\n\nspans = sorted([int(x) for x in row.split()] for row in sys.stdin.read().splitlines())\nrooms = 1 if spans else 0\nrun = 1\nfor (_, a), (b, _) in zip(spans, spans[1:]):\n    run = run + 1 if b < a else 1\n    rooms = max(rooms, run)\nprint(rooms)",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "1",
+      "t3": "3",
+      "t4": "2",
+      "t5": "2",
+      "t6": "4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "At one moment in time, how do you know how many rooms are in use?",
+    "concept": "Each start adds a room in use and each end frees one. Go through all these moments in order, with ends before starts when times are equal.",
+    "repair": "List every start and end of the example in time order and write how many rooms are in use after each."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u31.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Jobs before deadlines",
+   "prompt": "One machine does one job at a time, starting at time 0. Read jobs, one per line, each with a positive duration and a deadline. Choose jobs and an order so that every chosen job finishes at or before its deadline. Print the largest number of jobs.",
+   "inputDescription": "One duration and deadline per line, possibly none.",
+   "outputDescription": "The number of jobs.",
+   "fields": [
+    {
+     "name": "jobs",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5 5\n2 6\n3 7\n",
+     "output": "2",
+     "note": "The jobs of 2 and 3 take 5."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no jobs",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "a job that cannot fit",
+     "input": "9 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "finishing exactly on time",
+     "input": "2 2\n3 5\n",
+     "output": "2"
+    },
+    {
+     "id": "t4",
+     "label": "replacing a long job",
+     "input": "10 10\n1 11\n1 12\n1 13\n",
+     "output": "4"
+    },
+    {
+     "id": "t5",
+     "label": "a long early job is dropped",
+     "input": "10 10\n4 11\n4 12\n",
+     "output": "2"
+    },
+    {
+     "id": "t6",
+     "label": "replacing it twice",
+     "input": "6 6\n5 7\n1 7\n1 7\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import heapq\nimport sys\n\njobs = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\njobs.sort(key=lambda j: j[1])\nkept = []\ntime = 0\nfor length, deadline in jobs:\n    heapq.heappush(kept, -length)\n    time += length\n    if time > deadline:\n        time += heapq.heappop(kept)\nprint(len(kept))"
+   },
+   "commonBugs": [
+    {
+     "id": "u31.challenge.never-drops",
+     "invariantId": "u31.swap",
+     "misconception": "A job that was chosen early may never be replaced.",
+     "repair": "When a new job does not fit, is it always the one to leave out?",
+     "source": "import heapq\nimport sys\n\njobs = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\njobs.sort(key=lambda j: j[1])\nkept = []\ntime = 0\nfor length, deadline in jobs:\n    if time + length <= deadline:\n        kept.append(length)\n        time += length\nprint(len(kept))",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "4",
+      "t5": "1",
+      "t6": "2"
+     }
+    },
+    {
+     "id": "u31.challenge.shortest-first",
+     "invariantId": "u31.swap",
+     "misconception": "Jobs may be done from shortest to longest, whatever their deadlines.",
+     "repair": "Which of two jobs has to be done first if both are chosen?",
+     "source": "import heapq\nimport sys\n\njobs = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\njobs.sort()\nkept = []\ntime = 0\nfor length, deadline in jobs:\n    if time + length <= deadline:\n        kept.append(length)\n        time += length\nprint(len(kept))",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "3",
+      "t5": "2",
+      "t6": "3"
+     }
+    },
+    {
+     "id": "u31.challenge.strict",
+     "invariantId": "u31.finish",
+     "misconception": "A job that finishes exactly at its deadline may be refused.",
+     "repair": "Read what at or before means here.",
+     "source": "import heapq\nimport sys\n\njobs = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\njobs.sort(key=lambda j: j[1])\nkept = []\ntime = 0\nfor length, deadline in jobs:\n    heapq.heappush(kept, -length)\n    time += length\n    if time >= deadline:\n        time += heapq.heappop(kept)\nprint(len(kept))",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "1",
+      "t4": "3",
+      "t5": "2",
+      "t6": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When the chosen jobs run late, which one is it best to remove?",
+    "concept": "Consider jobs by deadline. Add each one, and if the total time passes the deadline, drop the longest job chosen so far.",
+    "repair": "Trace 10 10, 4 11, 4 12. Write the chosen jobs and the total time after each line."
+   },
+   "restrictions": []
+  }
+ ]
+}
