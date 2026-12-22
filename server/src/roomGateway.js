@@ -4,6 +4,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import {
   ack, ERRORS, event, nack, parseClientMessage, RoomError, TRACE_LANGUAGE,
 } from '@codestudy/shared';
+import { browserResult } from './codeRunner.js';
 import { describeRun, judgeChecked, judgeTrace } from './evaluation.js';
 import { createRateLimiter } from './rateLimiter.js';
 import { cleanName, displayNameFor, rosterView } from './roster.js';
@@ -12,7 +13,8 @@ import { createSession, hintsAllowed, reduceSession, viewSession } from './sessi
 const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 const IDENTITIES_PER_SEAT = 5;
 const RUNS_IN_FLIGHT = 3;
-const RUNS_REMEMBERED = 20;
+// More than anyone can start while one run is still open, so an open run is never forgotten.
+const RUNS_REMEMBERED = 30;
 const ROOMS_PER_SESSION = 10;
 const FAILED_JOINS_PER_ADDRESS = 10;
 // A refused or failed attempt never ran, so the same request ID may try again.
@@ -24,7 +26,7 @@ const remember = (map, id, value, limit) => {
 };
 
 export function createRoomGateway({
-  content, runner, feedback, submissions, materials, timings, limits, now = Date.now, logger, publicOrigin = null,
+  content, runner, browserLanguages = [], feedback, submissions, materials, timings, limits, now = Date.now, logger, publicOrigin = null,
 }) {
   const rooms = new Map();
   const codes = new Map(); // code -> roomId
@@ -156,6 +158,7 @@ export function createRoomGateway({
     for (const participant of everyone(room)) {
       clearTimeout(participant.graceTimer);
       for (const run of participant.runs.values()) run.abort?.abort();
+      forgetBrowserRuns(participant);
       for (const connection of [...participant.connections]) {
         if (connection !== except) send(connection, event('room.closed', { reason }));
         connection.room = null;
@@ -341,6 +344,7 @@ export function createRoomGateway({
         }
         participant.connections.clear();
         participant.editor = null;
+        forgetBrowserRuns(participant);
         rosterChanged(room);
       },
     };
@@ -487,8 +491,22 @@ export function createRoomGateway({
     run.delivered = delivered;
   }
 
+  /** The acknowledgment of a run. It carries inputs only while the learner's own browser still has to report. */
+  const accepted = (run) => ({ runId: run.id, status: 'queued', ...(run.browser ? { inputs: run.browser.inputs } : {}) });
+
+  /** Nobody is left to report these, so they must not wait for their time limit. */
+  function forgetBrowserRuns(participant) {
+    for (const [id, { browser }] of participant.runs) {
+      if (!browser) continue;
+      clearTimeout(browser.timer);
+      participant.runs.delete(id);
+    }
+  }
+
   function finishRun(room, participant, run, round, judged) {
     if (!rooms.has(room.id)) return;
+    clearTimeout(run.browser?.timer);
+    run.browser = null;
     const { attemptId, nextFeedback } = feedback.record({
       roomId: room.id, participantId: participant.id, round, kind: run.kind, status: judged.status, observed: judged.observed,
     });
@@ -506,13 +524,13 @@ export function createRoomGateway({
     const { runId, language, source, stdin } = payload;
     requireEditor(context);
     const known = participant.runs.get(runId);
-    if (known) return { result: { runId, status: 'queued' }, after: () => { if (known.result) deliverRun(participant, known); } };
+    if (known) return { result: accepted(known), after: () => { if (known.result) deliverRun(participant, known); } };
     if (round !== room.session.round) throw new RoomError('STALE_ROUND');
     requireLanguage(round, language);
     const trace = round.task.kind === 'trace';
     if (trace && stdin !== undefined) throw new RoomError('PAYLOAD_INVALID');
     if (!trace) {
-      if (!runner.configured) throw new RoomError('RUNNER_UNAVAILABLE');
+      if (!runner.configured && !browserLanguages.length) throw new RoomError('RUNNER_UNAVAILABLE');
       if (round.exercise.public.languages[language].status === 'unavailable') throw new RoomError('LANGUAGE_UNAVAILABLE');
     }
     if (participant.runCount >= limits.runsPerRoomLifetime) {
@@ -521,23 +539,42 @@ export function createRoomGateway({
     if ([...participant.runs.values()].filter((r) => !r.result).length >= RUNS_IN_FLIGHT || !runLimit.take(participant.id)) throw new RoomError('RATE_LIMITED');
 
     const checked = round.exercise.checks === 'verified' && stdin === undefined;
-    const entry = { id: runId, kind: trace ? 'trace' : checked ? 'checked' : stdin === undefined ? 'unchecked' : 'custom', result: null, delivered: false, abort: new AbortController() };
+    const entry = {
+      id: runId, kind: trace ? 'trace' : checked ? 'checked' : stdin === undefined ? 'unchecked' : 'custom',
+      result: null, delivered: false, abort: new AbortController(), browser: null,
+    };
+    const judge = (result) => (checked ? judgeChecked(round.exercise, language, result) : describeRun(language, result));
+    const inputs = checked ? round.exercise.cases.map((c) => c.input) : [stdin ?? ''];
     let work = null;
-    if (!trace) {
-      const inputs = checked ? round.exercise.cases.map((c) => c.input) : [stdin ?? ''];
+    if (!trace && browserLanguages.includes(language)) {
+      const finish = (outcome) => {
+        const judged = judge(browserResult(language, source, outcome));
+        return () => finishRun(room, participant, entry, round, judged);
+      };
+      const expire = () => {
+        try { finish({ status: 'unavailable' })(); } catch (error) { logger.error('run.finish', error); }
+      };
+      entry.browser = { inputs, round, finish, timer: setTimeout(expire, timings.browserJobMs) };
       // Throws at once when the queue is full, before anything is counted.
-      work = runner.run({ language, source, inputs, signal: entry.abort.signal });
-    }
+    } else if (!trace) work = runner.run({ language, source, inputs, signal: entry.abort.signal });
     participant.runCount += 1;
     remember(participant.runs, runId, entry, RUNS_REMEMBERED);
     return {
-      result: { runId, status: 'queued' },
+      result: accepted(entry),
       after: () => {
-        if (trace) { finishRun(room, participant, entry, round, judgeTrace(round, source)); return; }
-        work.then((result) => finishRun(room, participant, entry, round, checked ? judgeChecked(round.exercise, language, result) : describeRun(language, result)))
-          .catch((error) => logger.error('run.finish', error));
+        if (trace) finishRun(room, participant, entry, round, judgeTrace(round, source));
+        else work?.then((result) => finishRun(room, participant, entry, round, judge(result))).catch((error) => logger.error('run.finish', error));
       },
     };
+  }
+
+  /** Raw facts from the browser that ran a program. What they mean is decided here, and only once. */
+  function report({ participant, round, message: { payload: { runId, outcome } } }) {
+    const known = participant.runs.get(runId);
+    if (known?.result) return { result: {} };
+    if (known?.browser?.round !== round) throw new RoomError('NOT_FOUND');
+    if (outcome.status === 'ok' && outcome.cases.length !== known.browser.inputs.length) throw new RoomError('PAYLOAD_INVALID');
+    return { result: {}, after: known.browser.finish(outcome) };
   }
 
   /* --------------------------------------------------------------- commands */
@@ -567,6 +604,7 @@ export function createRoomGateway({
     'collect.reply': collectReply,
     'owner.forceSubmit': forceSubmit,
     'execution.run': run,
+    'execution.report': report,
     'feedback.reveal': ({ room, participant, message: { payload } }) => ({
       result: feedback.reveal({ roomId: room.id, participantId: participant.id, ...payload, allowed: hintsAllowed(room.session) }),
     }),
@@ -603,9 +641,9 @@ export function createRoomGateway({
     const participant = spec.room && connection.room?.id === message.roomId ? connection.participant : null;
     const earlier = type === 'room.resume' ? null : participant?.replies.get(requestId);
     if (earlier) {
-      send(connection, earlier);
       // The result of a repeated run request may have been lost together with its first reply.
-      const known = type === 'execution.run' ? participant.runs.get(message.payload.runId) : null;
+      const known = type === 'execution.run' ? participant.runs.get(earlier.result?.runId) : null;
+      send(connection, known ? ack(requestId, accepted(known)) : earlier);
       if (known?.result) deliverRun(participant, known);
       return;
     }
@@ -623,7 +661,9 @@ export function createRoomGateway({
       reply = nack(requestId, error instanceof RoomError ? error : new RoomError('INTERNAL'));
     }
     if (participant && type !== 'room.resume' && !NOT_REMEMBERED.has(reply.error?.code)) {
-      remember(participant.replies, requestId, reply, limits.requestIdMemory);
+      // The inputs of a run stay with the run, because they are given out only until it is finished.
+      const { inputs, ...kept } = reply.result ?? {};
+      remember(participant.replies, requestId, inputs ? ack(requestId, kept) : reply, limits.requestIdMemory);
     }
     send(connection, reply);
     if (!after) return;

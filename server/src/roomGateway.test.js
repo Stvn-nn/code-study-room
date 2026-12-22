@@ -687,7 +687,7 @@ describe('running code', () => {
     expect((await host.run(...instant)).error).toMatchObject({ code: 'RATE_LIMITED', message: expect.stringContaining('every run') });
   });
   test('without a sandbox running is unavailable, and submitting and tracing still work', async () => {
-    const server = await start();
+    const server = await start({ env: { BROWSER_RUN: 'off' } });
     const [owner] = await server.room();
     expect((await owner.run('print(1)')).error.code).toBe('RUNNER_UNAVAILABLE');
     expect((await owner.submit('print(1)')).type).toBe('ack');
@@ -703,6 +703,320 @@ describe('running code', () => {
     for (const id of caseIds.filter((c) => bug.outputs[c] !== null)) results.push((await owner.result(bug.outputs[id], { language: 'Plain text' })).status);
     expect(results).toContain('passed');
     expect((await owner.submit('my answer', { language: 'Plain text' })).type).toBe('ack');
+  });
+});
+
+describe('running in the learner\'s own browser', () => {
+  const [exercise] = first.exercises;
+  const cases = [...exercise.examples, ...exercise.tests];
+  const inputs = cases.map((c) => c.input);
+  const ended = (exit, stdout = '', stderr = '') => ({ exit, stdout, stderr });
+  /** What a browser reports when the cases print these outputs. A null means that the program stopped. */
+  const printed = (outputs) => ({ status: 'ok', cases: outputs.map((o) => (o === null ? ended('error') : ended('ok', o))) });
+  const solved = printed(cases.map((c) => c.output));
+  const report = (client, runId, outcome, fields = {}) => client.send('execution.report', { runId, outcome }, { roundId: client.round().id, ...fields });
+  const results = (client) => client.events('execution.result');
+  /** Start a run and resolve with its ID after checking the acknowledgment. */
+  async function begin(client, { expected = inputs, ...options } = {}) {
+    const runId = randomUUID();
+    const { type, result } = await client.run('SOURCEMARK', { runId, ...options });
+    expect(type).toBe('ack');
+    expect(result).toEqual({ runId, status: 'queued', inputs: expected });
+    return runId;
+  }
+  let home; // no sandbox at all
+  beforeAll(async () => { home = await startServer({ timings: { browserJobMs: 1000 } }); });
+  afterAll(async () => { await home.close(); });
+
+  test('the server gives out inputs only, compares the outputs itself and answers as for the sandbox', async () => {
+    const [owner, ada] = await home.room(['Ada']);
+    const runId = await begin(ada);
+    expect(results(ada)).toEqual([]);
+    expect(await report(ada, runId, solved)).toMatchObject({ type: 'ack', result: {} });
+    expect(await ada.next('execution.result')).toMatchObject({ runId, roundId: ada.round().id, kind: 'checked', status: 'passed', nextFeedback: null, attemptId: expect.any(String) });
+
+    const again = await begin(ada);
+    await report(ada, again, printed(cases.map((c, i) => (i === cases.length - 1 ? 'OUTPUTMARK' : c.output))));
+    const { evidence, ...result } = await ada.next('execution.result', (r) => r.runId === again);
+    expect(result).toMatchObject({ status: 'different', nextFeedback: 'hint', message: expect.stringContaining('not shown') });
+    expect(evidence.cases.map((c) => c.matched)).toEqual(cases.map((_, i) => i < cases.length - 1));
+    for (const c of evidence.cases.filter((x) => x.visibility === 'private')) expect(Object.keys(c).sort()).toEqual(['label', 'matched', 'visibility']);
+    expect(results(owner)).toEqual([]);
+    expect(JSON.stringify(owner.log)).not.toContain('"inputs"');
+    // Everything the browser of this learner ever received.
+    const sent = JSON.stringify(ada.log);
+    const inside = (text) => JSON.stringify(text).slice(1, -1);
+    expect(sent).not.toMatch(/OUTPUTMARK|SOURCEMARK/);
+    for (const { reference, commonBugs } of first.exercises) for (const text of [reference.source, ...commonBugs.flatMap((b) => [b.source, b.misconception, b.repair])]) expect(sent).not.toContain(inside(text));
+    expect(JSON.stringify(home.lines)).not.toMatch(/OUTPUTMARK|SOURCEMARK/);
+  });
+  test('expected outputs of private cases stay on the server at every level', async () => {
+    const [owner, ada] = await home.room(['Ada']);
+    let compared = 0;
+    for (const level of ['Practice', 'Application', 'Challenge', 'Foundation']) {
+      const { revision } = await owner.change('session.setDifficulty', { level });
+      await ada.next('round.changed', (e) => e.session.revision === revision);
+      const own = first.exercises.find((e) => e.level === level);
+      const all = [...own.examples, ...own.tests];
+      const from = ada.log.length;
+      const runId = await begin(ada, { expected: all.map((c) => c.input) });
+      await report(ada, runId, printed(all.map(() => 'something else')));
+      await ada.next('execution.result', (r) => r.runId === runId);
+      const sent = JSON.stringify(ada.log.slice(from));
+      const known = JSON.stringify([own.examples, own.tests.map((t) => [t.input, t.label])]);
+      for (const { output } of own.tests) {
+        const text = JSON.stringify(output.trimEnd()).slice(1, -1);
+        if (text.length < 3 || known.includes(text)) continue; // it can be seen or typed anyway
+        compared += 1;
+        expect(sent).not.toContain(text);
+      }
+    }
+    expect(compared).toBeGreaterThan(0);
+  });
+  test('the outputs of a known bug lead to the same help as in the sandbox', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const [, bo] = await shared.room(['Bo']);
+    const help = async (client, { attemptId }) => {
+      const texts = [];
+      for (const level of ['hint', 'concept', 'repair']) texts.push({ ...await client.ok('feedback.reveal', { attemptId, level }), attemptId: null });
+      return texts;
+    };
+    const [bug] = exercise.commonBugs;
+    const runId = await begin(ada);
+    await report(ada, runId, printed([...exercise.examples.map((_, i) => `e${i + 1}`), ...exercise.tests.map((t) => t.id)].map((id) => bug.outputs[id])));
+    const mine = await help(ada, await ada.next('execution.result'));
+    expect(mine[0].confident).toBe(true);
+    expect(mine[1].text).toContain(bug.misconception);
+    expect(mine).toEqual(await help(bo, await bo.result(bug.source)));
+  });
+  test('custom input is the only input of its run and is never judged', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const runId = await begin(ada, { stdin: 'abc\n', expected: ['abc\n'], language: 'JavaScript' });
+    await report(ada, runId, printed(['cba\n']));
+    expect(await ada.next('execution.result')).toMatchObject({ kind: 'custom', status: 'completed', attemptId: null, nextFeedback: null, evidence: { cases: [], stdout: 'cba\n' } });
+    const silent = await begin(ada, { stdin: '', expected: [''] });
+    await report(ada, silent, { status: 'ok', cases: [ended('error', 'one\n', 'Traceback (most recent call last):\n  File "main.py", line 1, in <module>\nValueError: x\n')] });
+    expect(await ada.next('execution.result', (r) => r.runId === silent)).toMatchObject({ kind: 'custom', status: 'runtime_error', evidence: { stdout: 'one\n', line: 1, stderr: expect.stringContaining('ValueError: x') } });
+  });
+  test('a program that cannot start decides the whole run, and other endings keep their meaning', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const all = (ending) => ({ status: 'ok', cases: cases.map(() => ending) });
+    const outcomes = [
+      [all(ended('error', '', '  File "main.py", line 1\n    if x\n        ^\nSyntaxError: expected \':\'\n')), { status: 'compile_error', message: expect.stringContaining('Python'), evidence: { line: 1, cases: [] } }],
+      [all(ended('timeout')), { status: 'timeout' }], [all(ended('output_limit', 'xxx')), { status: 'output_limit' }],
+      [all(ended('error', '', 'Traceback (most recent call last):\n  File "main.py", line 1, in <module>\nNameError: name \'x\' is not defined\n')), { status: 'runtime_error', evidence: { line: 1 } }],
+    ];
+    for (const [outcome, expected] of outcomes) {
+      const runId = await begin(ada);
+      await report(ada, runId, outcome);
+      expect(await ada.next('execution.result', (r) => r.runId === runId)).toMatchObject({ ...expected, nextFeedback: 'hint' });
+    }
+  });
+  test('every repeat gets the same inputs until the run is finished, and its result afterwards', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const [runId, requestId] = [randomUUID(), randomUUID()];
+    const open = { runId, status: 'queued', inputs };
+    for (const id of [requestId, requestId, randomUUID()]) expect((await ada.run('x', { runId, requestId: id })).result).toEqual(open);
+    await report(ada, runId, solved);
+    await until(() => results(ada).length === 1);
+    for (const id of [requestId, randomUUID()]) expect((await ada.run('x', { runId, requestId: id })).result).toEqual({ runId, status: 'queued' });
+    await until(() => results(ada).length === 3);
+    expect(new Set(results(ada).map((r) => JSON.stringify(r))).size).toBe(1);
+  });
+  test('a finished run that is no longer remembered does not give its inputs out again', async () => {
+    const server = await start({ limits: { runsPerMinute: 60 } });
+    const [, ada] = await server.room(['Ada']);
+    const [runId, requestId] = [randomUUID(), randomUUID()];
+    for (let i = 0; i < 40; i += 1) {
+      const id = i ? randomUUID() : runId;
+      expect((await ada.run('x', { runId: id, ...(i ? {} : { requestId }) })).result.inputs).toEqual(inputs);
+      await report(ada, id, { status: 'unavailable' });
+    }
+    expect((await ada.run('x', { runId, requestId })).result).toEqual({ runId, status: 'queued' });
+  });
+  test('a report needs one entry for each input, and a bad one leaves the run open', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const runId = await begin(ada);
+    const bad = [
+      { status: 'ok', cases: solved.cases.slice(1) }, { status: 'ok', cases: [...solved.cases, ended('ok')] }, { status: 'ok', cases: [] }, { status: 'ok' }, { status: 'passed' },
+      { ...solved, passed: true }, { status: 'ok', cases: solved.cases.map((c) => ({ ...c, matched: true })) }, { status: 'ok', cases: solved.cases.map((c) => ({ ...c, exit: 'compile_error' })) },
+      { status: 'ok', cases: solved.cases.map((c, i) => (i ? c : ended('ok', 'x'.repeat(LIMITS.outputLength + 1)))) },
+    ];
+    for (const outcome of bad) expect((await report(ada, runId, outcome)).error?.code, JSON.stringify(outcome).slice(0, 80)).toBe('PAYLOAD_INVALID');
+    expect(results(ada)).toEqual([]);
+    expect((await report(ada, runId, solved)).type).toBe('ack');
+    expect((await ada.next('execution.result')).status).toBe('passed');
+  });
+  test('only the person who started a run can report it, and only for its own round', async () => {
+    const [owner, ada, bo] = await home.room(['Ada', 'Bo']);
+    const stranger = await home.client();
+    await stranger.enter('room.create', { name: 'Eve', solo: false });
+    const runId = await begin(ada);
+    for (const other of [owner, bo]) expect((await report(other, runId, solved)).error.code).toBe('NOT_FOUND');
+    expect((await report(stranger, runId, solved, { roomId: ada.room.id, roundId: ada.round().id })).error.code).toBe('UNAUTHENTICATED');
+    expect((await report(ada, randomUUID(), solved)).error.code).toBe('NOT_FOUND');
+    expect((await report(ada, '__proto__', solved)).error.code).toBe('NOT_FOUND');
+    expect((await report(ada, runId, solved, { roundId: 'nope' })).error.code).toBe('STALE_ROUND');
+    const old = ada.round().id;
+    await owner.change('session.setDifficulty', { level: 'Practice' });
+    await until(() => ada.round().id !== old);
+    expect((await report(ada, runId, solved)).error.code).toBe('NOT_FOUND');
+    for (const c of [owner, ada, bo]) expect(results(c)).toEqual([]);
+    // The report for the ended round still counts, and belongs to that round.
+    expect((await report(ada, runId, solved, { roundId: old })).type).toBe('ack');
+    expect(await ada.next('execution.result')).toMatchObject({ runId, roundId: old, status: 'passed' });
+  });
+  test('a report counts once, whatever comes later or in another order', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const [one, two] = [await begin(ada), await begin(ada)];
+    const requestId = randomUUID();
+    const late = printed(cases.map(() => 'late'));
+    const replies = await Promise.all([report(ada, two, late), report(ada, one, solved, { requestId }), report(ada, one, late), report(ada, two, solved)]);
+    expect(replies.map((r) => [r.type, r.result])).toEqual(Array.from({ length: 4 }, () => ['ack', {}]));
+    expect((await report(ada, one, late, { requestId })).result).toEqual({});
+    expect((await report(ada, one, { status: 'unavailable' })).result).toEqual({});
+    expect(results(ada).map((r) => [r.runId, r.status])).toEqual([[two, 'different'], [one, 'passed']]);
+  });
+  test('a report needs no editor, because the run was accepted with it', async () => {
+    const [owner, ada] = await home.room(['Ada']);
+    const runId = await begin(ada);
+    const tab = await home.client(ada.cookie);
+    await tab.enter('room.resume', {}, { roomId: owner.room.id });
+    expect((await tab.run('x')).error.code).toBe('EDITOR_ELSEWHERE');
+    await tab.ok('editor.claim');
+    expect((await ada.run('x')).error.code).toBe('EDITOR_ELSEWHERE');
+    expect((await report(ada, runId, solved)).type).toBe('ack');
+    for (const client of [ada, tab]) expect((await client.next('execution.result')).runId).toBe(runId);
+  });
+  test('without a report in time the run is an outage and not an attempt', async () => {
+    const [, ada] = await home.room(['Ada']);
+    stopTimers();
+    const runId = await begin(ada);
+    passTime(999);
+    await ada.settle();
+    expect(results(ada)).toEqual([]);
+    passTime(1);
+    const outage = { status: 'provider_error', attemptId: null, nextFeedback: null, evidence: { cases: [] }, message: expect.stringContaining('Your code is safe') };
+    expect(await ada.next('execution.result')).toMatchObject({ runId, ...outage });
+    expect((await report(ada, runId, solved)).result).toEqual({});
+    const second = await begin(ada);
+    await report(ada, second, { status: 'unavailable' });
+    expect(await ada.next('execution.result', (r) => r.runId === second)).toMatchObject(outage);
+    passTime(5000);
+    await ada.settle();
+    expect(results(ada)).toHaveLength(2);
+  });
+  test('a lost connection can still report after coming back', async () => {
+    const [owner, ada] = await home.room(['Ada']);
+    const runId = await begin(ada);
+    await ada.drop();
+    const back = await home.client(ada.cookie);
+    await back.enter('room.resume', {}, { roomId: owner.room.id });
+    expect((await back.run('x', { runId })).result.inputs).toEqual(inputs);
+    await report(back, runId, solved);
+    expect(await back.next('execution.result')).toMatchObject({ runId, status: 'passed' });
+  });
+  test('leaving, the end of the room and stopping the server leave no timer behind', async () => {
+    const server = await startServer({ timings: { roomLifetimeMs: 60_000 } });
+    const [owner, ada] = await server.room(['Ada']);
+    const other = await server.client();
+    stopTimers();
+    for (let i = 0; i < 3; i += 1) await begin(ada);
+    expect(vi.getTimerCount()).toBe(3);
+    const roundId = ada.round().id;
+    const [{ runId }] = ada.log.filter((m) => m.result?.inputs).map((m) => m.result);
+    await ada.ok('room.leave');
+    expect(vi.getTimerCount()).toBe(0);
+    await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect((await report(ada, runId, solved, { roundId })).error.code).toBe('NOT_FOUND');
+    // The forgotten runs do not block new ones.
+    await begin(ada);
+    await begin(owner);
+    expect(vi.getTimerCount()).toBe(2);
+    server.clock.advance(60_000);
+    await ada.next('room.closed');
+    expect(vi.getTimerCount()).toBe(0);
+    await other.enter('room.create', { name: 'Bo', solo: true });
+    await begin(other);
+    expect(vi.getTimerCount()).toBe(1);
+    await server.close();
+    // Closing sockets keep a timer of their own for a moment.
+    await until(() => vi.getTimerCount() === 0);
+  });
+  test('the limits for running stay the same', async () => {
+    const server = await start({ limits: { runsPerMinute: 5, runsPerRoomLifetime: 6 } });
+    const [owner, ada] = await server.room(['Ada']);
+    const open = [await begin(ada), await begin(ada), await begin(ada)];
+    expect((await ada.run('x')).error.code).toBe('RATE_LIMITED');
+    for (const runId of open) await report(ada, runId, solved);
+    for (let i = 0; i < 2; i += 1) await report(ada, await begin(ada), { status: 'unavailable' });
+    expect((await ada.run('x')).error).toMatchObject({ code: 'RATE_LIMITED', message: expect.not.stringContaining('every run') });
+    server.clock.advance(12_000);
+    await report(ada, await begin(ada), solved);
+    server.clock.advance(60_000);
+    expect((await ada.run('x')).error.message).toContain('every run');
+    const old = owner.round().id;
+    await owner.change('session.setDifficulty', { level: 'Practice' });
+    expect((await owner.run('x', { roundId: old })).error.code).toBe('STALE_ROUND');
+  });
+  test('other languages need the sandbox, and a language it supports always runs there', async () => {
+    const [owner] = await home.room();
+    expect((await owner.run('class Main {}', { language: 'Java' })).error.code).toBe('LANGUAGE_UNAVAILABLE');
+    expect((await owner.submit('class Main {}', { language: 'Java' })).type).toBe('ack');
+    expect(Object.entries(owner.round().exercise.languages).filter(([, l]) => l.status !== 'unavailable').map(([name]) => name)).toEqual(['Python', 'JavaScript']);
+
+    const mixed = await start({ env: { ...fake.env, JUDGE0_LANGUAGE_IDS: '{"C":50,"JavaScript":63}' } });
+    const [host] = await mixed.room();
+    const sent = () => fake.requests.filter((r) => r.method === 'POST').length;
+    const before = sent();
+    const runId = await begin(host);
+    await report(host, runId, solved);
+    expect((await host.next('execution.result')).status).toBe('passed');
+    expect(sent()).toBe(before);
+    for (const [source, language] of [['fake:prints 1', 'C'], ['console.log(1)', 'JavaScript']]) {
+      const id = randomUUID();
+      expect((await host.run(source, { language, runId: id })).result).toEqual({ runId: id, status: 'queued' });
+      // The sandbox decides this one. A browser cannot speak for it, before or after it is finished.
+      const early = await report(host, id, solved);
+      expect(early.error?.code ?? early.type).toMatch(/^(?:NOT_FOUND|ack)$/);
+      expect((await host.next('execution.result', (r) => r.runId === id, PROGRAM_MS)).status).toBe('different');
+    }
+    expect(sent()).toBe(before + 2);
+    expect((await host.run('class Main {}', { language: 'Java' })).error.code).toBe('LANGUAGE_UNAVAILABLE');
+  });
+  test('a run in the sandbox cannot be reported by a browser', async () => {
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    const server = await start({ env: fake.env, fetchImpl: async (...request) => { await held; return fetch(...request); } });
+    const [owner] = await server.room();
+    const runId = randomUUID();
+    expect((await owner.run('fake:prints 1', { language: 'C', runId })).result).toEqual({ runId, status: 'queued' });
+    expect((await report(owner, runId, solved)).error.code).toBe('NOT_FOUND');
+    answer();
+    expect((await owner.next('execution.result')).status).toBe('different');
+  });
+  test('tracing never runs anything and never gives out inputs', async () => {
+    const [owner] = await home.room();
+    await owner.change('session.configure', settings({ activity: 'Code tracing' }));
+    const runId = randomUUID();
+    expect((await owner.run('my answer', { language: 'Plain text', runId })).result).toEqual({ runId, status: 'queued' });
+    expect(await owner.next('execution.result')).toMatchObject({ kind: 'trace', status: 'different' });
+    expect((await owner.run('print(1)')).error.code).toBe('LANGUAGE_UNAVAILABLE');
+    expect(JSON.stringify(owner.log)).not.toContain('"inputs"');
+  });
+  test('broken and very long text is handled like any other output', async () => {
+    const [, ada] = await home.room(['Ada']);
+    const broken = '\ud800 \udc00\u0000\u2028\u001b[31m</script>';
+    const runId = await begin(ada, { stdin: 'x', expected: ['x'] });
+    ada.raw(`{"v":1,"type":"execution.report","requestId":"broken","roomId":"${ada.room.id}","roundId":"${ada.round().id}","payload":{"runId":"${runId}","outcome":{"status":"ok","cases":[{"exit":"error","stdout":${JSON.stringify(broken)},"stderr":${JSON.stringify(broken.repeat(300))}}]}}}`);
+    const { status, evidence } = await ada.next('execution.result');
+    expect(status).toBe('runtime_error');
+    expect(evidence.stdout.isWellFormed()).toBe(true);
+    expect(evidence.stderr.isWellFormed()).toBe(true);
+    const full = await begin(ada);
+    const heavy = Math.floor((LIMITS.messageBytes - 5000) / cases.length / 2);
+    await report(ada, full, { status: 'ok', cases: cases.map(() => ended('error', 'y'.repeat(Math.min(heavy, LIMITS.outputLength)), `SyntaxError: ${' \u00a0\t'.repeat(heavy)}`.slice(0, Math.min(heavy / 2, 8000)))) });
+    expect((await ada.next('execution.result', (r) => r.runId === full)).status).toMatch(/_error$/);
   });
 });
 

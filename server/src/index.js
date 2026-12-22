@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { COMMANDS, LANGUAGES, LIMITS, RoomError, TIMINGS } from '@codestudy/shared';
+import { BROWSER_LANGUAGES, COMMANDS, LANGUAGES, LIMITS, RoomError, TIMINGS } from '@codestudy/shared';
 import { randomUUID } from 'node:crypto';
 import { createCodeRunner } from './codeRunner.js';
 import { commandOnPath, originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
@@ -58,8 +58,11 @@ export function createApp({
     env, fetchImpl, logger,
     options: { pollMs: timings.runnerPollMs, pollMaxMs: timings.runnerPollMaxMs, requestTimeoutMs: timings.runnerRequestMs, jobTimeoutMs: timings.runnerJobMs },
   });
+  // The sandbox comes first. The learner's own browser runs what is left of the languages it can run.
+  const browserLanguages = config.browserRun ? BROWSER_LANGUAGES.filter((l) => !runner.languages.includes(l)) : [];
+  const runnable = LANGUAGES.filter((l) => runner.languages.includes(l) || browserLanguages.includes(l));
   const units = loadUnits(unitsDir);
-  const content = createContent({ units, runnerLanguages: runner.languages });
+  const content = createContent({ units, runnerLanguages: runnable });
   const retriever = createRetriever(units);
   const submissions = createSubmissionStore({ now });
   const feedback = createFeedbackEngine({ retriever, newId: randomUUID });
@@ -69,7 +72,7 @@ export function createApp({
     content, retriever, parser, generator, validator: createProblemValidator({ runner }), uploadsEnabled: config.uploadsEnabled, limits, logger,
   });
   const gateway = createRoomGateway({
-    content, runner, feedback, submissions, materials, timings, limits, now, logger, publicOrigin: config.publicOrigin,
+    content, runner, browserLanguages, feedback, submissions, materials, timings, limits, now, logger, publicOrigin: config.publicOrigin,
   });
   const materialRoutes = createMaterialRoutes({ store: materials, gateway, limits, now });
   const sessions = createSessions({ now, inUse: gateway.hasSession, secure: config.production });
@@ -77,7 +80,7 @@ export function createApp({
   const serveFile = createStaticFiles(clientDir);
   const headers = securityHeaders(config);
   const publicConfig = {
-    runner: { configured: runner.configured, languages: LANGUAGES.filter((l) => runner.languages.includes(l)) },
+    runner: { configured: runnable.length > 0, languages: runnable, browser: browserLanguages },
     // A generated question must be checked in the sandbox, so writing one needs both services.
     ai: { review: generator.configured, generate: generator.configured && runner.configured },
     uploads: { enabled: config.uploadsEnabled, ocr: commandOnPath('tesseract', env) },
