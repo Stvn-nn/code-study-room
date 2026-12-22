@@ -8,7 +8,7 @@ import io
 import json
 import sys
 
-STEP_LIMIT = 4_000_000
+STEP_LIMIT = 1_000_000
 
 
 class StepLimit(BaseException):

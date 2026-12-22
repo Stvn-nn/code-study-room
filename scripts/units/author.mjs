@@ -8,12 +8,23 @@ export function py(strings, ...values) {
   return `${lines.map((l) => l.slice(indent)).join('\n')}\n`;
 }
 
+/** A known bug as an edit of the reference: edits is [from, to, from, to, ...], each found exactly once. */
+function edited(ref, edits, name) {
+  let source = ref;
+  for (let i = 0; i < edits.length; i += 2) {
+    if (source.split(edits[i]).length !== 2) throw new Error(`${name}: "${edits[i]}" must appear exactly once`);
+    source = source.replace(edits[i], () => edits[i + 1]);
+  }
+  return source;
+}
+
 /** Case input or output given as lines. The input always ends with one newline. */
 export const L = (...lines) => (lines.length ? `${lines.join('\n')}\n` : '');
 
 /**
  * unit(meta, exercises). Exercises are positional: Foundation, Practice, Application, Challenge.
  * ex: [input, output, note?] pairs written by hand. They are the independent check on `ref`.
+ * bugs: [key, invariant key, misconception, repair, program or edits of `ref`].
  * tests: [label, input, output?]. When output is given it must match what `ref` prints.
  */
 export function unit(meta, exercises) {
@@ -31,7 +42,8 @@ export function unit(meta, exercises) {
         tests: e.tests.map(([label, input, output], n) => ({ id: `t${n + 1}`, label, input, output })),
         reference: { language: 'Python', source: e.ref },
         commonBugs: e.bugs.map(([key, invariantKey, misconception, repair, source]) => ({
-          id: `${exerciseId}.${key}`, invariantId: `${meta.id}.${invariantKey}`, misconception, repair, source, outputs: {},
+          id: `${exerciseId}.${key}`, invariantId: `${meta.id}.${invariantKey}`, misconception, repair,
+          source: Array.isArray(source) ? edited(e.ref, source, `${exerciseId}.${key}`) : source, outputs: {},
         })),
         hints: { hint: e.hints[0], concept: e.hints[1], repair: e.hints[2] },
         restrictions: e.rules ?? [],
