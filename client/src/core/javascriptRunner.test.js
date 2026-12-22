@@ -2,6 +2,7 @@
 import { BrowserOutcomeSchema, buildStarter } from '@codestudy/shared';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createBrowserRunner } from './browserRunner.js';
+import { startProgram } from './nodeProgram.js';
 import { createNodeWorker } from './testing/nodeWorker.js';
 
 const limits = { caseMs: 1500, graceMs: 800, jobMs: 75_000, printedBytes: 4000, reportBytes: 60_000 };
@@ -190,5 +191,85 @@ describe('how a program ends', () => {
   test('a refused connection is seen before the program counts as finished', async () => {
     const result = await run('fetch("http://127.0.0.1:1/x").then(() => console.log("reached"), () => console.log("refused"));');
     expect(result.stdout).toBe('refused\n');
+  });
+});
+
+// Node cannot report errors the way other engines do, so their shapes are given by hand, as measured
+// in WebKit 27 and Firefox: WebKit names no file for evaluated code, its line for a program that does
+// not compile is the line of our own call to eval, and what the runner throws names the runner.
+describe('a line is shown only when it is the program\'s own', () => {
+  const RUNNER = 'https://study.example/assets/runner/javascriptRunner.js';
+  const brokenLine = (code) => code.split('\n').findIndex((line) => /= [=;]/.test(line)) + 1;
+  const refuse = (where) => (code) => {
+    if (brokenLine(code)) throw Object.assign(new SyntaxError("Unexpected token '='"), where(brokenLine(code)));
+  };
+  const webkitCompile = refuse(() => ({ line: 40, sourceURL: RUNNER }));
+  const firefoxCompile = refuse((line) => ({ lineNumber: line, fileName: RUNNER }));
+  const atRunner = { line: 40, column: 5, sourceURL: RUNNER };
+
+  /** Run the runner itself in a stand-in scope. `report` says which event the engine then raises. */
+  function inEngine(source, evaluate, report) {
+    return new Promise((resolve) => {
+      const listeners = {};
+      let stderr = '';
+      const scope = {
+        queueMicrotask,
+        clearTimeout,
+        addEventListener: (type, listener) => { listeners[type] = listener; },
+        setTimeout: (callback, ms, ...args) => setTimeout(() => {
+          try {
+            callback(...args);
+          } catch (error) {
+            const [type, fields] = report(error);
+            listeners[type]({ ...fields, preventDefault() {} });
+          }
+        }, ms),
+      };
+      const post = (message) => {
+        stderr += message.stderr;
+        if (message.type === 'result') resolve(stderr);
+      };
+      startProgram(scope, { source, input: '', caseMs: 1000, printedBytes: 4000, evaluate, post });
+    });
+  }
+  const uncaught = (lineno, filename) => (error) => ['error', { error, lineno, filename }];
+  const rejected = (error) => ['unhandledrejection', { reason: error }];
+  const running = (main) => () => main;
+  const thrown = (value) => running(() => { throw value; });
+
+  const broken = 'const a = 1;\nconst b = = 2;';
+  const unclosed = 'function f() {\n  x = =';
+  const three = 'const a = 1;\nconst b = 2;\nb();';
+
+  test.each([
+    ['WebKit cannot say where a program fails to compile', broken, webkitCompile, uncaught(40, RUNNER), "main.js\n\nSyntaxError: Unexpected token '='\n"],
+    ['even when its line could be one of the program\'s', `${broken}\n${'x;\n'.repeat(60)}`, webkitCompile, uncaught(40, RUNNER), "main.js\n\nSyntaxError: Unexpected token '='\n"],
+    ['Firefox gives the true line, though it names our file', broken, firefoxCompile, uncaught(2, RUNNER), "main.js:2\n\nSyntaxError: Unexpected token '='\n"],
+    ['a line past the end of the program is one of ours', unclosed, firefoxCompile, uncaught(3, RUNNER), "main.js\n\nSyntaxError: Unexpected token '='\n"],
+  ])('%s', async (_name, source, evaluate, report, stderr) => {
+    expect(await inEngine(source, evaluate, report)).toBe(stderr);
+  });
+
+  test.each([
+    ['uncaught', uncaught(3, RUNNER)],
+    ['rejected', rejected],
+  ])('an error the runner throws has no line when its stack gives none (%s)', async (_name, report) => {
+    const evaluate = thrown(Object.assign(new Error("Cannot find module 'lodash'"), { ...atRunner, line: 3 }));
+    expect(await inEngine(three, evaluate, report)).toBe("Error: Cannot find module 'lodash'\n");
+  });
+
+  test.each([
+    ['rejected', { line: 2 }, rejected, 'Uncaught { line: 2 }\n'],
+    ['rejected with a name and message', { name: 'N', message: 'm', line: 2 }, rejected, 'N: m\n'],
+    ['thrown, where the engine knows better', { line: 2 }, uncaught(3, ''), 'main.js:3\n\nUncaught { line: 2 }\n'],
+  ])('a value\'s own line property is data, not a position (%s)', async (_name, value, report, stderr) => {
+    expect(await inEngine(three, thrown(value), report)).toBe(stderr);
+  });
+
+  test('a runtime error without file names keeps its true line, and reads as a runtime error', async () => {
+    const error = Object.assign(new SyntaxError('JSON Parse error'), { line: 2, column: 11 });
+    const expected = 'main.js:2\n\nSyntaxError: JSON Parse error\n    at main.js:2:11\n';
+    expect(await inEngine(three, thrown(error), uncaught(2, 'undefined'))).toBe(expected);
+    expect(await inEngine(three, thrown(error), rejected)).toBe(expected);
   });
 });
