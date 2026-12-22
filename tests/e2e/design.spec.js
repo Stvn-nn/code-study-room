@@ -46,6 +46,14 @@ for (const { label, ...context } of SIZES) {
     await expect(people(page).getByText('2 active')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Code', exact: true })).toBeAttached();
     await inspect(page, `workspace-${label}`);
+    // Presence stays in view: in the side rail on wide screens, and as a link to it on narrow ones.
+    const count = page.getByRole('link', { name: '2 active, go to participants' });
+    if (context.viewport.width >= 1152) await expect(count).toBeHidden();
+    else {
+      await expect(count).toBeInViewport();
+      await count.click();
+      await expect(people(page).getByText('2 active')).toBeInViewport();
+    }
 
     await writeCode(page, bugOf(authored('u4.foundation'), 'stops-early').source);
     await run(page);
