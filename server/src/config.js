@@ -39,11 +39,11 @@ export function originAllowed(origin, { production, publicOrigin }) {
 
 export function commandOnPath(name, env) {
   const names = process.platform === 'win32' ? [`${name}.exe`, `${name}.cmd`] : [name];
-  return (env.PATH ?? env.Path ?? '').split(path.delimiter).filter(Boolean).some((dir) => names.some((n) => existsSync(path.join(dir, n))));
+  return (env.PATH ?? env.Path ?? process.env.PATH ?? '').split(path.delimiter).filter(Boolean).some((dir) => names.some((n) => existsSync(path.join(dir, n))));
 }
 
 /** Timings only the server uses. createApp merges `timings` over these as well. */
 export const SERVER_TIMINGS = Object.freeze({
   runnerPollMs: 400, runnerPollMaxMs: 1500, runnerRequestMs: 10_000, runnerJobMs: 60_000,
-  parserWallMs: 55_000, aiRequestMs: 240_000,
+  parserWallMs: 55_000, aiRequestMs: 280_000,
 });

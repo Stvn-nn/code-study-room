@@ -106,7 +106,7 @@ export class Client {
 export async function startServer({ env = {}, timings = {}, ...options } = {}) {
   const lines = [];
   const logger = Object.fromEntries(['debug', 'info', 'warn', 'error'].map((level) => [level, (event, ...details) => lines.push({ level, event, details })]));
-  const app = createApp({ env: { NODE_ENV: 'test', PATH: process.env.PATH, ...env }, timings: { ...FAST, ...timings }, logger, unitsDir, ...options });
+  const app = createApp({ env: { NODE_ENV: 'test', STUDY_PYTHON: process.env.STUDY_PYTHON, ...env }, timings: { ...FAST, ...timings }, logger, unitsDir, ...options });
   const { port } = await app.listen({ port: 0, host: '127.0.0.1' });
   const server = { app, port, url: `http://127.0.0.1:${port}`, lines };
   server.fetch = (path, { cookie, headers = {}, ...init } = {}) => fetch(server.url + path, {
