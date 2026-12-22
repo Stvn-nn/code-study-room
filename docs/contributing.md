@@ -30,4 +30,4 @@ A QR code with a `localhost` address works only on the same computer. For other 
 
 ## Writing exercises
 
-Each file in `docs/units/src/` holds one unit. Write the examples by hand, because they are the check on the reference program. Every known bug must be a complete program whose output differs from the reference on at least one case. Private tests, references and hints must never reach client code.
+Each file in `docs/units/src/` holds one unit. Write the examples by hand, because they are the check on the reference program. Write each known bug as a complete program, or as a list of `from, to` edits to the reference. Its output must differ from the reference on at least one case and from every other bug, and it may not crash on every case. The builder checks all of this. Private tests, references and hints must never reach client code.
