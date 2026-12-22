@@ -10,6 +10,7 @@ import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
 import { createApp } from './index.js';
 import { originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
 import { createLogger } from './logger.js';
+import { createStaticFiles } from './staticFiles.js';
 import { AI_ENV } from './testing/ai.js';
 import { units, unitsDir } from './testing/content.js';
 import { Client, startServer, stopTimers, until } from './testing/harness.js';
@@ -20,11 +21,14 @@ let clientDir;
 let server;
 beforeAll(async () => {
   clientDir = await mkdtemp(path.join(os.tmpdir(), 'csr-client-'));
-  await mkdir(path.join(clientDir, 'dist', 'assets'), { recursive: true });
+  await mkdir(path.join(clientDir, 'dist', 'assets', 'runner', 'python'), { recursive: true });
   await writeFile(path.join(clientDir, 'secret.txt'), 'outside the client folder');
   await writeFile(path.join(clientDir, 'dist', 'index.html'), '<!doctype html><title>CodeStudy Room</title>');
   await writeFile(path.join(clientDir, 'dist', '.env'), 'HIDDEN=1');
   await writeFile(path.join(clientDir, 'dist', 'assets', 'app-1a2b.js'), `console.log(${JSON.stringify('x'.repeat(3000))});`);
+  for (const name of ['runner/work-3c4d.js', 'runner/python/core.wasm', 'runner/python/library.zip', 'runner.js', 'module.wasm']) {
+    await writeFile(path.join(clientDir, 'dist', 'assets', name), `// ${name} ${'y'.repeat(3000)}`);
+  }
   server = await startServer({ clientDir: path.join(clientDir, 'dist') });
 });
 afterEach(async () => { vi.useRealTimers(); await Promise.all(open.splice(0).map((s) => s.close())); });
@@ -179,6 +183,58 @@ describe('the client files', () => {
     const head = await raw('/assets/app-1a2b.js', { method: 'HEAD' });
     expect(head).toMatchObject({ status: 200, headers: { 'content-length': String(plain.body.length) } });
     expect(head.body).toHaveLength(0);
+  });
+  test('files for running programs have a policy of their own, which allows evaluation and no request', async () => {
+    const policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+    for (const [name, type] of [['work-3c4d.js', 'text/javascript; charset=utf-8'], ['python/core.wasm', 'application/wasm'], ['python/library.zip', 'application/zip']]) {
+      for (const method of ['GET', 'HEAD']) {
+        const { status, headers } = await raw(`/assets/runner/${name}?v=1`, { method });
+        expect(status).toBe(200);
+        expect(headers).toMatchObject({ 'content-security-policy': policy, 'content-type': type, 'x-content-type-options': 'nosniff', 'cache-control': expect.stringContaining('immutable') });
+      }
+    }
+  });
+  test.each([
+    ['/assets/runner.js', 200], ['/assets/module.wasm', 200], ['/assets/runner/../app-1a2b.js', 200], ['/assets/runner/%2e%2e/app-1a2b.js', 200], ['/?x=/assets/runner/work-3c4d.js', 200],
+    ['/assets/runner/', 404], ['/assets/runner/missing.js', 404], ['//assets/runner/work-3c4d.js', 404], ['/assets//runner/work-3c4d.js', 404], ['/assets/runner//work-3c4d.js', 404],
+    ['/assets/runner%2fwork-3c4d.js', 404], ['/assets/%72unner/work-3c4d.js', 404], ['/assets/RUNNER/work-3c4d.js', 404], ['/assets/runner/..%2fapp-1a2b.js', 404], ['/assets/runner/..%5capp-1a2b.js', 404],
+    ['/assets/runner/work-3c4d.js/', 404], ['/assets/runner/work-3c4d.js%00', 404], ['/x/assets/runner/work-3c4d.js', 404],
+  ])('%s keeps the policy of the page', async (target, status) => {
+    const reply = await raw(target);
+    expect(reply.status).toBe(status);
+    expect(reply.headers['content-security-policy']).toContain("script-src 'self';");
+    expect(reply.headers['content-security-policy']).toContain("connect-src 'self'");
+  });
+  test('a file is compressed once, however many people ask at the same moment', async () => {
+    const serve = createStaticFiles(path.join(clientDir, 'dist'));
+    const ask = async (target, encoding = 'gzip, br') => {
+      const reply = {};
+      const response = { writeHead: (_, headers) => { reply.headers = headers; }, end: (body) => { reply.body = body; } };
+      expect(await serve({ method: 'GET', headers: { 'accept-encoding': encoding } }, response, target)).toBe(true);
+      return reply;
+    };
+    const target = '/assets/runner/python/core.wasm';
+    const replies = [...await Promise.all(Array.from({ length: 6 }, () => ask(target))), await ask(target)];
+    expect(replies[0].headers).toMatchObject({ 'Content-Encoding': 'gzip', 'Content-Length': replies[0].body.length });
+    expect(gunzipSync(replies[0].body).toString()).toMatch(/^\/\/ runner\/python\/core\.wasm y{3000}$/);
+    // The very same bytes, not an equal copy.
+    for (const { body } of replies) expect(body).toBe(replies[0].body);
+    // An archive is compressed already.
+    expect((await raw('/assets/runner/python/library.zip', { headers: { 'accept-encoding': 'gzip' } })).headers['content-encoding']).toBeUndefined();
+  });
+  test('a file that cannot be read once can be read later', async () => {
+    const root = path.join(clientDir, 'moving');
+    await mkdir(root);
+    const file = path.join(root, 'index.html');
+    await writeFile(file, 'a'.repeat(3000));
+    const serve = createStaticFiles(root);
+    const ask = () => new Promise((resolve, reject) => {
+      serve({ method: 'GET', headers: { 'accept-encoding': 'gzip' } }, { writeHead() {}, end: resolve }, '/').catch(reject);
+    });
+    await rm(file);
+    await expect(ask()).rejects.toThrow('ENOENT');
+    await writeFile(file, 'b'.repeat(3000));
+    expect(gunzipSync(await ask()).toString()).toBe('b'.repeat(3000));
   });
   test.each(['/../secret.txt', '/..%2fsecret.txt', '/assets/../../secret.txt', '/%2e%2e/secret.txt', '/assets/..%5c..%5csecret.txt', '/.env', '/assets', '//secret.txt', '/index.html%00.js', '/C:/Windows/win.ini'])('%s cannot leave the client folder', async (target) => {
     const { status, body } = await raw(target);
