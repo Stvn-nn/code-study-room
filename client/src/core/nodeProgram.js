@@ -5,6 +5,7 @@ import { format, formatWithOptions, inspect } from 'node-inspect-extracted';
 
 const HEADER = '(function (exports, require, module, __filename, __dirname) {';
 const PROMISIFY = Symbol.for('nodejs.util.promisify.custom');
+const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -67,6 +68,12 @@ function createAssert() {
   return assert;
 }
 
+/** A column on line 1 also counts our header. */
+const columnOn = (line, column) => (line === 1 ? Math.max(1, column - HEADER.length) : column);
+const frameText = (line, column, name) => (name ? `    at ${name} (main.js:${line}:${column})` : `    at main.js:${line}:${column}`);
+const isError = (error) => error instanceof Error
+  || (typeof error?.message === 'string' && typeof error?.name === 'string');
+
 /** Where a stack trace points into the learner's file. Every browser writes these lines differently. */
 function userFrames(stack) {
   const frames = [];
@@ -74,24 +81,59 @@ function userFrames(stack) {
     const at = /\bmain\.js:(\d+):(\d+)/.exec(text);
     if (!at) continue;
     const line = Number(at[1]);
-    const column = line === 1 ? Math.max(1, Number(at[2]) - HEADER.length) : Number(at[2]);
     const name = (/^\s*at (?:async )?([^(]+?) \(/.exec(text) ?? /^([^@]*)@/.exec(text))?.[1];
     const useful = name && !/eval|anonymous|global code|module code/.test(name);
-    frames.push({ line, text: useful ? `    at ${name} (main.js:${line}:${column})` : `    at main.js:${line}:${column}` });
+    frames.push({ line, text: frameText(line, columnOn(line, Number(at[2])), useful ? name : '') });
   }
   return frames;
 }
 
-/** The text Node prints for an uncaught error, starting with the file and line. */
-function describe(error, fallbackLine) {
-  const isError = error instanceof Error || (typeof error?.message === 'string' && typeof error?.name === 'string');
-  // A syntax error has no frame in the program, so the line comes from the error or the event.
-  const frames = isError ? userFrames(error.stack) : [];
-  const line = frames[0]?.line ?? (fallbackLine || error?.lineNumber || error?.line);
-  const top = line > 0 ? `main.js:${line}\n\n` : '';
-  if (!isError) return `${top}Uncaught ${inspect(error)}\n`;
+// WebKit gives evaluated code no file name, and the others call it main.js. A position in a file with
+// any other name is not in the program: it is usually in this runner.
+const mayBeProgram = (file) => !file || file === 'undefined' || /(?:^|\/)main\.js$/.test(file);
+
+/**
+ * Where a running program threw, for when its stack does not say. The event's position comes from the
+ * engine. A program can set an error's own `line`, so that is read second, and only from real errors.
+ */
+function thrownAt(error, event, lineCount) {
+  const places = [[event.filename, event.lineno, event.colno]];
+  if (error instanceof Error) {
+    places.push([error.sourceURL ?? error.fileName, error.line ?? error.lineNumber, error.column ?? error.columnNumber]);
+  }
+  const trusted = places.filter(([file, line]) => line >= 1 && line <= lineCount && mayBeProgram(file));
+  if (!trusted.length) return null;
+  const [, line] = trusted[0];
+  return { line, column: trusted.find(([, other, column]) => other === line && column > 0)?.[2] };
+}
+
+/**
+ * Whether the line an engine reports for a program that does not compile is the program's own. Firefox
+ * gives it, Chromium's error carries none and only its event has it, and WebKit gives the line of our
+ * own call to eval, which is the same for two programs broken on different lines. Neither runs.
+ */
+function compileLinesAreTrue(evaluate) {
+  const reported = (code) => {
+    try {
+      evaluate(code);
+    } catch (error) {
+      return error.lineNumber ?? error.line;
+    }
+    return null;
+  };
+  const third = reported('\n\nconst = ;');
+  const eighth = reported('\n\n\n\n\n\n\nconst = ;');
+  return (third === undefined && eighth === undefined) || (third === 3 && eighth === 8);
+}
+
+/** The text Node prints for an uncaught error, starting with the file and the line when it is known. */
+function describe(error, { line, frames = [], syntax = false }) {
+  let top = '';
+  if (line) top = `main.js:${line}\n\n`;
+  else if (syntax) top = 'main.js\n\n';
+  if (!isError(error)) return `${top}Uncaught ${inspect(error)}\n`;
   const title = error.message ? `${error.name}: ${error.message}` : error.name;
-  return `${top}${[title, ...frames.map((f) => f.text)].join('\n')}\n`;
+  return `${top}${[title, ...frames].join('\n')}\n`;
 }
 
 /**
@@ -106,6 +148,7 @@ export function startProgram(scope, { source, input, caseMs, printedBytes, evalu
   // A dynamic import settles on its own schedule, so a program that uses one gets a moment at the end.
   const quietMs = /\bimport\s*\(/.test(source) ? 200 : 0;
 
+  let compiled = false;
   let done = false;
   let used = 0;
   let writes = 0;
@@ -567,24 +610,41 @@ export function startProgram(scope, { source, input, caseMs, printedBytes, evalu
 
   /* ------------------------------------------------------------------ run */
 
-  function uncaught(error, line, event) {
+  /** What is known about where an error happened. A line is given only when it is in the program. */
+  function locate(error, event) {
+    const lineCount = source.split(LINE_BREAK).length;
+    if (!compiled) {
+      const line = compileLinesAreTrue(evaluate) ? event.lineno : undefined;
+      return { syntax: true, line: line >= 1 && line <= lineCount ? line : undefined };
+    }
+    const stack = isError(error) ? userFrames(error.stack) : [];
+    if (stack.length) return { line: stack[0].line, frames: stack.map((frame) => frame.text) };
+    const at = thrownAt(error, event, lineCount);
+    // WebKit's stacks never name the file. One frame where it threw reads as other browsers' do, and
+    // marks a SyntaxError raised by JSON.parse as raised while running.
+    const frames = at && isError(error) && at.column > 0 ? [frameText(at.line, columnOn(at.line, at.column))] : [];
+    return { line: at?.line, frames };
+  }
+
+  function uncaught(error, event) {
     event.preventDefault();
     if (done || error instanceof Stop) return;
     try {
-      write('stderr', describe(error, line));
+      write('stderr', describe(error, locate(error, event)));
     } catch {
       // The error text itself passed the output limit, which write() has already reported.
     }
     finish('error');
   }
-  scope.addEventListener('error', (event) => uncaught(event.error ?? event.message, event.lineno, event));
-  scope.addEventListener('unhandledrejection', (event) => uncaught(event.reason, undefined, event));
+  scope.addEventListener('error', (event) => uncaught(event.error ?? event.message, event));
+  scope.addEventListener('unhandledrejection', (event) => uncaught(event.reason, event));
 
   realSetTimeout(finish, caseMs, 'timeout');
   // Compiling and running are separate turns, and nothing here catches: the error event carries the
-  // line number in every browser, including for a syntax error.
+  // position, and `compiled` says whether the program ever started.
   realSetTimeout(() => {
     const main = evaluate(`${HEADER}${source}\n})\n//# sourceURL=main.js`);
+    compiled = true;
     realSetTimeout(() => {
       settle();
       main.call(module.exports, module.exports, require, module, '/main.js', '/');
