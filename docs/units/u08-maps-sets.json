@@ -1,0 +1,411 @@
+{
+ "schemaVersion": 1,
+ "id": "u8",
+ "slug": "maps-sets-tuples",
+ "course": "Programming Fundamentals",
+ "title": "Maps, sets and tuples",
+ "concept": "A set answers whether something was seen, and a map remembers one value for each key.",
+ "keywords": [
+  "map",
+  "dictionary",
+  "dict",
+  "set",
+  "tuple",
+  "frequency",
+  "distinct",
+  "unique",
+  "key",
+  "count"
+ ],
+ "invariants": [
+  {
+   "id": "u8.once",
+   "statement": "A set holds each value once, no matter how often it is added.",
+   "explanation": "Its size is the number of different values, not the number of additions."
+  },
+  {
+   "id": "u8.key",
+   "statement": "A map keeps one value per key, and writing to a key replaces the earlier value.",
+   "explanation": "To keep a count or a best value, read the old value and combine it with the new one before writing."
+  },
+  {
+   "id": "u8.window",
+   "statement": "The counts describe exactly the items between the two ends of the window.",
+   "explanation": "Adding an item raises its count and removing one lowers it. A word is present while its count is above zero."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u8.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Count distinct",
+   "prompt": "Read integers and print how many different values there are.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The count.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4 1 4 2 1\n",
+     "output": "3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "all the same",
+     "input": "7 7 7\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "all different",
+     "input": "1 2 3\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "opposite signs",
+     "input": "-2 2 -2\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nprint(len(set(vals)))"
+   },
+   "commonBugs": [
+    {
+     "id": "u8.foundation.neighbors",
+     "invariantId": "u8.once",
+     "misconception": "Only repeats that are next to each other may be ignored.",
+     "repair": "Try a repeated value with something else in between.",
+     "source": "vals = [int(x) for x in input().split()]\nprint(sum(1 for i, v in enumerate(vals) if i == 0 or vals[i - 1] != v))",
+     "outputs": {
+      "e1": "5",
+      "t1": "0",
+      "t2": "1",
+      "t3": "3",
+      "t4": "3"
+     }
+    },
+    {
+     "id": "u8.foundation.singles",
+     "invariantId": "u8.once",
+     "misconception": "Values that repeat may be left out completely.",
+     "repair": "Should a value that appears twice count once or not at all?",
+     "source": "vals = [int(x) for x in input().split()]\nprint(sum(1 for v in vals if vals.count(v) == 1))",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "0",
+      "t3": "3",
+      "t4": "1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When a value appears again later, how do you know you have seen it?",
+    "concept": "A set remembers what was seen and ignores repeats, wherever they appear.",
+    "repair": "Write the set after each value of the example. Its size at the end is the answer."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u8.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Word frequency",
+   "prompt": "Read a line of lowercase words. For each different word, in alphabetical order, print the word, a space and how often it appears.",
+   "inputDescription": "Words separated by spaces, possibly none.",
+   "outputDescription": "One line per different word.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "to be or not to be\n",
+     "output": "be 2\nnot 1\nor 1\nto 2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one word",
+     "input": "hi\n",
+     "output": "hi 1"
+    },
+    {
+     "id": "t2",
+     "label": "the same word",
+     "input": "a a a\n",
+     "output": "a 3"
+    },
+    {
+     "id": "t3",
+     "label": "no words",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t4",
+     "label": "a word inside another",
+     "input": "an ant an\n",
+     "output": "an 2\nant 1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "words = input().split()\ncounts = {}\nfor w in words:\n    counts[w] = counts.get(w, 0) + 1\nfor w in sorted(counts):\n    print(w, counts[w])"
+   },
+   "commonBugs": [
+    {
+     "id": "u8.practice.overwrites",
+     "invariantId": "u8.key",
+     "misconception": "The stored count may be replaced instead of increased.",
+     "repair": "What was in the map for this word before you wrote to it?",
+     "source": "words = input().split()\ncounts = {}\nfor w in words:\n    counts[w] = 1\nfor w in sorted(counts):\n    print(w, counts[w])",
+     "outputs": {
+      "e1": "be 1\nnot 1\nor 1\nto 1",
+      "t1": "hi 1",
+      "t2": "a 1",
+      "t3": "",
+      "t4": "an 1\nant 1"
+     }
+    },
+    {
+     "id": "u8.practice.input-order",
+     "invariantId": "u8.key",
+     "misconception": "Words may be printed in the order they first appear.",
+     "repair": "Compare the first word in your output with the example.",
+     "source": "words = input().split()\ncounts = {}\nfor w in words:\n    counts[w] = counts.get(w, 0) + 1\nfor w in counts:\n    print(w, counts[w])",
+     "outputs": {
+      "e1": "to 2\nbe 2\nor 1\nnot 1",
+      "t1": "hi 1",
+      "t2": "a 3",
+      "t3": "",
+      "t4": "an 2\nant 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What should the count be the first time a word is seen?",
+    "concept": "Reading the old count, or 0 if there is none, and then writing one more keeps the count right for every word so far.",
+    "repair": "Trace a a a and write the stored count after each word."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u8.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Best score per student",
+   "prompt": "Read lines with a name and an integer score. Print each student once, in the order they first appear, with their highest score.",
+   "inputDescription": "One name and score per line.",
+   "outputDescription": "One line per student: name, space, best score.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "ana 70\nben 90\nana 85\n",
+     "output": "ana 85\nben 90"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a later score is lower",
+     "input": "ana 90\nana 20\n",
+     "output": "ana 90"
+    },
+    {
+     "id": "t2",
+     "label": "negative scores",
+     "input": "cy -5\ncy -9\n",
+     "output": "cy -5"
+    },
+    {
+     "id": "t3",
+     "label": "no records",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t4",
+     "label": "first-seen order is not alphabetical",
+     "input": "zoe 1\nabe 2\nzoe 3\n",
+     "output": "zoe 3\nabe 2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    score = int(score)\n    if name not in best or score > best[name]:\n        best[name] = score\nfor name, score in best.items():\n    print(name, score)"
+   },
+   "commonBugs": [
+    {
+     "id": "u8.application.last-score",
+     "invariantId": "u8.key",
+     "misconception": "The latest score may be replacing a better one.",
+     "repair": "Compare the new score with the stored one before writing.",
+     "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    score = int(score)\n    if True:\n        best[name] = score\nfor name, score in best.items():\n    print(name, score)",
+     "outputs": {
+      "e1": "ana 85\nben 90",
+      "t1": "ana 20",
+      "t2": "cy -9",
+      "t3": "",
+      "t4": "zoe 3\nabe 2"
+     }
+    },
+    {
+     "id": "u8.application.text-compare",
+     "invariantId": "u8.key",
+     "misconception": "Scores may be compared as text.",
+     "repair": "Is 9 larger than 85 when they are compared letter by letter?",
+     "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    if name not in best or score > best[name]:\n        best[name] = score\nfor name, score in best.items():\n    print(name, score)",
+     "outputs": {
+      "e1": "ana 85\nben 90",
+      "t1": "ana 90",
+      "t2": "cy -9",
+      "t3": "",
+      "t4": "zoe 3\nabe 2"
+     }
+    },
+    {
+     "id": "u8.application.default-zero",
+     "invariantId": "u8.key",
+     "misconception": "A missing student may start at 0, which hides negative scores.",
+     "repair": "What should be stored when a name is seen for the first time?",
+     "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    score = int(score)\n    if score > best.setdefault(name, 0):\n        best[name] = score\nfor name, score in best.items():\n    print(name, score)",
+     "outputs": {
+      "e1": "ana 85\nben 90",
+      "t1": "ana 90",
+      "t2": "cy 0",
+      "t3": "",
+      "t4": "zoe 3\nabe 2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When a name appears again, what do you compare before storing?",
+    "concept": "The map holds the best score seen so far for each name. A new score replaces it only if it is higher.",
+    "repair": "Trace ana 90, ana 20 and write what is stored after each line."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u8.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Shortest segment with every word",
+   "prompt": "Read a line of words. Find the shortest contiguous segment that contains every different word at least once. Print the zero-based positions of its first and last word. If several are equally short, choose the earliest. If there are no words, print NONE.",
+   "inputDescription": "Words separated by spaces.",
+   "outputDescription": "Two positions or NONE.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "a b a c b\n",
+     "output": "1 3",
+     "note": "Positions 1 to 3 hold b, a, c."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no words",
+     "input": "\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t2",
+     "label": "one repeated word",
+     "input": "x x x\n",
+     "output": "0 0"
+    },
+    {
+     "id": "t3",
+     "label": "all different",
+     "input": "a b c\n",
+     "output": "0 2"
+    },
+    {
+     "id": "t4",
+     "label": "a tie keeps the earliest",
+     "input": "a b a\n",
+     "output": "0 1"
+    },
+    {
+     "id": "t5",
+     "label": "the best segment is near the end",
+     "input": "a a b a a c b a\n",
+     "output": "4 6"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "words = input().split()\nneed = len(set(words))\ncounts = {}\nleft = 0\nbest = None\nfor right, w in enumerate(words):\n    counts[w] = counts.get(w, 0) + 1\n    while len(counts) == need:\n        if best is None or right - left < best[1] - best[0]:\n            best = (left, right)\n        gone = words[left]\n        counts[gone] -= 1\n        if counts[gone] == 0:\n            del counts[gone]\n        left += 1\nprint(*best if best else (\"NONE\",))"
+   },
+   "commonBugs": [
+    {
+     "id": "u8.challenge.later-tie",
+     "invariantId": "u8.window",
+     "misconception": "A later segment of the same length may replace the first one.",
+     "repair": "Check what your comparison does when the lengths are equal.",
+     "source": "words = input().split()\nneed = len(set(words))\ncounts = {}\nleft = 0\nbest = None\nfor right, w in enumerate(words):\n    counts[w] = counts.get(w, 0) + 1\n    while len(counts) == need:\n        if best is None or right - left <= best[1] - best[0]:\n            best = (left, right)\n        gone = words[left]\n        counts[gone] -= 1\n        if counts[gone] == 0:\n            del counts[gone]\n        left += 1\nprint(*best if best else (\"NONE\",))",
+     "outputs": {
+      "e1": "2 4",
+      "t1": "NONE",
+      "t2": "2 2",
+      "t3": "0 2",
+      "t4": "1 2",
+      "t5": "5 7"
+     }
+    },
+    {
+     "id": "u8.challenge.no-shrink",
+     "invariantId": "u8.window",
+     "misconception": "The left end may never move past extra words.",
+     "repair": "Once every word is inside, which word can be removed safely?",
+     "source": "words = input().split()\nneed = len(set(words))\ncounts = {}\nleft = 0\nbest = None\nfor right, w in enumerate(words):\n    counts[w] = counts.get(w, 0) + 1\n    while len(counts) == need and best is None:\n        if best is None or right - left < best[1] - best[0]:\n            best = (left, right)\n        gone = words[left]\n        counts[gone] -= 1\n        if counts[gone] == 0:\n            del counts[gone]\n        left += 1\nprint(*best if best else (\"NONE\",))",
+     "outputs": {
+      "e1": "0 3",
+      "t1": "NONE",
+      "t2": "0 0",
+      "t3": "0 2",
+      "t4": "0 1",
+      "t5": "0 5"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Once the segment holds every word, can its left end move?",
+    "concept": "Extend the right end until every word is present, then move the left end while that stays true. The shortest segment is seen just before a word is lost.",
+    "repair": "Trace a b a c b with both ends and the counts. Record the segment each time every word is present."
+   },
+   "restrictions": []
+  }
+ ]
+}

@@ -1,0 +1,502 @@
+{
+ "schemaVersion": 1,
+ "id": "u11",
+ "slug": "exceptions",
+ "course": "Programming Fundamentals",
+ "title": "Exceptions and error handling",
+ "concept": "Bad input has different causes, and each cause needs its own check and its own answer.",
+ "keywords": [
+  "exception",
+  "error",
+  "try",
+  "except",
+  "catch",
+  "raise",
+  "throw",
+  "invalid",
+  "validate"
+ ],
+ "invariants": [
+  {
+   "id": "u11.parse",
+   "statement": "A value can be checked only after the text has been converted successfully.",
+   "explanation": "First ask whether the text is a number at all. Then ask whether that number is allowed. Mixing the two hides which problem occurred."
+  },
+  {
+   "id": "u11.atomic",
+   "statement": "A rejected operation leaves every stored value exactly as it was.",
+   "explanation": "Do all the checks before the first change. Then there is nothing to undo."
+  },
+  {
+   "id": "u11.distinct",
+   "statement": "Different problems lead to different outcomes.",
+   "explanation": "A handler that catches everything reports the same message for unrelated problems. Handle each case as close to its cause as possible."
+  }
+ ],
+ "adaptations": {
+  "C": "C has no exceptions. Check return values instead, for example the end pointer from strtoll."
+ },
+ "exercises": [
+  {
+   "id": "u11.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Parse or INVALID",
+   "prompt": "Read a line. If it is a whole number, with an optional + or - sign, print it as a number. Otherwise print INVALID. Spaces around it are allowed.",
+   "inputDescription": "One line of text, possibly empty.",
+   "outputDescription": "The integer or INVALID.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "42\n",
+     "output": "42"
+    },
+    {
+     "input": "4x\n",
+     "output": "INVALID"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a negative number",
+     "input": "-7\n",
+     "output": "-7"
+    },
+    {
+     "id": "t2",
+     "label": "an empty line",
+     "input": "\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t3",
+     "label": "a decimal number",
+     "input": "3.5\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t4",
+     "label": "zero is valid",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "surrounding spaces",
+     "input": "  12 \n",
+     "output": "12"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "text = input()\ntry:\n    print(int(text))\nexcept ValueError:\n    print(\"INVALID\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u11.foundation.zero",
+     "invariantId": "u11.distinct",
+     "misconception": "Zero may be treated as a failed conversion.",
+     "repair": "Does your check look at whether conversion failed, or at the value it produced?",
+     "source": "text = input()\ntry:\n    print(int(text) or \"INVALID\")\nexcept ValueError:\n    print(\"INVALID\")",
+     "outputs": {
+      "e1": "42",
+      "e2": "INVALID",
+      "t1": "-7",
+      "t2": "INVALID",
+      "t3": "INVALID",
+      "t4": "INVALID",
+      "t5": "12"
+     }
+    },
+    {
+     "id": "u11.foundation.decimal",
+     "invariantId": "u11.parse",
+     "misconception": "A decimal number may be shortened instead of rejected.",
+     "repair": "Which texts does your conversion accept?",
+     "source": "text = input()\ntry:\n    print(int(float(text)))\nexcept ValueError:\n    print(\"INVALID\")",
+     "outputs": {
+      "e1": "42",
+      "e2": "INVALID",
+      "t1": "-7",
+      "t2": "INVALID",
+      "t3": "3",
+      "t4": "0",
+      "t5": "12"
+     }
+    },
+    {
+     "id": "u11.foundation.no-handler",
+     "invariantId": "u11.parse",
+     "misconception": "The program may stop when the text is not a number.",
+     "repair": "What happens on the line that converts the text when it holds 4x?",
+     "source": "text = input()\nprint(int(text))",
+     "outputs": {
+      "e1": "42",
+      "e2": null,
+      "t1": "-7",
+      "t2": null,
+      "t3": null,
+      "t4": "0",
+      "t5": "12"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does your program do when conversion is not possible?",
+    "concept": "Conversion either gives a number or reports a problem. Handle the problem where it happens, and do not judge the number itself.",
+    "repair": "Try 0, an empty line and 4x. Each should reach a branch you can point to."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u11.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Careful division",
+   "prompt": "Read two lines. If either is not an integer, print INVALID INPUT. Otherwise, if the second is 0, print DIVISION BY ZERO. Otherwise print the whole quotient of the two nonnegative numbers.",
+   "inputDescription": "Two lines of text. Valid numbers are nonnegative.",
+   "outputDescription": "A message or the quotient.",
+   "fields": [
+    {
+     "name": "a",
+     "type": "line"
+    },
+    {
+     "name": "b",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "17\n5\n",
+     "output": "3"
+    },
+    {
+     "input": "8\n0\n",
+     "output": "DIVISION BY ZERO"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "the first is text",
+     "input": "x\n2\n",
+     "output": "INVALID INPUT"
+    },
+    {
+     "id": "t2",
+     "label": "text and zero",
+     "input": "x\n0\n",
+     "output": "INVALID INPUT"
+    },
+    {
+     "id": "t3",
+     "label": "the second is text",
+     "input": "4\ny\n",
+     "output": "INVALID INPUT"
+    },
+    {
+     "id": "t4",
+     "label": "zero divided",
+     "input": "0\n3\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "a = input()\nb = input()\ntry:\n    print(int(a) // int(b))\nexcept ValueError:\n    print(\"INVALID INPUT\")\nexcept ZeroDivisionError:\n    print(\"DIVISION BY ZERO\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u11.practice.same-message",
+     "invariantId": "u11.distinct",
+     "misconception": "Both problems may produce the same message.",
+     "repair": "Which handler runs when the second number is zero?",
+     "source": "a = input()\nb = input()\ntry:\n    print(int(a) // int(b))\nexcept Exception:\n    print(\"INVALID INPUT\")",
+     "outputs": {
+      "e1": "3",
+      "e2": "INVALID INPUT",
+      "t1": "INVALID INPUT",
+      "t2": "INVALID INPUT",
+      "t3": "INVALID INPUT",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u11.practice.zero-first",
+     "invariantId": "u11.parse",
+     "misconception": "The zero check may happen before both values are known to be numbers.",
+     "repair": "Try x and 0 together. Which problem should be reported?",
+     "source": "a = input()\nb = input()\ntry:\n    if b == \"0\":\n        raise ZeroDivisionError\n    print(int(a) // int(b))\nexcept ValueError:\n    print(\"INVALID INPUT\")\nexcept ZeroDivisionError:\n    print(\"DIVISION BY ZERO\")",
+     "outputs": {
+      "e1": "3",
+      "e2": "DIVISION BY ZERO",
+      "t1": "INVALID INPUT",
+      "t2": "DIVISION BY ZERO",
+      "t3": "INVALID INPUT",
+      "t4": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "If the first line is text and the second is 0, which message is right?",
+    "concept": "Converting comes first for both values. Only then does it make sense to ask whether the second number is zero.",
+    "repair": "Test the four combinations: number or text, with zero or not. Write the expected message beside each."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u11.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Check a booking",
+   "prompt": "Read a guest count and a number of nights, each on its own line. If either is not an integer, print INVALID INPUT. If guests is not 1 to 4, print INVALID GUESTS. If nights is less than 1, print INVALID STAY. Check in that order.\nOtherwise print the price: 89 per night, plus 15 per night for each guest after the first.",
+   "inputDescription": "Two lines of text.",
+   "outputDescription": "A message or the price.",
+   "fields": [
+    {
+     "name": "guests",
+     "type": "line"
+    },
+    {
+     "name": "nights",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n3\n",
+     "output": "312",
+     "note": "(89 + 15) times 3."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one guest pays no extra",
+     "input": "1\n1\n",
+     "output": "89"
+    },
+    {
+     "id": "t2",
+     "label": "four guests",
+     "input": "4\n2\n",
+     "output": "268"
+    },
+    {
+     "id": "t3",
+     "label": "five guests",
+     "input": "5\n2\n",
+     "output": "INVALID GUESTS"
+    },
+    {
+     "id": "t4",
+     "label": "zero nights",
+     "input": "2\n0\n",
+     "output": "INVALID STAY"
+    },
+    {
+     "id": "t5",
+     "label": "both out of range",
+     "input": "0\n0\n",
+     "output": "INVALID GUESTS"
+    },
+    {
+     "id": "t6",
+     "label": "text for nights",
+     "input": "9\ntwo\n",
+     "output": "INVALID INPUT"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "guests = input()\nnights = input()\ntry:\n    guests, nights = int(guests), int(nights)\nexcept ValueError:\n    print(\"INVALID INPUT\")\nelse:\n    if not 1 <= guests <= 4:\n        print(\"INVALID GUESTS\")\n    elif nights < 1:\n        print(\"INVALID STAY\")\n    else:\n        print((89 + 15 * (guests - 1)) * nights)"
+   },
+   "commonBugs": [
+    {
+     "id": "u11.application.all-extra",
+     "invariantId": "u11.distinct",
+     "misconception": "The first guest may be charged as an extra guest.",
+     "repair": "Price a booking for one guest by hand.",
+     "source": "guests = input()\nnights = input()\ntry:\n    guests, nights = int(guests), int(nights)\nexcept ValueError:\n    print(\"INVALID INPUT\")\nelse:\n    if not 1 <= guests <= 4:\n        print(\"INVALID GUESTS\")\n    elif nights < 1:\n        print(\"INVALID STAY\")\n    else:\n        print((89 + 15 * guests) * nights)",
+     "outputs": {
+      "e1": "357",
+      "t1": "104",
+      "t2": "298",
+      "t3": "INVALID GUESTS",
+      "t4": "INVALID STAY",
+      "t5": "INVALID GUESTS",
+      "t6": "INVALID INPUT"
+     }
+    },
+    {
+     "id": "u11.application.extra-once",
+     "invariantId": "u11.distinct",
+     "misconception": "The charge for extra guests may be added once instead of every night.",
+     "repair": "Compare one night with three nights.",
+     "source": "guests = input()\nnights = input()\ntry:\n    guests, nights = int(guests), int(nights)\nexcept ValueError:\n    print(\"INVALID INPUT\")\nelse:\n    if not 1 <= guests <= 4:\n        print(\"INVALID GUESTS\")\n    elif nights < 1:\n        print(\"INVALID STAY\")\n    else:\n        print(89 * nights + 15 * (guests - 1))",
+     "outputs": {
+      "e1": "282",
+      "t1": "89",
+      "t2": "223",
+      "t3": "INVALID GUESTS",
+      "t4": "INVALID STAY",
+      "t5": "INVALID GUESTS",
+      "t6": "INVALID INPUT"
+     }
+    },
+    {
+     "id": "u11.application.stay-first",
+     "invariantId": "u11.parse",
+     "misconception": "The stay may be checked before the guest count.",
+     "repair": "When both values are out of range, which message comes first?",
+     "source": "guests = input()\nnights = input()\ntry:\n    guests, nights = int(guests), int(nights)\nexcept ValueError:\n    print(\"INVALID INPUT\")\nelse:\n    if nights < 1:\n        print(\"INVALID STAY\")\n    elif not 1 <= guests <= 4:\n        print(\"INVALID GUESTS\")\n    else:\n        print((89 + 15 * (guests - 1)) * nights)",
+     "outputs": {
+      "e1": "312",
+      "t1": "89",
+      "t2": "268",
+      "t3": "INVALID GUESTS",
+      "t4": "INVALID STAY",
+      "t5": "INVALID STAY",
+      "t6": "INVALID INPUT"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which check has to come first, and why?",
+    "concept": "Conversion comes before range checks, and the range checks follow the order in the text. The price is calculated only when all of them pass.",
+    "repair": "List inputs that break one rule each, then one that breaks two. Check which message your program gives."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u11.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Safe transfers",
+   "prompt": "Read two starting balances on one line, for accounts A and B. Each later line is a transfer: FROM TO AMOUNT, where FROM and TO are A and B in either order.\nReject a line if it does not have that form, if the amount is not a positive integer, or if the sender has too little money. A rejected line changes nothing. Print the final balances of A and B, then the line numbers of the rejected transfers, counting the first transfer as 1. If none were rejected, print NONE.",
+   "inputDescription": "Balances on line 1, then transfers.",
+   "outputDescription": "Balances on line 1, rejected numbers on line 2.",
+   "fields": [
+    {
+     "name": "funds",
+     "type": "ints"
+    },
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "100 50\nA B 30\nB A 500\nA B x\n",
+     "output": "70 80\n2 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no transfers",
+     "input": "5 5\n",
+     "output": "5 5\nNONE"
+    },
+    {
+     "id": "t2",
+     "label": "the whole balance",
+     "input": "10 0\nA B 10\n",
+     "output": "0 10\nNONE"
+    },
+    {
+     "id": "t3",
+     "label": "zero and negative amounts",
+     "input": "10 10\nA B 0\nA B -5\n",
+     "output": "10 10\n1 2"
+    },
+    {
+     "id": "t4",
+     "label": "the same account twice",
+     "input": "10 10\nA A 5\nA B 1 1\n",
+     "output": "10 10\n1 2"
+    },
+    {
+     "id": "t5",
+     "label": "a later transfer uses received money",
+     "input": "0 20\nB A 15\nA B 15\n",
+     "output": "0 20\nNONE"
+    },
+    {
+     "id": "t6",
+     "label": "unknown account",
+     "input": "9 9\nA C 1\n",
+     "output": "9 9\n1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import re\nimport sys\n\na, b = [int(x) for x in input().split()]\nbalance = {\"A\": a, \"B\": b}\nrejected = []\nfor number, row in enumerate(sys.stdin.read().splitlines(), 1):\n    parts = row.split()\n    ok = len(parts) == 3 and {parts[0], parts[1]} == {\"A\", \"B\"} and re.fullmatch(r\"[0-9]+\", parts[2])\n    amount = int(parts[2]) if ok else 0\n    if amount < 1 or balance[parts[0]] < amount:\n        rejected.append(number)\n        continue\n    balance[parts[0]] -= amount\n    balance[parts[1]] += amount\nprint(balance[\"A\"], balance[\"B\"])\nprint(*rejected or [\"NONE\"])"
+   },
+   "commonBugs": [
+    {
+     "id": "u11.challenge.exact-balance",
+     "invariantId": "u11.distinct",
+     "misconception": "Sending the whole balance may be rejected.",
+     "repair": "Is an account with exactly the amount able to send it?",
+     "source": "import re\nimport sys\n\na, b = [int(x) for x in input().split()]\nbalance = {\"A\": a, \"B\": b}\nrejected = []\nfor number, row in enumerate(sys.stdin.read().splitlines(), 1):\n    parts = row.split()\n    ok = len(parts) == 3 and {parts[0], parts[1]} == {\"A\", \"B\"} and re.fullmatch(r\"[0-9]+\", parts[2])\n    amount = int(parts[2]) if ok else 0\n    if amount < 1 or balance[parts[0]] <= amount:\n        rejected.append(number)\n        continue\n    balance[parts[0]] -= amount\n    balance[parts[1]] += amount\nprint(balance[\"A\"], balance[\"B\"])\nprint(*rejected or [\"NONE\"])",
+     "outputs": {
+      "e1": "70 80\n2 3",
+      "t1": "5 5\nNONE",
+      "t2": "10 0\n1",
+      "t3": "10 10\n1 2",
+      "t4": "10 10\n1 2",
+      "t5": "15 5\n2",
+      "t6": "9 9\n1"
+     }
+    },
+    {
+     "id": "u11.challenge.partial",
+     "invariantId": "u11.atomic",
+     "misconception": "Money may leave one account before the transfer is known to be valid.",
+     "repair": "Look for a change that happens above the last check.",
+     "source": "import re\nimport sys\n\na, b = [int(x) for x in input().split()]\nbalance = {\"A\": a, \"B\": b}\nrejected = []\nfor number, row in enumerate(sys.stdin.read().splitlines(), 1):\n    parts = row.split()\n    ok = len(parts) == 3 and {parts[0], parts[1]} == {\"A\", \"B\"} and re.fullmatch(r\"[0-9]+\", parts[2])\n    amount = int(parts[2]) if ok else 0\n    if amount < 1:\n        rejected.append(number)\n        continue\n    balance[parts[0]] -= amount\n    if balance[parts[0]] < 0:\n        rejected.append(number)\n        continue\n    balance[parts[1]] += amount\nprint(balance[\"A\"], balance[\"B\"])\nprint(*rejected or [\"NONE\"])",
+     "outputs": {
+      "e1": "70 -420\n2 3",
+      "t1": "5 5\nNONE",
+      "t2": "0 10\nNONE",
+      "t3": "10 10\n1 2",
+      "t4": "10 10\n1 2",
+      "t5": "0 20\nNONE",
+      "t6": "9 9\n1"
+     }
+    },
+    {
+     "id": "u11.challenge.from-zero",
+     "invariantId": "u11.distinct",
+     "misconception": "The line numbers may start at 0.",
+     "repair": "Read which number the first transfer has.",
+     "source": "import re\nimport sys\n\na, b = [int(x) for x in input().split()]\nbalance = {\"A\": a, \"B\": b}\nrejected = []\nfor number, row in enumerate(sys.stdin.read().splitlines(), 0):\n    parts = row.split()\n    ok = len(parts) == 3 and {parts[0], parts[1]} == {\"A\", \"B\"} and re.fullmatch(r\"[0-9]+\", parts[2])\n    amount = int(parts[2]) if ok else 0\n    if amount < 1 or balance[parts[0]] < amount:\n        rejected.append(number)\n        continue\n    balance[parts[0]] -= amount\n    balance[parts[1]] += amount\nprint(balance[\"A\"], balance[\"B\"])\nprint(*rejected or [\"NONE\"])",
+     "outputs": {
+      "e1": "70 80\n1 2",
+      "t1": "5 5\nNONE",
+      "t2": "0 10\nNONE",
+      "t3": "10 10\n0 1",
+      "t4": "10 10\n0 1",
+      "t5": "0 20\nNONE",
+      "t6": "9 9\n0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Have all the checks passed before the first balance changes?",
+    "concept": "Validate the whole line, then change both balances together. The total of the two balances never changes.",
+    "repair": "Add the two balances after each line. If the total moves, that line changed something it should not have."
+   },
+   "restrictions": []
+  }
+ ]
+}

@@ -1,0 +1,462 @@
+{
+ "schemaVersion": 1,
+ "id": "u6",
+ "slug": "strings",
+ "course": "Programming Fundamentals",
+ "title": "Strings and formatting",
+ "concept": "A string is a sequence of characters that can be visited, filtered and rebuilt.",
+ "keywords": [
+  "string",
+  "character",
+  "vowel",
+  "palindrome",
+  "uppercase",
+  "lowercase",
+  "split",
+  "format",
+  "substring"
+ ],
+ "invariants": [
+  {
+   "id": "u6.each",
+   "statement": "Processing a string means deciding what to do with every character exactly once.",
+   "explanation": "Empty strings have no characters to visit, so the result is whatever you started with."
+  },
+  {
+   "id": "u6.normal",
+   "statement": "Two texts can be compared fairly only after both are put in the same form.",
+   "explanation": "Case, spaces and punctuation are ordinary characters to a computer. Remove or convert them before comparing."
+  },
+  {
+   "id": "u6.group",
+   "statement": "A run of equal characters ends when a different character or the end of the text is reached.",
+   "explanation": "The end of the text finishes the last run. It needs the same handling as a change of character."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u6.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Count vowels",
+   "prompt": "Read one line and print how many of its characters are the vowels a, e, i, o or u, counting uppercase and lowercase.",
+   "inputDescription": "One line of text, possibly empty.",
+   "outputDescription": "The count.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Hello Ada\n",
+     "output": "4"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty line",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "no vowels",
+     "input": "rhythm\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "all uppercase",
+     "input": "AEIOU\n",
+     "output": "5"
+    },
+    {
+     "id": "t4",
+     "label": "repeated vowels",
+     "input": "queue\n",
+     "output": "4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "text = input()\nprint(sum(1 for ch in text.lower() if ch in \"aeiou\"))"
+   },
+   "commonBugs": [
+    {
+     "id": "u6.foundation.case",
+     "invariantId": "u6.normal",
+     "misconception": "Uppercase vowels may be missed.",
+     "repair": "Compare how your program treats A and a.",
+     "source": "text = input()\nprint(sum(1 for ch in text if ch in \"aeiou\"))",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "0",
+      "t3": "0",
+      "t4": "4"
+     }
+    },
+    {
+     "id": "u6.foundation.distinct",
+     "invariantId": "u6.each",
+     "misconception": "Each kind of vowel may be counted only once.",
+     "repair": "Try a word that repeats a vowel.",
+     "source": "text = input()\nprint(sum(1 for ch in set(text.lower()) if ch in \"aeiou\"))",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "0",
+      "t3": "5",
+      "t4": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does your check treat A and a the same way?",
+    "concept": "Visit every character once. Convert it to one case first, then ask whether it is one of the five vowels.",
+    "repair": "Go through the example character by character and mark each one your condition accepts."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u6.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Initials",
+   "prompt": "Read a line and print the uppercase first letter of each word, with nothing between them. Words are separated by one or more spaces.",
+   "inputDescription": "One line of text.",
+   "outputDescription": "The initials.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "grace brewster hopper\n",
+     "output": "GBH"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "repeated spaces",
+     "input": "ada   lovelace\n",
+     "output": "AL"
+    },
+    {
+     "id": "t2",
+     "label": "spaces at both ends",
+     "input": "  alan turing \n",
+     "output": "AT"
+    },
+    {
+     "id": "t3",
+     "label": "one word",
+     "input": "Plato\n",
+     "output": "P"
+    },
+    {
+     "id": "t4",
+     "label": "an empty line",
+     "input": "\n",
+     "output": ""
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "text = input()\nprint(\"\".join(word[0].upper() for word in text.split()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u6.practice.single-space",
+     "invariantId": "u6.each",
+     "misconception": "Repeated spaces may be creating empty words.",
+     "repair": "Check what splitting gives you when two spaces are next to each other.",
+     "source": "text = input()\nprint(\"\".join(word[0].upper() for word in text.split(\" \")))",
+     "outputs": {
+      "e1": "GBH",
+      "t1": null,
+      "t2": null,
+      "t3": "P",
+      "t4": null
+     }
+    },
+    {
+     "id": "u6.practice.keeps-case",
+     "invariantId": "u6.normal",
+     "misconception": "The letters may be printed in their original case.",
+     "repair": "Compare the case of the input and the expected output.",
+     "source": "text = input()\nprint(\"\".join(word[0] for word in text.split()))",
+     "outputs": {
+      "e1": "gbh",
+      "t1": "al",
+      "t2": "at",
+      "t3": "P",
+      "t4": ""
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What are the words when two spaces come together?",
+    "concept": "A word starts at a character that is not a space and comes first or follows a space. Extra spaces do not create words.",
+    "repair": "List the words your program finds in a line with spaces at both ends."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u6.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Phrase palindrome",
+   "prompt": "Read a line. Keep only the ASCII letters and digits, ignoring case. Print YES if what remains reads the same in both directions, otherwise NO. If nothing remains, print YES.",
+   "inputDescription": "One line of text.",
+   "outputDescription": "YES or NO.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Never odd or even!\n",
+     "output": "YES"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "punctuation and case",
+     "input": "A man, a plan, a canal: Panama\n",
+     "output": "YES"
+    },
+    {
+     "id": "t2",
+     "label": "digits count",
+     "input": "1a2\n",
+     "output": "NO"
+    },
+    {
+     "id": "t3",
+     "label": "only punctuation",
+     "input": "?!\n",
+     "output": "YES"
+    },
+    {
+     "id": "t4",
+     "label": "almost a palindrome",
+     "input": "abca\n",
+     "output": "NO"
+    },
+    {
+     "id": "t5",
+     "label": "two different letters",
+     "input": "ab\n",
+     "output": "NO"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "text = input()\nkept = [ch for ch in text.lower() if ch.isascii() and ch.isalnum()]\nprint(\"YES\" if kept == kept[::-1] else \"NO\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u6.application.spaces",
+     "invariantId": "u6.normal",
+     "misconception": "Spaces and punctuation may still be part of the comparison.",
+     "repair": "Print the cleaned text before you compare it.",
+     "source": "text = input()\nkept = [ch for ch in text.lower()]\nprint(\"YES\" if kept == kept[::-1] else \"NO\")",
+     "outputs": {
+      "e1": "NO",
+      "t1": "NO",
+      "t2": "NO",
+      "t3": "NO",
+      "t4": "NO",
+      "t5": "NO"
+     }
+    },
+    {
+     "id": "u6.application.digits",
+     "invariantId": "u6.normal",
+     "misconception": "Digits may be removed together with the punctuation.",
+     "repair": "Read which characters are kept, then test 1a2.",
+     "source": "text = input()\nkept = [ch for ch in text.lower() if ch.isascii() and ch.isalpha()]\nprint(\"YES\" if kept == kept[::-1] else \"NO\")",
+     "outputs": {
+      "e1": "YES",
+      "t1": "YES",
+      "t2": "YES",
+      "t3": "YES",
+      "t4": "NO",
+      "t5": "NO"
+     }
+    },
+    {
+     "id": "u6.application.ends",
+     "invariantId": "u6.each",
+     "misconception": "Only the first and last characters may be compared.",
+     "repair": "Try a text whose ends match but whose middle does not.",
+     "source": "text = input()\nkept = [ch for ch in text.lower() if ch.isascii() and ch.isalnum()]\nprint(\"YES\" if kept[:1] == kept[-1:] else \"NO\")",
+     "outputs": {
+      "e1": "YES",
+      "t1": "YES",
+      "t2": "NO",
+      "t3": "YES",
+      "t4": "YES",
+      "t5": "NO"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does the text look like after cleaning, just before you compare?",
+    "concept": "Clean first, compare second. Every character has a partner at the same distance from the other end.",
+    "repair": "Write the cleaned form of abca and compare each pair, moving inward from both ends."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u6.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Compress and expand",
+   "prompt": "Read a command, then a text of ASCII letters and digits.\ncompress: replace each run of equal letters with its length followed by the letter, so aaab becomes 3a1b.\nexpand: do the reverse. Counts may have several digits. Print INVALID if a count is zero or missing, or if digits are left at the end. A count may not start with 0.\nAn empty text gives an empty line.",
+   "inputDescription": "Line 1 is compress or expand. Line 2 is the text. For compress it has only letters.",
+   "outputDescription": "The resulting text or INVALID.",
+   "fields": [
+    {
+     "name": "command",
+     "type": "line"
+    },
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "compress\naaabcc\n",
+     "output": "3a1b2c"
+    },
+    {
+     "input": "expand\n2x11y\n",
+     "output": "xxyyyyyyyyyyy"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one letter",
+     "input": "compress\nz\n",
+     "output": "1z"
+    },
+    {
+     "id": "t2",
+     "label": "an empty text",
+     "input": "compress\n\n",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "case matters",
+     "input": "compress\naAA\n",
+     "output": "1a2A"
+    },
+    {
+     "id": "t4",
+     "label": "a zero count",
+     "input": "expand\n0a\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t5",
+     "label": "a missing count",
+     "input": "expand\n2ab\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t6",
+     "label": "digits at the end",
+     "input": "expand\n2a3\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t7",
+     "label": "a ten-letter run",
+     "input": "compress\nqqqqqqqqqq\n",
+     "output": "10q"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import re\n\ncommand = input()\ntext = input()\nif command == \"compress\":\n    out = \"\"\n    run = 0\n    for i, ch in enumerate(text):\n        run += 1\n        if i + 1 == len(text) or text[i + 1] != ch:\n            out += str(run) + ch\n            run = 0\n    print(out)\nelif re.fullmatch(r\"([1-9][0-9]*[A-Za-z])*\", text):\n    print(\"\".join(ch * int(n) for n, ch in re.findall(r\"([0-9]+)([A-Za-z])\", text)))\nelse:\n    print(\"INVALID\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u6.challenge.last-run",
+     "invariantId": "u6.group",
+     "misconception": "The last run may never be written.",
+     "repair": "What tells your loop that a run has ended when there is no next character?",
+     "source": "import re\n\ncommand = input()\ntext = input()\nif command == \"compress\":\n    out = \"\"\n    run = 0\n    for i, ch in enumerate(text):\n        run += 1\n        if i + 1 < len(text) and text[i + 1] != ch:\n            out += str(run) + ch\n            run = 0\n    print(out)\nelif re.fullmatch(r\"([1-9][0-9]*[A-Za-z])*\", text):\n    print(\"\".join(ch * int(n) for n, ch in re.findall(r\"([0-9]+)([A-Za-z])\", text)))\nelse:\n    print(\"INVALID\")",
+     "outputs": {
+      "e1": "3a1b",
+      "e2": "xxyyyyyyyyyyy",
+      "t1": "",
+      "t2": "",
+      "t3": "1a",
+      "t4": "INVALID",
+      "t5": "INVALID",
+      "t6": "INVALID",
+      "t7": ""
+     }
+    },
+    {
+     "id": "u6.challenge.one-digit",
+     "invariantId": "u6.group",
+     "misconception": "Only one digit of a longer count may be used.",
+     "repair": "Follow what your program stores while it reads 11.",
+     "source": "import re\n\ncommand = input()\ntext = input()\nif command == \"compress\":\n    out = \"\"\n    run = 0\n    for i, ch in enumerate(text):\n        run += 1\n        if i + 1 == len(text) or text[i + 1] != ch:\n            out += str(run) + ch\n            run = 0\n    print(out)\nelif re.fullmatch(r\"([1-9][0-9]*[A-Za-z])*\", text):\n    print(\"\".join(ch * int(n) for n, ch in re.findall(r\"([0-9])([A-Za-z])\", text)))\nelse:\n    print(\"INVALID\")",
+     "outputs": {
+      "e1": "3a1b2c",
+      "e2": "xxy",
+      "t1": "1z",
+      "t2": "",
+      "t3": "1a2A",
+      "t4": "INVALID",
+      "t5": "INVALID",
+      "t6": "INVALID",
+      "t7": "10q"
+     }
+    },
+    {
+     "id": "u6.challenge.accepts-any",
+     "invariantId": "u6.each",
+     "misconception": "Text that does not follow the pattern may be accepted.",
+     "repair": "Check the first character, the last character and every count.",
+     "source": "import re\n\ncommand = input()\ntext = input()\nif command == \"compress\":\n    out = \"\"\n    run = 0\n    for i, ch in enumerate(text):\n        run += 1\n        if i + 1 == len(text) or text[i + 1] != ch:\n            out += str(run) + ch\n            run = 0\n    print(out)\nelif True:\n    print(\"\".join(ch * int(n) for n, ch in re.findall(r\"([0-9]+)([A-Za-z])\", text)))\nelse:\n    print(\"INVALID\")",
+     "outputs": {
+      "e1": "3a1b2c",
+      "e2": "xxyyyyyyyyyyy",
+      "t1": "1z",
+      "t2": "",
+      "t3": "1a2A",
+      "t4": "",
+      "t5": "aa",
+      "t6": "aa",
+      "t7": "10q"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What ends the last run in the text?",
+    "concept": "Compressing closes a run when the next character differs or there is none. Expanding collects digits until a letter arrives, then uses the whole number.",
+    "repair": "Trace expand on 2x11y and note the number you hold when you reach each letter. Then trace 2a3 and see what is left over."
+   },
+   "restrictions": []
+  }
+ ]
+}

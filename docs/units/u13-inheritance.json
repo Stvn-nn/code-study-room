@@ -1,0 +1,429 @@
+{
+ "schemaVersion": 1,
+ "id": "u13",
+ "slug": "inheritance",
+ "course": "Programming Fundamentals",
+ "title": "Inheritance and polymorphism",
+ "concept": "A subclass reuses what its parent sets up and replaces only the behavior that differs.",
+ "keywords": [
+  "inherit",
+  "inheritance",
+  "polymorphism",
+  "subclass",
+  "superclass",
+  "override",
+  "extends",
+  "super",
+  "abstract",
+  "interface",
+  "virtual"
+ ],
+ "invariants": [
+  {
+   "id": "u13.parent",
+   "statement": "The parent constructor sets the parent fields, and the child constructor sets only its own.",
+   "explanation": "If the parent part is never set up, inherited fields have no value. Calling the parent constructor avoids repeating its work."
+  },
+  {
+   "id": "u13.dispatch",
+   "statement": "The method that runs is chosen by the kind of object, not by the kind of variable.",
+   "explanation": "Code that loops over mixed objects can make the same call on each one. Every object answers in its own way."
+  },
+  {
+   "id": "u13.rule",
+   "statement": "Each subclass calculates with its own rule, and invalid data never becomes an object.",
+   "explanation": "Rules that hold for every employee belong in the parent. Rules for one kind belong in that child."
+  }
+ ],
+ "adaptations": {
+  "C": "C has no inheritance. Put the shared struct first inside each specific struct, and use a function pointer or a type tag to choose the pay function.",
+  "C++": "Mark the shared operation virtual, and use pointers or references so the right version is chosen.",
+  "C#": "Mark the parent method virtual or abstract, and the child method override.",
+  "JavaScript": "Call super(...) in the constructor before using this."
+ },
+ "exercises": [
+  {
+   "id": "u13.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "A named contractor",
+   "prompt": "Create a class Employee that stores a name, and a class Contractor that inherits from it and also stores an agency. Read both values, create a Contractor and print the name, then via, then the agency. The name must be stored by Employee.",
+   "inputDescription": "Line 1 is the name. Line 2 is the agency.",
+   "outputDescription": "NAME via AGENCY",
+   "fields": [
+    {
+     "name": "name",
+     "type": "line"
+    },
+    {
+     "name": "agency",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Noor\nBrightWorks\n",
+     "output": "Noor via BrightWorks"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a name with a space",
+     "input": "Lee Park\nAcme\n",
+     "output": "Lee Park via Acme"
+    },
+    {
+     "id": "t2",
+     "label": "an agency with a space",
+     "input": "Io\nNorth Star\n",
+     "output": "Io via North Star"
+    },
+    {
+     "id": "t3",
+     "label": "matching texts",
+     "input": "Max\nMax\n",
+     "output": "Max via Max"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, agency):\n        super().__init__(name)\n        self.agency = agency\n\n\nworker = Contractor(input(), input())\nprint(worker.name, \"via\", worker.agency)"
+   },
+   "commonBugs": [
+    {
+     "id": "u13.foundation.no-parent",
+     "invariantId": "u13.parent",
+     "misconception": "The parent constructor may never receive the name, so an empty one is stored.",
+     "repair": "Which constructor sets the name, and who passes it on?",
+     "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, agency):\n        super().__init__(\"\")\n        self.agency = agency\n\n\nworker = Contractor(input(), input())\nprint(worker.name, \"via\", worker.agency)",
+     "outputs": {
+      "e1": " via BrightWorks",
+      "t1": " via Acme",
+      "t2": " via North Star",
+      "t3": " via Max"
+     }
+    },
+    {
+     "id": "u13.foundation.agency-as-name",
+     "invariantId": "u13.parent",
+     "misconception": "The parent constructor may receive the agency.",
+     "repair": "Check the argument passed to the parent.",
+     "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, agency):\n        super().__init__(agency)\n        self.agency = agency\n\n\nworker = Contractor(input(), input())\nprint(worker.name, \"via\", worker.agency)",
+     "outputs": {
+      "e1": "BrightWorks via BrightWorks",
+      "t1": "Acme via Acme",
+      "t2": "North Star via North Star",
+      "t3": "Max via Max"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which class is responsible for storing the name?",
+    "concept": "The child hands the name to the parent constructor, then stores only its own extra field.",
+    "repair": "Follow the name from the input into the child constructor, into the parent, and into the field."
+   },
+   "restrictions": [
+    "Use inheritance, or composition with structs in C"
+   ]
+  },
+  {
+   "id": "u13.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Contractor pay",
+   "prompt": "Extend Employee, which stores a name, with a Contractor that also stores hours and an hourly rate and has a pay method. Do not store the name again in Contractor. Print the name, a colon, a space, then the pay.",
+   "inputDescription": "Line 1 is the name. Line 2 has hours and rate.",
+   "outputDescription": "NAME: PAY",
+   "fields": [
+    {
+     "name": "name",
+     "type": "line"
+    },
+    {
+     "name": "work",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Noor\n12 30\n",
+     "output": "Noor: 360"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no hours",
+     "input": "Al\n0 50\n",
+     "output": "Al: 0"
+    },
+    {
+     "id": "t2",
+     "label": "one hour",
+     "input": "Al Bo\n1 45\n",
+     "output": "Al Bo: 45"
+    },
+    {
+     "id": "t3",
+     "label": "many hours",
+     "input": "Cy\n60 10\n",
+     "output": "Cy: 600"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, hours, rate):\n        super().__init__(name)\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.hours * self.rate\n\n\nname = input()\nhours, rate = [int(x) for x in input().split()]\nworker = Contractor(name, hours, rate)\nprint(f\"{worker.name}: {worker.pay()}\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u13.practice.adds",
+     "invariantId": "u13.rule",
+     "misconception": "The hours and the rate may be added.",
+     "repair": "How much is earned for zero hours?",
+     "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, hours, rate):\n        super().__init__(name)\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.hours + self.rate\n\n\nname = input()\nhours, rate = [int(x) for x in input().split()]\nworker = Contractor(name, hours, rate)\nprint(f\"{worker.name}: {worker.pay()}\")",
+     "outputs": {
+      "e1": "Noor: 42",
+      "t1": "Al: 50",
+      "t2": "Al Bo: 46",
+      "t3": "Cy: 70"
+     }
+    },
+    {
+     "id": "u13.practice.rate-only",
+     "invariantId": "u13.rule",
+     "misconception": "The pay may ignore the hours.",
+     "repair": "Compare one hour with twelve hours.",
+     "source": "class Employee:\n    def __init__(self, name):\n        self.name = name\n\n\nclass Contractor(Employee):\n    def __init__(self, name, hours, rate):\n        super().__init__(name)\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.rate\n\n\nname = input()\nhours, rate = [int(x) for x in input().split()]\nworker = Contractor(name, hours, rate)\nprint(f\"{worker.name}: {worker.pay()}\")",
+     "outputs": {
+      "e1": "Noor: 30",
+      "t1": "Al: 50",
+      "t2": "Al Bo: 45",
+      "t3": "Cy: 10"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which fields belong only to a contractor?",
+    "concept": "The child adds hours and a rate and builds its pay from them. The name stays where the parent put it.",
+    "repair": "Check the pay for 0 hours and for 1 hour before trying larger values."
+   },
+   "restrictions": [
+    "Use inheritance, or composition with structs in C",
+    "Store the name only once"
+   ]
+  },
+  {
+   "id": "u13.application",
+   "version": 1,
+   "level": "Application",
+   "title": "One pay operation",
+   "prompt": "Salaried employees earn a fixed weekly amount. Hourly employees earn hours times rate. Give both kinds the same pay operation and add up the weekly pay of a mixed team.\nEach line is salaried NAME AMOUNT or hourly NAME HOURS RATE.",
+   "inputDescription": "One employee per line, possibly none.",
+   "outputDescription": "The total weekly pay.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "salaried ana 900\nhourly ben 10 20\n",
+     "output": "1100"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no employees",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "only hourly",
+     "input": "hourly a 1 5\nhourly b 2 5\n",
+     "output": "15"
+    },
+    {
+     "id": "t3",
+     "label": "only salaried",
+     "input": "salaried a 300\nsalaried b 400\n",
+     "output": "700"
+    },
+    {
+     "id": "t4",
+     "label": "no hours worked",
+     "input": "hourly a 0 99\nsalaried b 1\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\nclass Salaried:\n    def __init__(self, amount):\n        self.amount = amount\n\n    def pay(self):\n        return self.amount\n\n\nclass Hourly:\n    def __init__(self, hours, rate):\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.hours * self.rate\n\n\nteam = []\nfor row in sys.stdin.read().splitlines():\n    kind, _, *values = row.split()\n    values = [int(v) for v in values]\n    team.append(Salaried(*values) if kind == \"salaried\" else Hourly(*values))\nprint(sum(worker.pay() for worker in team))"
+   },
+   "commonBugs": [
+    {
+     "id": "u13.application.ignores-hours",
+     "invariantId": "u13.dispatch",
+     "misconception": "Hourly employees may be paid as if they were salaried.",
+     "repair": "Which pay method runs for an hourly employee?",
+     "source": "import sys\n\n\nclass Salaried:\n    def __init__(self, amount):\n        self.amount = amount\n\n    def pay(self):\n        return self.amount\n\n\nclass Hourly:\n    def __init__(self, hours, rate):\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.rate\n\n\nteam = []\nfor row in sys.stdin.read().splitlines():\n    kind, _, *values = row.split()\n    values = [int(v) for v in values]\n    team.append(Salaried(*values) if kind == \"salaried\" else Hourly(*values))\nprint(sum(worker.pay() for worker in team))",
+     "outputs": {
+      "e1": "920",
+      "t1": "0",
+      "t2": "10",
+      "t3": "700",
+      "t4": "100"
+     }
+    },
+    {
+     "id": "u13.application.last-only",
+     "invariantId": "u13.dispatch",
+     "misconception": "Only the last employee may be counted.",
+     "repair": "How many employees does the team hold at the end?",
+     "source": "import sys\n\n\nclass Salaried:\n    def __init__(self, amount):\n        self.amount = amount\n\n    def pay(self):\n        return self.amount\n\n\nclass Hourly:\n    def __init__(self, hours, rate):\n        self.hours = hours\n        self.rate = rate\n\n    def pay(self):\n        return self.hours * self.rate\n\n\nteam = []\nfor row in sys.stdin.read().splitlines():\n    kind, _, *values = row.split()\n    values = [int(v) for v in values]\n    team = [Salaried(*values) if kind == \"salaried\" else Hourly(*values)]\nprint(sum(worker.pay() for worker in team))",
+     "outputs": {
+      "e1": "200",
+      "t1": "0",
+      "t2": "10",
+      "t3": "400",
+      "t4": "1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does the loop that adds up pay need to know which kind each employee is?",
+    "concept": "Both kinds answer the same call in their own way, so the loop makes one call for everyone.",
+    "repair": "Create one employee of each kind and print the two results before adding them."
+   },
+   "restrictions": [
+    "Give both kinds the same operation name"
+   ]
+  },
+  {
+   "id": "u13.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Payroll with overtime",
+   "prompt": "Amounts are in whole cents. Each line is one of:\nsalaried NAME WEEKLY\nhourly NAME HOURS RATE\nbonus NAME AMOUNT\nHours above 40 are paid at 1.5 times the rate, and any half cent in a person's pay is rounded down. A bonus is added once to a person who already exists. Print REJECTED and change nothing if a number is negative, a name is added twice, or a bonus names an unknown person. At the end print each name and pay in the order added.",
+   "inputDescription": "One line per action, possibly none.",
+   "outputDescription": "A REJECTED line for each refused action, then one line per person.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "hourly ben 42 1001\nsalaried ana 90000\nbonus ana 500\n",
+     "output": "ben 43043\nana 90500",
+     "note": "40 x 1001 + 2 x 1001 x 1.5"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "exactly 40 hours",
+     "input": "hourly a 40 100\n",
+     "output": "a 4000"
+    },
+    {
+     "id": "t2",
+     "label": "a half cent is dropped",
+     "input": "hourly a 41 1001\n",
+     "output": "a 41541"
+    },
+    {
+     "id": "t3",
+     "label": "negative data",
+     "input": "hourly a -1 100\nsalaried b -5\n",
+     "output": "REJECTED\nREJECTED"
+    },
+    {
+     "id": "t4",
+     "label": "a bonus for an unknown person",
+     "input": "bonus z 5\nsalaried z 10\n",
+     "output": "REJECTED\nz 10"
+    },
+    {
+     "id": "t5",
+     "label": "a repeated name",
+     "input": "salaried a 10\nhourly a 1 1\n",
+     "output": "REJECTED\na 10"
+    },
+    {
+     "id": "t6",
+     "label": "two bonuses",
+     "input": "salaried a 10\nbonus a 1\nbonus a 2\n",
+     "output": "a 13"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\nclass Employee:\n    def __init__(self):\n        self.bonus = 0\n\n    def total(self):\n        return self.base() + self.bonus\n\n\nclass Salaried(Employee):\n    def __init__(self, weekly):\n        super().__init__()\n        self.weekly = weekly\n\n    def base(self):\n        return self.weekly\n\n\nclass Hourly(Employee):\n    def __init__(self, hours, rate):\n        super().__init__()\n        self.hours = hours\n        self.rate = rate\n\n    def base(self):\n        extra = max(0, self.hours - 40)\n        return self.hours * self.rate + extra * self.rate // 2\n\n\nstaff = {}\nfor row in sys.stdin.read().splitlines():\n    kind, name, *values = row.split()\n    values = [int(v) for v in values]\n    if min(values) < 0 or (name in staff) != (kind == \"bonus\"):\n        print(\"REJECTED\")\n    elif kind == \"bonus\":\n        staff[name].bonus += values[0]\n    else:\n        staff[name] = Salaried(*values) if kind == \"salaried\" else Hourly(*values)\nfor name, worker in staff.items():\n    print(name, worker.total())"
+   },
+   "commonBugs": [
+    {
+     "id": "u13.challenge.no-overtime",
+     "invariantId": "u13.rule",
+     "misconception": "Hours above 40 may be paid at the normal rate.",
+     "repair": "Compare the pay for 40 and 41 hours. How much should the last hour add?",
+     "source": "import sys\n\n\nclass Employee:\n    def __init__(self):\n        self.bonus = 0\n\n    def total(self):\n        return self.base() + self.bonus\n\n\nclass Salaried(Employee):\n    def __init__(self, weekly):\n        super().__init__()\n        self.weekly = weekly\n\n    def base(self):\n        return self.weekly\n\n\nclass Hourly(Employee):\n    def __init__(self, hours, rate):\n        super().__init__()\n        self.hours = hours\n        self.rate = rate\n\n    def base(self):\n        extra = max(0, self.hours - 40)\n        return self.hours * self.rate + 0\n\n\nstaff = {}\nfor row in sys.stdin.read().splitlines():\n    kind, name, *values = row.split()\n    values = [int(v) for v in values]\n    if min(values) < 0 or (name in staff) != (kind == \"bonus\"):\n        print(\"REJECTED\")\n    elif kind == \"bonus\":\n        staff[name].bonus += values[0]\n    else:\n        staff[name] = Salaried(*values) if kind == \"salaried\" else Hourly(*values)\nfor name, worker in staff.items():\n    print(name, worker.total())",
+     "outputs": {
+      "e1": "ben 42042\nana 90500",
+      "t1": "a 4000",
+      "t2": "a 41041",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "REJECTED\nz 10",
+      "t5": "REJECTED\na 10",
+      "t6": "a 13"
+     }
+    },
+    {
+     "id": "u13.challenge.all-overtime",
+     "invariantId": "u13.rule",
+     "misconception": "Every hour may be paid at the overtime rate once the total passes 40.",
+     "repair": "Which hours earn the higher rate, all of them or only those above 40?",
+     "source": "import sys\n\n\nclass Employee:\n    def __init__(self):\n        self.bonus = 0\n\n    def total(self):\n        return self.base() + self.bonus\n\n\nclass Salaried(Employee):\n    def __init__(self, weekly):\n        super().__init__()\n        self.weekly = weekly\n\n    def base(self):\n        return self.weekly\n\n\nclass Hourly(Employee):\n    def __init__(self, hours, rate):\n        super().__init__()\n        self.hours = hours\n        self.rate = rate\n\n    def base(self):\n        extra = self.hours if self.hours > 40 else 0\n        return self.hours * self.rate + extra * self.rate // 2\n\n\nstaff = {}\nfor row in sys.stdin.read().splitlines():\n    kind, name, *values = row.split()\n    values = [int(v) for v in values]\n    if min(values) < 0 or (name in staff) != (kind == \"bonus\"):\n        print(\"REJECTED\")\n    elif kind == \"bonus\":\n        staff[name].bonus += values[0]\n    else:\n        staff[name] = Salaried(*values) if kind == \"salaried\" else Hourly(*values)\nfor name, worker in staff.items():\n    print(name, worker.total())",
+     "outputs": {
+      "e1": "ben 63063\nana 90500",
+      "t1": "a 4000",
+      "t2": "a 61561",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "REJECTED\nz 10",
+      "t5": "REJECTED\na 10",
+      "t6": "a 13"
+     }
+    },
+    {
+     "id": "u13.challenge.bonus-replaces",
+     "invariantId": "u13.parent",
+     "misconception": "A second bonus may replace the first.",
+     "repair": "What is stored before the second bonus arrives?",
+     "source": "import sys\n\n\nclass Employee:\n    def __init__(self):\n        self.bonus = 0\n\n    def total(self):\n        return self.base() + self.bonus\n\n\nclass Salaried(Employee):\n    def __init__(self, weekly):\n        super().__init__()\n        self.weekly = weekly\n\n    def base(self):\n        return self.weekly\n\n\nclass Hourly(Employee):\n    def __init__(self, hours, rate):\n        super().__init__()\n        self.hours = hours\n        self.rate = rate\n\n    def base(self):\n        extra = max(0, self.hours - 40)\n        return self.hours * self.rate + extra * self.rate // 2\n\n\nstaff = {}\nfor row in sys.stdin.read().splitlines():\n    kind, name, *values = row.split()\n    values = [int(v) for v in values]\n    if min(values) < 0 or (name in staff) != (kind == \"bonus\"):\n        print(\"REJECTED\")\n    elif kind == \"bonus\":\n        staff[name].bonus = values[0]\n    else:\n        staff[name] = Salaried(*values) if kind == \"salaried\" else Hourly(*values)\nfor name, worker in staff.items():\n    print(name, worker.total())",
+     "outputs": {
+      "e1": "ben 43043\nana 90500",
+      "t1": "a 4000",
+      "t2": "a 41541",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "REJECTED\nz 10",
+      "t5": "REJECTED\na 10",
+      "t6": "a 12"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How much does hour 41 add compared with hour 40?",
+    "concept": "The parent handles what everyone shares, such as bonuses. Each child provides its own base pay, and only the hours above 40 earn the extra half.",
+    "repair": "Work out 41 hours at 1001 in two parts: all hours at the normal rate, then half the rate for the extra hour."
+   },
+   "restrictions": [
+    "Use a shared parent or a shared struct in C",
+    "Use whole cents, not decimals"
+   ]
+  }
+ ]
+}
