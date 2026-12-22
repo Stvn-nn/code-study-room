@@ -125,7 +125,9 @@ Browser tests find elements by these names. Sentence case, exact text.
 | FeedbackPanel | region "Feedback"; buttons "Show a hint", "Explain the concept", "Show a targeted repair" |
 | ParticipantRoster | region "Participants"; text "3 active" with the dot directly to its left; list "Participant names" |
 | OwnerControls | region "Host controls"; group "Difficulty" with one toggle button per level; buttons "Next question", "Submit for everyone", "Session options", "Custom study"; status "Class submission" |
-| PeerDiffViewer | region "Compare approaches"; combo box "Question" when several rounds exist; list "Submitted classmates" with buttons "Compare with NAME" |
+| PeerDiffViewer | region "Compare approaches"; combo box "Question" when several rounds exist; list "Submitted classmates" with buttons "Compare with NAME", "Previous difference", "Next difference" |
+| Confirmations | "Submit for everyone" asks "Collect now" or "Cancel"; "Delete set" asks "Confirm delete" or "Keep set"; "Copy into editor" may ask "Replace code" or "Keep my code" |
+| Also | combo box "Published sets" with "Use this set"; toggle "Tab key moves focus"; button "Use the built-in questions"; group "Another room" with "Leave and join CODE" and "Stay here" |
 | QrJoinModal | dialog "Join this room"; image "QR code for JOIN_URL"; text box "Join link"; buttons "Copy link", "New code", "Close" |
 | SessionBuilder | dialog "Session options"; combo boxes "Mode", "Activity", "Question pool"; number fields "Questions", "Minutes"; check boxes "Random order", "Allow hints"; buttons "Apply", "Cancel" |
 | StudyUpload | dialog "Custom study"; file input "Add files"; text box "Paste text or code"; buttons "Add text", "Clear private sources", "Close"; list "Sources" |

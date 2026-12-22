@@ -68,7 +68,8 @@ test('a compiler message, custom input and a sandbox outage each stay what they 
   await page.getByRole('button', { name: 'Custom input' }).click();
   await page.getByRole('textbox', { name: 'Input for your program' }).fill('21');
   await page.getByRole('button', { name: 'Run with this input' }).click();
-  await expect(page.getByRole('region', { name: 'Code editor' })).toContainText('42');
+  await expect(feedback(page).getByRole('group', { name: 'Printed output' })).toHaveText('42');
+  await expect(page.locator('main').getByText('42', { exact: true })).toHaveCount(1);
 
   app.judge.behavior.mode = 'down';
   try {

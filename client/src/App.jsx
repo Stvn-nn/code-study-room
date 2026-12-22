@@ -36,7 +36,7 @@ function Timer({ endsAt, offset }) {
 }
 
 function initialJoinCode() {
-  return new URLSearchParams(window.location.search).get('join') ?? '';
+  return (new URLSearchParams(window.location.search).get('join') ?? '').trim().toUpperCase();
 }
 
 export default function App({ createClient = createRoomClient, createMaterials = createMaterialsClient }) {
@@ -46,7 +46,8 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const study = useStore(materials);
   const server = useServerInfo();
   const [choice, setChoice] = useState({ unitId: null, level: 'Foundation', language: 'Python' });
-  const [joinCode] = useState(initialJoinCode);
+  // The code from a join link, until it is used or turned down.
+  const [invite, setInvite] = useState(initialJoinCode);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -54,6 +55,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const { room, self, session, roster, submission, connection } = state;
   const roomId = room?.id ?? null;
   const isOwner = self?.isOwner ?? false;
+  if (invite && room?.code === invite) setInvite('');
   const roundId = session?.round.id ?? null;
   const catalog = server.catalog;
 
@@ -120,6 +122,15 @@ export default function App({ createClient = createRoomClient, createMaterials =
         {errorFor('session', 'submit', 'collect', 'run', 'editor', 'leave', 'code') && (
           <p role="alert" className="csr-notice">{failure.message}</p>
         )}
+        {room && invite && (
+          <div role="group" aria-label="Another room" className="csr-notice flex flex-wrap items-center gap-3">
+            <p>You opened a link to room {invite}, but you are still in this one.</p>
+            <button type="button" className="csr-btn csr-btn-secondary" onClick={() => perform('leave', () => client.leave())}>
+              Leave and join {invite}
+            </button>
+            <button type="button" className="csr-btn csr-btn-quiet" onClick={() => setInvite('')}>Stay here</button>
+          </div>
+        )}
         {server.status === 'error' && (
           <p role="alert" className="csr-notice">
             The study material did not load.{' '}
@@ -132,7 +143,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
             unitPicker={(
               <UnitPicker catalog={catalog} value={picked} onChange={setChoice} fields={['unit', 'level', 'language']} disabled={!catalog} />
             )}
-            joinCode={joinCode}
+            joinCode={invite}
             ready={connection.status === 'live' && Boolean(catalog)}
             restoring={state.restoring}
             busy={busy}
