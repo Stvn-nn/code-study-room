@@ -28,8 +28,9 @@ function fakeStore(initial, actions) {
 function setup(patch = {}) {
   const client = fakeStore({ ...lobbyState, ...patch }, [
     'connect', 'close', 'create', 'join', 'leave', 'rotateCode', 'claimEditor', 'setDifficulty', 'select', 'next', 'configure',
-    'publishSet', 'removeSet', 'submit', 'forceSubmit', 'run', 'reveal', 'requestReview', 'listPeers', 'openPeer',
+    'publishSet', 'removeSet', 'submit', 'forceSubmit', 'run', 'reveal', 'requestReview', 'listPeers', 'openPeer', 'prepareLanguage',
   ]);
+  client.setBrowserLanguages = vi.fn();
   client.markEdited = vi.fn();
   client.registerBufferProvider = vi.fn(() => () => {});
   const materials = fakeStore({ status: 'ready', uploads: [], materials: [], packs: [], error: null }, [
@@ -136,4 +137,20 @@ test('a dropped connection marks the roster stale and pauses submitting', async 
   expect(people.getByText(/Last updated before the connection dropped/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   expect(screen.getByRole('status', { name: 'Connection' })).toHaveTextContent('Reconnecting…');
+});
+
+test('a language that runs in this browser is fetched on entering a room, and only then', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(String(url).includes('catalog') ? views.catalog()
+    : views.config({ runner: { configured: true, languages: ['Python', 'JavaScript'], browser: ['Python', 'JavaScript'] } })))));
+  const { client } = setup();
+  await waitFor(() => expect(client.setBrowserLanguages).toHaveBeenCalledWith(['Python', 'JavaScript']));
+  expect(client.prepareLanguage).not.toHaveBeenCalled();
+  client.set(inRoom());
+  expect(client.prepareLanguage).toHaveBeenCalledExactlyOnceWith('Python');
+});
+
+test('a language that runs in the sandbox is never fetched', async () => {
+  const { client } = setup(inRoom());
+  await waitFor(() => expect(client.setBrowserLanguages).toHaveBeenCalledWith([]));
+  expect(client.prepareLanguage).not.toHaveBeenCalled();
 });

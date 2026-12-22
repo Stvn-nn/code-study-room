@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ack, clientMessage, COMMANDS, ERRORS, event, EVENTS, nack, parseClientMessage, parseServerMessage, RESULTS, RoomError } from '../src/index.js';
+import { ack, BROWSER_LIMITS, clientMessage, COMMANDS, ERRORS, event, EVENTS, LIMITS, nack, parseClientMessage, parseServerMessage, RESULTS, RoomError } from '../src/index.js';
 import { differentRun, roster } from '../../tests/fixtures/views.js';
 
 const base = { requestId: 'r1', roomId: 'room', roundId: 'round', baseRevision: 0 };
@@ -31,6 +31,28 @@ describe('client messages', () => {
     const owner = Object.entries(COMMANDS).filter(([, c]) => c.owner).map(([k]) => k);
     expect(owner).toEqual(expect.arrayContaining(['owner.forceSubmit', 'session.setDifficulty', 'session.publishSet', 'room.rotateCode']));
     expect(owner).not.toContain('submission.submit');
+  });
+});
+
+describe('runs in the learner\'s browser', () => {
+  const report = (outcome) => parseClientMessage(clientMessage('execution.report', { ...base, baseRevision: undefined, payload: { runId: 'run', outcome } })).ok;
+  const one = { exit: 'ok', stdout: '1\n', stderr: '' };
+  test('accepts raw facts only', () => {
+    expect(report({ status: 'ok', cases: [one, { exit: 'timeout', stdout: '', stderr: '' }] })).toBe(true);
+    expect(report({ status: 'unavailable' })).toBe(true);
+    // A browser cannot send a verdict, an empty report or more output than a message may hold.
+    expect(report({ status: 'ok', cases: [{ ...one, matched: true }] })).toBe(false);
+    expect(report({ status: 'passed' })).toBe(false);
+    expect(report({ status: 'ok', cases: [] })).toBe(false);
+    expect(report({ status: 'ok', cases: [{ ...one, stdout: 'x'.repeat(LIMITS.outputLength + 1) }] })).toBe(false);
+    expect(BROWSER_LIMITS.reportBytes).toBeLessThan(LIMITS.messageBytes);
+  });
+  test('the acknowledgment may carry inputs and nothing else about a test', () => {
+    const run = RESULTS['execution.run'];
+    expect(run.parse({ runId: 'r', status: 'queued', inputs: ['3\n'] }).inputs).toEqual(['3\n']);
+    expect(run.safeParse({ runId: 'r', status: 'queued' }).success).toBe(true);
+    expect(run.safeParse({ runId: 'r', status: 'queued', inputs: [{ input: '3', output: '6' }] }).success).toBe(false);
+    expect(run.safeParse({ runId: 'r', status: 'queued', inputs: ['3'], expected: ['6'] }).success).toBe(false);
   });
 });
 

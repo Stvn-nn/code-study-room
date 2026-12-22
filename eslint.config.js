@@ -36,6 +36,13 @@ export default [
     rules: { 'no-restricted-globals': ['error', { name: 'WebSocket', message: 'Use core/wsClient.js.' }] },
   },
   {
+    // The one place that evaluates a learner's program: a worker in that learner's own browser, without network access.
+    files: ['client/src/core/javascriptRunner.js'],
+    languageOptions: { globals: globals.worker },
+    rules: { 'no-eval': 'off' },
+  },
+  { files: ['client/src/core/pythonRunner.js'], languageOptions: { globals: globals.worker } },
+  {
     files: ['server/src/**/*.js'], ignores: ['**/*.test.js'],
     rules: { 'no-console': 'error' },
   },

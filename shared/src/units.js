@@ -58,7 +58,7 @@ export function exerciseCases(exercise) {
 }
 
 /**
- * The public projection. `runnerLanguages` lists what the configured sandbox supports. An empty
+ * The public projection. `runnerLanguages` lists what can run, in the sandbox or the learner's browser. An empty
  * list still returns starters, because reading and writing code never needs the sandbox.
  */
 export function toPublicExercise(unit, exercise, { runnerLanguages = [] } = {}) {

@@ -52,11 +52,24 @@ The upgrade needs the session cookie. Without it the server answers 401. One JSO
 
 **Running.** `execution.run` without `stdin` checks examples and private tests. With `stdin` it is a custom run and is never judged. The ack is immediate and `execution.result` follows. Private cases expose only a label and whether they matched. `provider_error` never creates an attempt or counts as difficulty. For `trace` tasks the language is `Plain text`, and the answer is compared on the server without the sandbox. A result for an old round stays with that round.
 
+**Running in the browser.** Languages in `config.runner.browser` run in the learner's own browser, so no paid service is needed. A sandbox language always runs in the sandbox, even if the browser could run it. `BROWSER_RUN=off` turns the browser off.
+
+1. The client loads the language first (`run.preparing`), then sends `execution.run` with the source as usual. If loading does not work, nothing is sent and the action rejects with `RUNNER_UNAVAILABLE`.
+2. The ack carries `inputs`: one text per case, in case order, or the custom input. No labels, expected outputs or case count beyond that. Every repeat of the same `runId` returns the same `inputs` until the run is finished.
+3. The client runs the program once per input in a worker, then sends `execution.report` with raw facts for each case, in the same order. `stderr` looks like the text of a normal command line: Python tracebacks that name `main.py`, and for JavaScript a first line `main.js:LINE` followed by the error and its stack. Output is cut so that a report stays within `BROWSER_LIMITS.reportBytes`.
+4. The server compares, diagnoses and sends `execution.result` exactly as for the sandbox. The browser never decides whether a case matched.
+
+A report counts once, only from the participant who started that run, and only with one entry per input. Another count is `PAYLOAD_INVALID`, an unknown run is `NOT_FOUND`, and a report for a finished run is acknowledged and ignored. A report for an ended round is accepted. Without a report within `BROWSER_LIMITS.jobMs`, or with `unavailable`, the result is `provider_error`, which never counts as difficulty.
+
+Consequences, accepted by the project owner: a learner who inspects the traffic can read the inputs of private cases, and could send a made-up report about their own program. There are no grades, and neither affects anyone else.
+
+**Isolation in the browser.** Programs run only in workers built from `client/src/core/pythonRunner.js` and `javascriptRunner.js`, which the build puts in `/assets/runner/`. The server gives that folder its own policy: evaluation is allowed, every network request is refused (`connect-src 'none'`). The page itself keeps the strict policy, so a program copied from a classmate cannot act for the learner or send anything away. The page fetches the Python files and hands them to the worker.
+
 **Feedback.** Levels open in order: hint, concept, repair. Skipping ahead is `PAYLOAD_INVALID`. Repeating an open level returns the same text. When hints are off the reply is `HINTS_DISABLED`. If the evidence fits no single known bug, `confident` is false and the text asks a question.
 
 **Peers.** `peers.list` and `peers.open` need the caller's own submission in that same round. Otherwise the reply is `NOT_SUBMITTED`. `peers.available` goes only to participants who submitted in that round.
 
-**Private always:** drafts, source outside `peers.open`, private tests, reference programs, bug signatures, unrevealed hints, attempt history, uploads, review requests by name. None of it appears in logs.
+**Private always:** drafts, source outside `peers.open`, private tests (except inputs for a run in the learner's own browser), reference programs, bug signatures, unrevealed hints, attempt history, uploads, review requests by name. None of it appears in logs.
 
 ## Server module interface
 
@@ -71,7 +84,7 @@ Every option has a default. `timings` and `limits` are merged over the shared va
 
 ## Client store
 
-`createRoomClient(options)` returns `{ connect, close, getState, subscribe, ...actions }`. Every action returns a promise that resolves with the ack result or rejects with `{ code, message, retryable }`. Options for tests: `url`, `WebSocketImpl`, `fetchImpl`, `storage`, `now`, `random`, `timings`.
+`createRoomClient(options)` returns `{ connect, close, getState, subscribe, ...actions }`. Every action returns a promise that resolves with the ack result or rejects with `{ code, message, retryable }`. Options for tests: `browserRunner` (`{ prepare(language), execute({ language, source, inputs, signal }), close() }`, where `execute` resolves with a `BrowserOutcomeSchema` value), `url`, `WebSocketImpl`, `fetchImpl`, `storage`, `now`, `random`, `timings`.
 
 ```js
 {
@@ -80,7 +93,8 @@ Every option has a default. `timings` and `limits` are merged over the shared va
   clockOffset,        // server time minus local time, in ms
   room, self, session, roster, submission,  // from RoomSnapshot, or null
   submittedRounds,    // [{ roundId, title, level }], newest first
-  runs: { [roundId]: { status: 'idle'|'running'|'done', result, stale } },   // stale: edited since the run
+  // stale: edited since the run. preparing: true only while a browser language is still loading for this run.
+  runs: { [roundId]: { status: 'idle'|'running'|'done', result, stale, preparing? } },
   feedback: { [attemptId]: Feedback[] },
   peers: { [roundId]: { items: SubmissionMeta[], opened: { [submissionId]: Submission } } },
   pendingLevel,       // latest requested level not yet confirmed, or null
@@ -89,7 +103,7 @@ Every option has a default. `timings` and `limits` are merged over the shared va
 }
 ```
 
-Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave()`, `rotateCode()`, `claimEditor()`, `setDifficulty(level)`, `select({ unitId } | { setId })`, `next()`, `configure(settings)`, `publishSet(packId)`, `removeSet(setId)`, `submit({ language, source })`, `forceSubmit()`, `run({ language, source, stdin? })`, `reveal(attemptId, level)`, `requestReview(needed)`, `listPeers(roundId)`, `openPeer(roundId, submissionId)`. Also `markEdited()` and `registerBufferProvider(fn)`, which returns an unregister function. `fn(roundId)` returns `{ language, source }` synchronously, or null.
+Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave()`, `rotateCode()`, `claimEditor()`, `setDifficulty(level)`, `select({ unitId } | { setId })`, `next()`, `configure(settings)`, `publishSet(packId)`, `removeSet(setId)`, `submit({ language, source })`, `forceSubmit()`, `run({ language, source, stdin? })`, `reveal(attemptId, level)`, `requestReview(needed)`, `listPeers(roundId)`, `openPeer(roundId, submissionId)`. Also `setBrowserLanguages(languages)`, `prepareLanguage(language)`, which loads a browser language ahead of time and never rejects, `markEdited()` and `registerBufferProvider(fn)`, which returns an unregister function. `fn(roundId)` returns `{ language, source }` synchronously, or null.
 
 `setDifficulty` keeps one request in flight. Later clicks replace the waiting level. After `STALE_REVISION` it retries only the latest level against the new revision.
 
