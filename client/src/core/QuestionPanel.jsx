@@ -9,7 +9,7 @@ const PROVENANCE_LABEL = {
 
 export function Block({ label, children }) {
   return (
-    <pre className="csr-evidence type-code overflow-x-auto" tabIndex={0} aria-label={label}>
+    <pre className="csr-evidence type-code overflow-x-auto" role="group" tabIndex={0} aria-label={label}>
       <code>{children}</code>
     </pre>
   );

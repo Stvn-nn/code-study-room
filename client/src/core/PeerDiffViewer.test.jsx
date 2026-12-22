@@ -110,6 +110,7 @@ test('switches to an inline view on narrow screens', async () => {
     for (const listener of media.listeners) listener();
   });
   expect(diff().options.renderSideBySide).toBe(true);
+  expect(diff().options).toMatchObject({ originalAriaLabel: 'Your submitted code', modifiedAriaLabel: 'Classmate’s submitted code' });
 });
 
 function setupOpened(options) {

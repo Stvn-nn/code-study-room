@@ -6,6 +6,8 @@ import { Block } from './QuestionPanel.jsx';
 // Below this width the two versions are shown inline, one above the other.
 const WIDE = '(min-width: 48rem)';
 const DIFF_HEIGHT = { height: 'calc(var(--s16) * 7)' };
+// Monaco drops these labels on any options pass that does not carry them, so every update sends them.
+const PANE_LABELS = { originalAriaLabel: 'Your submitted code', modifiedAriaLabel: 'Classmate’s submitted code' };
 const ORIGIN = { individual: '', collected: ' · collected by the host', late: ' · submitted late' };
 
 function useWide() {
@@ -35,9 +37,8 @@ function Comparison({ mine, theirs }) {
     try {
       const font = applyMonacoTheme(kit.monaco);
       editor = kit.monaco.editor.createDiffEditor(hostRef.current, {
-        ...baseEditorOptions(), ...font, readOnly: true, originalEditable: false, domReadOnly: true,
-        useInlineViewWhenSpaceIsLimited: false, renderOverviewRuler: false,
-        originalAriaLabel: 'Your submitted code', modifiedAriaLabel: 'Classmate’s submitted code',
+        ...baseEditorOptions(), ...font, ...PANE_LABELS, readOnly: true, originalEditable: false, domReadOnly: true,
+        useInlineViewWhenSpaceIsLimited: false, renderOverviewRuler: false, editContext: false,
       });
     } catch {
       setEditorFailed(true);
@@ -52,7 +53,7 @@ function Comparison({ mine, theirs }) {
   }, [kit, failed]);
 
   useEffect(() => {
-    editorRef.current?.updateOptions({ renderSideBySide: wide });
+    editorRef.current?.updateOptions({ ...PANE_LABELS, renderSideBySide: wide });
   }, [kit, failed, wide]);
 
   useEffect(() => {
