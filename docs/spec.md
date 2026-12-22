@@ -13,6 +13,8 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 | `study-kit/` | Read-only reference. Its tests run unchanged. | Orchestrator |
 | `client/src/core/materialsClient.js`, `draftArchive.js`, `monacoTheme.js` | Upload requests, private drafts, editor theme | Frontend Core |
 | `client/src/features/ParticipantRoster.jsx`, `SessionBuilder.jsx`, `StudyUpload.jsx`, `MaterialReview.jsx` | Presence, session options, uploads | Features |
+| `client/src/core/browserRunner.js`, `pythonRunner.js`, `pythonCase.js`, `javascriptRunner.js`, `nodeProgram.js` | Running Python and JavaScript in the learner's browser | Frontend Core |
+| `render.yaml` | Free hosting setup | Orchestrator |
 | `server/src/sessionEngine.js`, `server/src/materials/` | Session rules, uploads, AI variations, validation | Backend |
 
 ## Approved decisions
@@ -23,7 +25,7 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 4. Drafts never leave the browser for safekeeping. On a class submission, anyone who does not answer is marked unavailable and may submit late.
 5. Rooms live in memory for up to four hours in one server process. A restart ends them.
 6. Uploads are off in production until document workers are isolated and the PyMuPDF license (AGPL or commercial) is settled.
-7. Execution uses a Judge0-compatible sandbox. Without credentials the app says that running code is unavailable.
+7. Python and JavaScript run in the learner's own browser, because students and their host cannot pay for a sandbox. Approved on 22 December 2026. It replaces the earlier rule that all code runs in a hosted sandbox and that private test inputs never reach a browser. The server still compares results and diagnoses, and learner code still never runs on the app host. Java, C, C++ and C# need a Judge0-compatible sandbox, and without one the app says they cannot run.
 8. Tailwind v4 replaces plain CSS, as the project rule requires. Only approved tokens are exposed.
 
 ## Requirements
@@ -53,11 +55,25 @@ Status is one of: verified, verified with fixtures, blocked. Evidence names the 
 | 18 | Works at 390, 768 and 1440px, 200% zoom, keyboard only and reduced motion | Core, Features | `tests/e2e/design.spec.js` | verified in Chromium only |
 | 19 | Live execution in six languages on a real sandbox | Backend | Manual run with credentials | blocked: no sandbox credentials |
 | 20 | Live AI review and generation | Backend | Manual run with credentials | blocked: no API key |
+| 21 | Python and JavaScript run in the learner's browser, with the server judging, no sandbox, no network for the program and endless loops stopped | Core, Backend | `tests/e2e/browser-run.spec.js`, `client/src/core/*Runner.test.js`, `server/src/roomGateway.test.js` | verified in Chromium. Also tried by hand-written script in Firefox and WebKit. |
+| 22 | Free hosting from `render.yaml` | Orchestrator | Manual deployment | blocked: not deployed yet. Its start command was rehearsed on one computer behind HTTPS. |
 <!-- evidence:end -->
 
 ## Verification record
 
-22 December 2026. The committed trees of all four branches were exported to an empty folder outside Git, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed.
+### Browser runs, 22 December 2026
+
+Commit `881fcf6b758ff5a65e8371b3bdb25eb56c707a9f` on `csr/browser-run` was exported to an empty folder, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed: 1,048 tests in 45 files with none skipped, 28 browser tests, and all other stages.
+
+Checked once more, outside the suite:
+
+- All 132 reference programs and every known bug, 2,565 program runs, gave the recorded outputs in the browser version of Python.
+- In Firefox and WebKit (the engine of Safari), on this Windows computer: passing programs, error lines, endless loops and refused network requests, in both languages.
+- The start command from `render.yaml`, behind a local HTTPS address: the QR code led to the join link, a phone-sized browser joined by it, 38 more people joined at the same moment, the host saw 40 active, and Run worked.
+
+### First build, 22 December 2026
+
+The committed trees of all four branches were exported to an empty folder outside Git, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed.
 
 | Stage | Result |
 | --- | --- |
@@ -85,4 +101,10 @@ All branches start at `7f893b6430ae67d3409fe3d4cf0508af4e35bbfa`. The screenshot
 - Preparing four AI variations can take minutes in one request, so a proxy in front of the server needs a long timeout.
 - Rules in an uploaded question are found by text patterns. The host should check the Restrictions field before sharing.
 - If the connection drops before the editor has loaded, a plain text box appears until the page is reloaded.
-- Firefox, Safari, phones and screen readers have not been tried.
+- Real phones and tablets, Safari on a device and screen readers have not been tried. The full browser suite runs only in Chromium.
+- With browser runs, a learner who inspects the traffic can see the inputs of private cases, and could report made-up output for their own program.
+- The first Python run downloads about 6.4 MB. The browser keeps it after that.
+- In Safari, a JavaScript syntax error shows its message without a line number.
+- In the browser, JavaScript `import` statements, top-level `await` and Python threads do not work.
+- A program that is still running after 3 seconds on one case is stopped.
+- The free Render plan sleeps after 15 minutes without visitors and may restart at any time, which ends open rooms.
