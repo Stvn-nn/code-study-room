@@ -1,0 +1,469 @@
+{
+ "schemaVersion": 1,
+ "id": "u28",
+ "slug": "prefix-sums",
+ "course": "Algorithms",
+ "title": "Prefix sums",
+ "concept": "The sum of any range is the difference between two running totals.",
+ "keywords": [
+  "prefix sum",
+  "running total",
+  "cumulative",
+  "range sum",
+  "subarray sum",
+  "submatrix"
+ ],
+ "invariants": [
+  {
+   "id": "u28.empty",
+   "statement": "The prefix of length 0 has the sum 0, and prefix k covers the first k items.",
+   "explanation": "Including the empty prefix means ranges that begin at the first item need no special case."
+  },
+  {
+   "id": "u28.difference",
+   "statement": "The sum from position a through b is prefix b + 1 minus prefix a.",
+   "explanation": "The subtraction removes exactly what comes before a. Being off by one here includes or drops an item at the edge."
+  },
+  {
+   "id": "u28.equal",
+   "statement": "Two equal prefix sums mark a range between them that adds up to zero.",
+   "explanation": "Counting how often each prefix sum has appeared counts all such ranges, including those that start at the beginning."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u28.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Running totals",
+   "prompt": "Read a list and print its running totals: the sum of the first item, the first two, and so on.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The totals on one line.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 1 4\n",
+     "output": "3 4 8"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one item",
+     "input": "5\n",
+     "output": "5"
+    },
+    {
+     "id": "t3",
+     "label": "negative values",
+     "input": "2 -2 7\n",
+     "output": "2 0 7"
+    },
+    {
+     "id": "t4",
+     "label": "zeros",
+     "input": "0 0\n",
+     "output": "0 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "total = 0\nout = []\nfor x in input().split():\n    total += int(x)\n    out.append(total)\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u28.foundation.before-adding",
+     "invariantId": "u28.empty",
+     "misconception": "Each total may be recorded before the current item is added.",
+     "repair": "What should the first number be: 0 or the first item?",
+     "source": "total = 0\nout = []\nfor x in input().split():\n    out.append(total)\n    total += int(x)\nprint(*out)",
+     "outputs": {
+      "e1": "0 3 4",
+      "t1": "",
+      "t2": "0",
+      "t3": "0 2 0",
+      "t4": "0 0"
+     }
+    },
+    {
+     "id": "u28.foundation.pairs",
+     "invariantId": "u28.empty",
+     "misconception": "Only the last two items may be added each time.",
+     "repair": "How many items are included in the third total?",
+     "source": "total = 0\nout = []\nfor x in input().split():\n    out.append(total + int(x))\n    total = int(x)\nprint(*out)",
+     "outputs": {
+      "e1": "3 4 5",
+      "t1": "",
+      "t2": "5",
+      "t3": "2 0 5",
+      "t4": "0 0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does the first total include the first item?",
+    "concept": "Each total is the previous total plus the current item. Update first, then record.",
+    "repair": "Trace 3 1 4 and write the total before and after each item."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u28.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Range sums",
+   "prompt": "Read a list, then lines with two positions a and b, with a at most b. For each line print the sum of the items from position a through b, including both ends. Prepare once so that each answer takes constant time.",
+   "inputDescription": "Line 1 has the list. Each later line has a and b.",
+   "outputDescription": "One sum per line.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    },
+    {
+     "name": "asks",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5 2 7 1\n1 2\n0 3\n",
+     "output": "9\n15"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a single item",
+     "input": "4 6\n1 1\n",
+     "output": "6"
+    },
+    {
+     "id": "t2",
+     "label": "from the first item",
+     "input": "4 6 1\n0 1\n",
+     "output": "10"
+    },
+    {
+     "id": "t3",
+     "label": "nothing asked",
+     "input": "1 2 3\n",
+     "output": ""
+    },
+    {
+     "id": "t4",
+     "label": "negative values",
+     "input": "-1 -2 5\n0 2\n1 2\n",
+     "output": "2\n3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nvals = [int(x) for x in input().split()]\nprefix = [0]\nfor v in vals:\n    prefix.append(prefix[-1] + v)\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    print(prefix[b + 1] - prefix[a])"
+   },
+   "commonBugs": [
+    {
+     "id": "u28.practice.drops-end",
+     "invariantId": "u28.difference",
+     "misconception": "The item at position b may be left out.",
+     "repair": "How many items are in the range from 1 through 1?",
+     "source": "import sys\n\nvals = [int(x) for x in input().split()]\nprefix = [0]\nfor v in vals:\n    prefix.append(prefix[-1] + v)\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    print(prefix[b] - prefix[a])",
+     "outputs": {
+      "e1": "2\n14",
+      "t1": "0",
+      "t2": "4",
+      "t3": "",
+      "t4": "-3\n-2"
+     }
+    },
+    {
+     "id": "u28.practice.drops-start",
+     "invariantId": "u28.difference",
+     "misconception": "The item at position a may be left out.",
+     "repair": "Which prefix ends just before position a?",
+     "source": "import sys\n\nvals = [int(x) for x in input().split()]\nprefix = [0]\nfor v in vals:\n    prefix.append(prefix[-1] + v)\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    print(prefix[b + 1] - prefix[a + 1])",
+     "outputs": {
+      "e1": "7\n10",
+      "t1": "0",
+      "t2": "6",
+      "t3": "",
+      "t4": "3\n5"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which running total ends exactly before position a?",
+    "concept": "With an empty prefix at the front, prefix k covers the first k items. The range from a through b is what prefix b + 1 has beyond prefix a.",
+    "repair": "Write the prefix list for 5 2 7 1 and find the two entries for the range 1 through 2."
+   },
+   "restrictions": [
+    "Answer each request in constant time"
+   ]
+  },
+  {
+   "id": "u28.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Zero-sum ranges",
+   "prompt": "Read a list and print how many contiguous nonempty ranges have a sum of zero. Aim for linear time.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The number of ranges.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 -1 2 -2\n",
+     "output": "3",
+     "note": "The first two, the last two, and all four."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "zeros",
+     "input": "0 0 0\n",
+     "output": "6"
+    },
+    {
+     "id": "t3",
+     "label": "none",
+     "input": "1 2 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "a range in the middle",
+     "input": "4 3 -3 5\n",
+     "output": "1"
+    },
+    {
+     "id": "t5",
+     "label": "the whole list only",
+     "input": "2 3 -5\n",
+     "output": "1"
+    },
+    {
+     "id": "t6",
+     "label": "overlapping ranges",
+     "input": "5 1 -1 1 -1\n",
+     "output": "4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "seen = {0: 1}\ntotal = found = 0\nfor x in input().split():\n    total += int(x)\n    found += seen.get(total, 0)\n    seen[total] = seen.get(total, 0) + 1\nprint(found)"
+   },
+   "commonBugs": [
+    {
+     "id": "u28.application.no-empty",
+     "invariantId": "u28.empty",
+     "misconception": "Ranges that begin at the first item may be missed.",
+     "repair": "Which prefix sum exists before any item has been read?",
+     "source": "seen = {}\ntotal = found = 0\nfor x in input().split():\n    total += int(x)\n    found += seen.get(total, 0)\n    seen[total] = seen.get(total, 0) + 1\nprint(found)",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "3",
+      "t3": "0",
+      "t4": "1",
+      "t5": "0",
+      "t6": "4"
+     }
+    },
+    {
+     "id": "u28.application.once-each",
+     "invariantId": "u28.equal",
+     "misconception": "Each prefix sum may be remembered only once.",
+     "repair": "How many earlier prefixes match when the list has several zeros?",
+     "source": "seen = {0: 1}\ntotal = found = 0\nfor x in input().split():\n    total += int(x)\n    found += seen.get(total, 0)\n    seen[total] = 1\nprint(found)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3",
+      "t3": "0",
+      "t4": "1",
+      "t5": "1",
+      "t6": "3"
+     }
+    },
+    {
+     "id": "u28.application.resets",
+     "invariantId": "u28.equal",
+     "misconception": "Ranges that overlap may be missed.",
+     "repair": "After a zero-sum range is found, can a longer one still include it?",
+     "source": "seen = {0: 1}\ntotal = found = 0\nfor x in input().split():\n    total += int(x)\n    found += seen.get(total, 0)\n    seen[total] = seen.get(total, 0) + 1\n    if total == 0:\n        seen = {0: 1}\nprint(found)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3",
+      "t3": "0",
+      "t4": "1",
+      "t5": "1",
+      "t6": "4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does it mean if the running total has the same value at two places?",
+    "concept": "The items between two equal totals add up to zero. Count how many earlier totals match, including the empty one, before you store the current one.",
+    "repair": "Trace 0 0 0. Write the total, the number of earlier matches and the counts."
+   },
+   "restrictions": [
+    "Aim for linear time"
+   ]
+  },
+  {
+   "id": "u28.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Largest zero-sum rectangle",
+   "prompt": "Read a rectangular matrix and print the number of cells in the largest rectangular part whose values add up to zero, or 0 if there is none. Do better than checking every rectangle.",
+   "inputDescription": "One row of integers per line, possibly none.",
+   "outputDescription": "The number of cells.",
+   "fields": [
+    {
+     "name": "grid",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n-1 -2 4\n5 6 7\n",
+     "output": "4",
+     "note": "The top left 2 by 2 part."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no rows",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "no such part",
+     "input": "1 2\n3 4\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "the whole matrix",
+     "input": "1 -1\n-1 1\n",
+     "output": "4"
+    },
+    {
+     "id": "t4",
+     "label": "one zero cell",
+     "input": "5 0\n6 7\n",
+     "output": "1"
+    },
+    {
+     "id": "t5",
+     "label": "one row",
+     "input": "3 1 -1 0 9\n",
+     "output": "3"
+    },
+    {
+     "id": "t6",
+     "label": "one column",
+     "input": "2\n-2\n8\n",
+     "output": "2"
+    },
+    {
+     "id": "t7",
+     "label": "not from the first row",
+     "input": "9 9 9\n1 -3 2\n-1 3 -2\n",
+     "output": "6"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nbest = 0\nfor top in range(len(grid)):\n    columns = [0] * len(grid[0])\n    for bottom in range(top, len(grid)):\n        first = {0: 0}\n        total = 0\n        for c, v in enumerate(grid[bottom]):\n            columns[c] += v\n            total += columns[c]\n            if total in first:\n                best = max(best, (c + 1 - first[total]) * (bottom - top + 1))\n            else:\n                first[total] = c + 1\nprint(best)"
+   },
+   "commonBugs": [
+    {
+     "id": "u28.challenge.latest-position",
+     "invariantId": "u28.equal",
+     "misconception": "The latest matching total may be kept instead of the earliest.",
+     "repair": "Which of two equal totals gives the wider rectangle?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nbest = 0\nfor top in range(len(grid)):\n    columns = [0] * len(grid[0])\n    for bottom in range(top, len(grid)):\n        first = {0: 0}\n        total = 0\n        for c, v in enumerate(grid[bottom]):\n            columns[c] += v\n            total += columns[c]\n            if total in first:\n                best = max(best, (c + 1 - first[total]) * (bottom - top + 1))\n            first[total] = c + 1\nprint(best)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "1",
+      "t5": "2",
+      "t6": "2",
+      "t7": "3"
+     }
+    },
+    {
+     "id": "u28.challenge.no-empty",
+     "invariantId": "u28.empty",
+     "misconception": "Rectangles that begin in the first column may be missed.",
+     "repair": "Which total belongs to the position before the first column?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nbest = 0\nfor top in range(len(grid)):\n    columns = [0] * len(grid[0])\n    for bottom in range(top, len(grid)):\n        first = {}\n        total = 0\n        for c, v in enumerate(grid[bottom]):\n            columns[c] += v\n            total += columns[c]\n            if total in first:\n                best = max(best, (c + 1 - first[total]) * (bottom - top + 1))\n            else:\n                first[total] = c + 1\nprint(best)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "1",
+      "t5": "3",
+      "t6": "0",
+      "t7": "4"
+     }
+    },
+    {
+     "id": "u28.challenge.top-only",
+     "invariantId": "u28.difference",
+     "misconception": "Only rectangles that begin in the first row may be checked.",
+     "repair": "Can the best rectangle start lower down?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nbest = 0\nfor top in range(min(1, len(grid))):\n    columns = [0] * len(grid[0])\n    for bottom in range(top, len(grid)):\n        first = {0: 0}\n        total = 0\n        for c, v in enumerate(grid[bottom]):\n            columns[c] += v\n            total += columns[c]\n            if total in first:\n                best = max(best, (c + 1 - first[total]) * (bottom - top + 1))\n            else:\n                first[total] = c + 1\nprint(best)",
+     "outputs": {
+      "e1": "4",
+      "t1": "0",
+      "t2": "0",
+      "t3": "4",
+      "t4": "1",
+      "t5": "3",
+      "t6": "2",
+      "t7": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "If you fix the top and bottom rows, what simpler problem is left?",
+    "concept": "Adding the rows between them gives one number per column. The question becomes the widest range of columns that adds up to zero.",
+    "repair": "For the first two rows of the example, write the column sums and their running totals. Look for two equal totals."
+   },
+   "restrictions": [
+    "Do better than checking every rectangle"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,444 @@
+{
+ "schemaVersion": 1,
+ "id": "u26",
+ "slug": "two-pointers",
+ "course": "Algorithms",
+ "title": "Two pointers",
+ "concept": "Two positions move toward an answer, and each move rules out positions that can no longer matter.",
+ "keywords": [
+  "two pointers",
+  "pair",
+  "sorted array",
+  "in place",
+  "left and right",
+  "duplicates"
+ ],
+ "invariants": [
+  {
+   "id": "u26.outside",
+   "statement": "Everything outside the two positions is finished.",
+   "explanation": "The loop ends when the positions meet. If they pass each other and keep going, finished work is changed again."
+  },
+  {
+   "id": "u26.discard",
+   "statement": "In sorted data, moving one end skips only pairs that cannot reach the target.",
+   "explanation": "If the sum is too small, the smallest value cannot work with anything that is left. The same holds for the largest value when the sum is too large."
+  },
+  {
+   "id": "u26.prefix",
+   "statement": "The items before the write position are the finished result.",
+   "explanation": "The read position looks at every item. The write position moves only when an item is kept."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u26.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Reverse in place",
+   "prompt": "Read a list and reverse it in place by exchanging items from both ends. Print the list.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The reversed list.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3 4\n",
+     "output": "4 3 2 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one item",
+     "input": "7\n",
+     "output": "7"
+    },
+    {
+     "id": "t3",
+     "label": "an odd length",
+     "input": "1 2 3\n",
+     "output": "3 2 1"
+    },
+    {
+     "id": "t4",
+     "label": "two items",
+     "input": "5 6\n",
+     "output": "6 5"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\nwhile i < j:\n    vals[i], vals[j] = vals[j], vals[i]\n    i += 1\n    j -= 1\nprint(*vals)"
+   },
+   "commonBugs": [
+    {
+     "id": "u26.foundation.twice",
+     "invariantId": "u26.outside",
+     "misconception": "Items may be exchanged a second time after the positions meet.",
+     "repair": "What is the last exchange that is needed for four items?",
+     "source": "vals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\nfor i in range(len(vals)):\n    j = len(vals) - 1 - i\n    vals[i], vals[j] = vals[j], vals[i]\nprint(*vals)",
+     "outputs": {
+      "e1": "1 2 3 4",
+      "t1": "",
+      "t2": "7",
+      "t3": "1 2 3",
+      "t4": "5 6"
+     }
+    },
+    {
+     "id": "u26.foundation.overwrites",
+     "invariantId": "u26.outside",
+     "misconception": "One value may be lost during the exchange.",
+     "repair": "After the first assignment, where is the old left value?",
+     "source": "vals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\nwhile i < j:\n    vals[i] = vals[j]\n    vals[j] = vals[i]\n    i += 1\n    j -= 1\nprint(*vals)",
+     "outputs": {
+      "e1": "4 3 3 4",
+      "t1": "",
+      "t2": "7",
+      "t3": "3 2 3",
+      "t4": "6 6"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When should the exchanges stop?",
+    "concept": "Each exchange finishes one item at each end. When the positions meet, every item is in place.",
+    "repair": "Trace four items and write both positions and the list after each exchange."
+   },
+   "restrictions": [
+    "Change the list in place"
+   ]
+  },
+  {
+   "id": "u26.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Pair with a sum",
+   "prompt": "Read a target, then a sorted list. Print true if two items at different positions add up to the target, otherwise false.",
+   "inputDescription": "Line 1 is the target. Line 2 has the sorted list, possibly empty.",
+   "outputDescription": "true or false.",
+   "fields": [
+    {
+     "name": "target",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "9\n1 3 6 8\n",
+     "output": "true"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one item cannot be used twice",
+     "input": "6\n1 3 4\n",
+     "output": "false"
+    },
+    {
+     "id": "t2",
+     "label": "two equal items",
+     "input": "6\n3 3\n",
+     "output": "true"
+    },
+    {
+     "id": "t3",
+     "label": "an empty list",
+     "input": "0\n\n",
+     "output": "false"
+    },
+    {
+     "id": "t4",
+     "label": "negative values",
+     "input": "-1\n-4 -1 3 9\n",
+     "output": "true"
+    },
+    {
+     "id": "t5",
+     "label": "no pair",
+     "input": "100\n1 2 3\n",
+     "output": "false"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\nwhile i < j and vals[i] + vals[j] != target:\n    if vals[i] + vals[j] < target:\n        i += 1\n    else:\n        j -= 1\nprint(\"true\" if i < j else \"false\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u26.practice.same-item",
+     "invariantId": "u26.outside",
+     "misconception": "One item may be used twice.",
+     "repair": "What happens when both positions point to the same item?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\nwhile i <= j and vals[i] + vals[j] != target:\n    if vals[i] + vals[j] < target:\n        i += 1\n    else:\n        j -= 1\nprint(\"true\" if i <= j and vals else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "true",
+      "t2": "true",
+      "t3": "false",
+      "t4": "true",
+      "t5": "false"
+     }
+    },
+    {
+     "id": "u26.practice.neighbors",
+     "invariantId": "u26.discard",
+     "misconception": "Only neighboring items may be tried.",
+     "repair": "Which two items make 9 in the example?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nprint(\"true\" if any(a + b == target for a, b in zip(vals, vals[1:])) else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "false",
+      "t2": "true",
+      "t3": "false",
+      "t4": "false",
+      "t5": "false"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "If the smallest and largest items add up to too little, which one can be ruled out?",
+    "concept": "The left position moves when the sum is too small and the right one when it is too large. They must stay on different items.",
+    "repair": "Trace target 6 with 1 3 4 and check what happens when the positions meet."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u26.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Remove duplicates in place",
+   "prompt": "Read a sorted list. In place, move the different values to the front in order. Print how many there are, then those values on the next line.",
+   "inputDescription": "A sorted list on one line, possibly empty.",
+   "outputDescription": "The count, then the values.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 1 2 3 3\n",
+     "output": "3\n1 2 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "all the same",
+     "input": "4 4 4\n",
+     "output": "1\n4"
+    },
+    {
+     "id": "t3",
+     "label": "all different",
+     "input": "1 2 3\n",
+     "output": "3\n1 2 3"
+    },
+    {
+     "id": "t4",
+     "label": "zeros at the start",
+     "input": "0 0 1\n",
+     "output": "2\n0 1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nkept = 0\nfor v in vals:\n    if kept == 0 or v != vals[kept - 1]:\n        vals[kept] = v\n        kept += 1\nprint(kept)\nprint(*vals[:kept])"
+   },
+   "commonBugs": [
+    {
+     "id": "u26.application.off-by-one",
+     "invariantId": "u26.prefix",
+     "misconception": "The count may be the last position instead of the number of items.",
+     "repair": "How many items are there when the last position is 0?",
+     "source": "vals = [int(x) for x in input().split()]\nkept = 0\nfor v in vals:\n    if kept == 0 or v != vals[kept - 1]:\n        vals[kept] = v\n        kept += 1\nprint(max(0, kept - 1))\nprint(*vals[:kept])",
+     "outputs": {
+      "e1": "2\n1 2 3",
+      "t1": "0",
+      "t2": "0\n4",
+      "t3": "2\n1 2 3",
+      "t4": "1\n0 1"
+     }
+    },
+    {
+     "id": "u26.application.whole-list",
+     "invariantId": "u26.prefix",
+     "misconception": "The leftover items after the result may be printed too.",
+     "repair": "Which part of the list is the finished result?",
+     "source": "vals = [int(x) for x in input().split()]\nkept = 0\nfor v in vals:\n    if kept == 0 or v != vals[kept - 1]:\n        vals[kept] = v\n        kept += 1\nprint(kept)\nprint(*vals)",
+     "outputs": {
+      "e1": "3\n1 2 3 3 3",
+      "t1": "0",
+      "t2": "1\n4 4 4",
+      "t3": "3\n1 2 3",
+      "t4": "2\n0 1 1"
+     }
+    },
+    {
+     "id": "u26.application.drops-first",
+     "invariantId": "u26.prefix",
+     "misconception": "A value of 0 at the start may be skipped.",
+     "repair": "What do you compare the first item with?",
+     "source": "vals = [int(x) for x in input().split()]\nkept = 0\nfor v in vals:\n    if v != (vals[kept - 1] if kept else 0):\n        vals[kept] = v\n        kept += 1\nprint(kept)\nprint(*vals[:kept])",
+     "outputs": {
+      "e1": "3\n1 2 3",
+      "t1": "0",
+      "t2": "1\n4",
+      "t3": "3\n1 2 3",
+      "t4": "1\n1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which item should each new value be compared with?",
+    "concept": "One position reads every item and another marks where the next kept item goes. Compare each value with the last one that was kept.",
+    "repair": "Trace 1 1 2 3 3 and write the kept part after each item."
+   },
+   "restrictions": [
+    "Change the list in place"
+   ]
+  },
+  {
+   "id": "u26.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Count all pairs",
+   "prompt": "Read a target, then a sorted list that may repeat values. Print how many pairs of positions i less than j have items that add up to the target. Aim for linear time.",
+   "inputDescription": "Line 1 is the target. Line 2 has the sorted list, possibly empty.",
+   "outputDescription": "The number of pairs.",
+   "fields": [
+    {
+     "name": "target",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n1 1 4 4 4\n",
+     "output": "6",
+     "note": "2 ones times 3 fours."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "all equal",
+     "input": "4\n2 2 2 2\n",
+     "output": "6"
+    },
+    {
+     "id": "t2",
+     "label": "no pairs",
+     "input": "10\n1 2 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "an empty list",
+     "input": "0\n\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "a repeated middle value",
+     "input": "6\n1 3 3 3 5\n",
+     "output": "4"
+    },
+    {
+     "id": "t5",
+     "label": "different values",
+     "input": "5\n1 2 3 4\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\npairs = 0\nwhile i < j:\n    total = vals[i] + vals[j]\n    if total < target:\n        i += 1\n    elif total > target:\n        j -= 1\n    elif vals[i] == vals[j]:\n        n = j - i + 1\n        pairs += n * (n - 1) // 2\n        break\n    else:\n        a = b = 1\n        while vals[i + a] == vals[i]:\n            a += 1\n        while vals[j - b] == vals[j]:\n            b += 1\n        pairs += a * b\n        i += a\n        j -= b\nprint(pairs)"
+   },
+   "commonBugs": [
+    {
+     "id": "u26.challenge.distinct",
+     "invariantId": "u26.discard",
+     "misconception": "Repeated values may be counted only once.",
+     "repair": "How many pairs of positions can two ones and three fours make?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\npairs = 0\nwhile i < j:\n    total = vals[i] + vals[j]\n    if total < target:\n        i += 1\n    elif total > target:\n        j -= 1\n    elif vals[i] == vals[j]:\n        n = j - i + 1\n        pairs += n * (n - 1) // 2\n        break\n    else:\n        a = b = 1\n        while vals[i + a] == vals[i]:\n            a += 1\n        while vals[j - b] == vals[j]:\n            b += 1\n        pairs += 1\n        i += a\n        j -= b\nprint(pairs)",
+     "outputs": {
+      "e1": "1",
+      "t1": "6",
+      "t2": "0",
+      "t3": "0",
+      "t4": "4",
+      "t5": "2"
+     }
+    },
+    {
+     "id": "u26.challenge.equal-block",
+     "invariantId": "u26.outside",
+     "misconception": "A block of equal values may be counted incorrectly.",
+     "repair": "How many pairs can be chosen from four equal items?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\npairs = 0\nwhile i < j:\n    total = vals[i] + vals[j]\n    if total < target:\n        i += 1\n    elif total > target:\n        j -= 1\n    elif vals[i] == vals[j]:\n        n = j - i + 1\n        pairs += n - 1\n        break\n    else:\n        a = b = 1\n        while vals[i + a] == vals[i]:\n            a += 1\n        while vals[j - b] == vals[j]:\n            b += 1\n        pairs += a * b\n        i += a\n        j -= b\nprint(pairs)",
+     "outputs": {
+      "e1": "6",
+      "t1": "3",
+      "t2": "0",
+      "t3": "0",
+      "t4": "3",
+      "t5": "2"
+     }
+    },
+    {
+     "id": "u26.challenge.both-orders",
+     "invariantId": "u26.outside",
+     "misconception": "Pairs inside an equal block may be counted in both orders.",
+     "repair": "Read which position has to come first.",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\ni, j = 0, len(vals) - 1\npairs = 0\nwhile i < j:\n    total = vals[i] + vals[j]\n    if total < target:\n        i += 1\n    elif total > target:\n        j -= 1\n    elif vals[i] == vals[j]:\n        n = j - i + 1\n        pairs += n * (n - 1)\n        break\n    else:\n        a = b = 1\n        while vals[i + a] == vals[i]:\n            a += 1\n        while vals[j - b] == vals[j]:\n            b += 1\n        pairs += a * b\n        i += a\n        j -= b\nprint(pairs)",
+     "outputs": {
+      "e1": "6",
+      "t1": "12",
+      "t2": "0",
+      "t3": "0",
+      "t4": "7",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "With 2 equal items on the left and 3 on the right, how many pairs match?",
+    "concept": "Count the size of each block of equal values and multiply. If both ends hold the same value, choose 2 positions from the whole block.",
+    "repair": "Trace 1 3 3 3 5 with target 6. Write the pairs added by the outer values and then by the block of threes."
+   },
+   "restrictions": [
+    "Aim for linear time"
+   ]
+  }
+ ]
+}

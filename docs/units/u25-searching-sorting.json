@@ -1,0 +1,480 @@
+{
+ "schemaVersion": 1,
+ "id": "u25",
+ "slug": "searching-sorting",
+ "course": "Algorithms",
+ "title": "Searching and sorting",
+ "concept": "A sort makes part of the data orderly with each step and never disturbs what is already right.",
+ "keywords": [
+  "sort",
+  "search",
+  "insertion sort",
+  "merge sort",
+  "stable",
+  "inversion",
+  "linear search",
+  "ordering"
+ ],
+ "invariants": [
+  {
+   "id": "u25.first",
+   "statement": "When a scan stops at the first match, everything before it has been checked and does not match.",
+   "explanation": "Stopping matters. A scan that continues ends with the last match instead."
+  },
+  {
+   "id": "u25.sorted-part",
+   "statement": "Before each step, the part on the left is sorted and holds the same items as before.",
+   "explanation": "Inserting the next item shifts larger ones to the right. Nothing may be lost or overwritten on the way."
+  },
+  {
+   "id": "u25.merge",
+   "statement": "When two sorted halves are merged, an item from the left goes first if the two are equal.",
+   "explanation": "That rule keeps equal items in their original order. It also shows how many left items are still waiting when a right item goes ahead."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u25.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "First match",
+   "prompt": "Read a target, then a list. Print the position of the first item equal to the target, or -1 if there is none. Positions start at 0.",
+   "inputDescription": "Line 1 is the target. Line 2 has the list, possibly empty.",
+   "outputDescription": "A position or -1.",
+   "fields": [
+    {
+     "name": "target",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "7\n4 7 9 7\n",
+     "output": "1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "not in the list",
+     "input": "5\n1 2\n",
+     "output": "-1"
+    },
+    {
+     "id": "t2",
+     "label": "an empty list",
+     "input": "5\n\n",
+     "output": "-1"
+    },
+    {
+     "id": "t3",
+     "label": "the first item",
+     "input": "3\n3 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "the last item",
+     "input": "8\n1 2 8\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nanswer = -1\nfor i, v in enumerate(vals):\n    if v == target:\n        answer = i\n        break\nprint(answer)"
+   },
+   "commonBugs": [
+    {
+     "id": "u25.foundation.last-match",
+     "invariantId": "u25.first",
+     "misconception": "The scan may continue after a match, so the last one is reported.",
+     "repair": "What does your loop do right after it finds the target?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nanswer = -1\nfor i, v in enumerate(vals):\n    if v == target:\n        answer = i\nprint(answer)",
+     "outputs": {
+      "e1": "3",
+      "t1": "-1",
+      "t2": "-1",
+      "t3": "1",
+      "t4": "2"
+     }
+    },
+    {
+     "id": "u25.foundation.from-one",
+     "invariantId": "u25.first",
+     "misconception": "Positions may be counted from 1.",
+     "repair": "Which position does the first item have?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nanswer = -1\nfor i, v in enumerate(vals):\n    if v == target:\n        answer = i + 1\n        break\nprint(answer)",
+     "outputs": {
+      "e1": "2",
+      "t1": "-1",
+      "t2": "-1",
+      "t3": "1",
+      "t4": "3"
+     }
+    },
+    {
+     "id": "u25.foundation.one-look",
+     "invariantId": "u25.first",
+     "misconception": "The search may give up after the first item.",
+     "repair": "When can you be sure that the target is missing?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nanswer = -1\nfor i, v in enumerate(vals):\n    if v == target:\n        answer = i\n    break\nprint(answer)",
+     "outputs": {
+      "e1": "-1",
+      "t1": "-1",
+      "t2": "-1",
+      "t3": "0",
+      "t4": "-1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After the first match, should the scan go on?",
+    "concept": "Being missing is known only after the last item. Being found is known at the first match.",
+    "repair": "Trace 4 7 9 7 and write the answer after each item."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u25.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Insertion sort",
+   "prompt": "Sort a list of integers in increasing order with insertion sort. Print the whole list after each insertion, starting with the second item. If there are fewer than two items, print the list once.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "One line per insertion.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 1 2\n",
+     "output": "1 3 2\n1 2 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one item",
+     "input": "5\n",
+     "output": "5"
+    },
+    {
+     "id": "t3",
+     "label": "already sorted",
+     "input": "1 2 3\n",
+     "output": "1 2 3\n1 2 3"
+    },
+    {
+     "id": "t4",
+     "label": "repeated values",
+     "input": "2 2 1\n",
+     "output": "2 2 1\n1 2 2"
+    },
+    {
+     "id": "t5",
+     "label": "reversed",
+     "input": "4 3 2 1\n",
+     "output": "3 4 2 1\n2 3 4 1\n1 2 3 4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nfor i in range(1, len(vals)):\n    v = vals[i]\n    j = i\n    while j > 0 and vals[j - 1] > v:\n        vals[j] = vals[j - 1]\n        j -= 1\n    vals[j] = v\n    print(*vals)\nif len(vals) < 2:\n    print(*vals)"
+   },
+   "commonBugs": [
+    {
+     "id": "u25.practice.stops-at-one",
+     "invariantId": "u25.sorted-part",
+     "misconception": "An item may never be moved into the first position.",
+     "repair": "Can the smallest item reach position 0 in your loop?",
+     "source": "vals = [int(x) for x in input().split()]\nfor i in range(1, len(vals)):\n    v = vals[i]\n    j = i\n    while j > 1 and vals[j - 1] > v:\n        vals[j] = vals[j - 1]\n        j -= 1\n    vals[j] = v\n    print(*vals)\nif len(vals) < 2:\n    print(*vals)",
+     "outputs": {
+      "e1": "3 1 2\n3 1 2",
+      "t1": "",
+      "t2": "5",
+      "t3": "1 2 3\n1 2 3",
+      "t4": "2 2 1\n2 1 2",
+      "t5": "4 3 2 1\n4 2 3 1\n4 1 2 3"
+     }
+    },
+    {
+     "id": "u25.practice.one-swap",
+     "invariantId": "u25.sorted-part",
+     "misconception": "Each item may move left only once.",
+     "repair": "After one move, is the item to its left still larger?",
+     "source": "vals = [int(x) for x in input().split()]\nfor i in range(1, len(vals)):\n    v = vals[i]\n    j = i\n    if j > 0 and vals[j - 1] > v:\n        vals[j] = vals[j - 1]\n        j -= 1\n    vals[j] = v\n    print(*vals)\nif len(vals) < 2:\n    print(*vals)",
+     "outputs": {
+      "e1": "1 3 2\n1 2 3",
+      "t1": "",
+      "t2": "5",
+      "t3": "1 2 3\n1 2 3",
+      "t4": "2 2 1\n2 1 2",
+      "t5": "3 4 2 1\n3 2 4 1\n3 2 1 4"
+     }
+    },
+    {
+     "id": "u25.practice.selection",
+     "invariantId": "u25.sorted-part",
+     "misconception": "The smallest remaining item may be chosen instead of inserting the next one.",
+     "repair": "Compare your first printed line with the example.",
+     "source": "vals = [int(x) for x in input().split()]\nfor i in range(len(vals) - 1):\n    low = min(range(i, len(vals)), key=lambda p: vals[p])\n    vals[i], vals[low] = vals[low], vals[i]\n    print(*vals)\nif len(vals) < 2:\n    print(*vals)",
+     "outputs": {
+      "e1": "1 3 2\n1 2 3",
+      "t1": "",
+      "t2": "5",
+      "t3": "1 2 3\n1 2 3",
+      "t4": "1 2 2\n1 2 2",
+      "t5": "1 3 2 4\n1 2 3 4\n1 2 3 4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Before inserting the third item, what is true about the first two?",
+    "concept": "Lift out the next item, shift larger items one place to the right, and put it in the gap. The left part is then sorted again.",
+    "repair": "Trace 4 3 2 1 and compare each line with your output. The first difference shows which insertion to check."
+   },
+   "restrictions": [
+    "Use insertion sort"
+   ]
+  },
+  {
+   "id": "u25.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Stable ranking",
+   "prompt": "Read lines with a name and an integer score. Use merge sort to order them by score from high to low, keeping the input order for equal scores. Print the ordered lines.",
+   "inputDescription": "One name and score per line, possibly none.",
+   "outputDescription": "The lines in order.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "ana 5\nben 9\ncy 5\n",
+     "output": "ben 9\nana 5\ncy 5"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no lines",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "all equal",
+     "input": "c 1\nb 1\na 1\n",
+     "output": "c 1\nb 1\na 1"
+    },
+    {
+     "id": "t3",
+     "label": "scores with different lengths",
+     "input": "a 9\nb 10\n",
+     "output": "b 10\na 9"
+    },
+    {
+     "id": "t4",
+     "label": "negative scores",
+     "input": "a -3\nb 0\nc -1\n",
+     "output": "b 0\nc -1\na -3"
+    },
+    {
+     "id": "t5",
+     "label": "ties across the middle",
+     "input": "d 2\nc 3\nb 2\na 3\n",
+     "output": "c 3\na 3\nd 2\nb 2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\ndef merge_sort(items):\n    if len(items) < 2:\n        return items\n    mid = len(items) // 2\n    left, right = merge_sort(items[:mid]), merge_sort(items[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i][1] >= right[j][1]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    return out + left[i:] + right[j:]\n\n\nitems = []\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    items.append((name, int(score)))\nfor name, score in merge_sort(items):\n    print(name, score)"
+   },
+   "commonBugs": [
+    {
+     "id": "u25.application.ties-right",
+     "invariantId": "u25.merge",
+     "misconception": "Equal scores may take the item from the right half first.",
+     "repair": "When two scores are equal, which half holds the earlier line?",
+     "source": "import sys\n\n\ndef merge_sort(items):\n    if len(items) < 2:\n        return items\n    mid = len(items) // 2\n    left, right = merge_sort(items[:mid]), merge_sort(items[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i][1] > right[j][1]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    return out + left[i:] + right[j:]\n\n\nitems = []\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    items.append((name, int(score)))\nfor name, score in merge_sort(items):\n    print(name, score)",
+     "outputs": {
+      "e1": "ben 9\ncy 5\nana 5",
+      "t1": "",
+      "t2": "a 1\nb 1\nc 1",
+      "t3": "b 10\na 9",
+      "t4": "b 0\nc -1\na -3",
+      "t5": "a 3\nc 3\nb 2\nd 2"
+     }
+    },
+    {
+     "id": "u25.application.ascending",
+     "invariantId": "u25.merge",
+     "misconception": "The order may go from low to high.",
+     "repair": "Which score should be printed first?",
+     "source": "import sys\n\n\ndef merge_sort(items):\n    if len(items) < 2:\n        return items\n    mid = len(items) // 2\n    left, right = merge_sort(items[:mid]), merge_sort(items[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i][1] <= right[j][1]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    return out + left[i:] + right[j:]\n\n\nitems = []\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    items.append((name, int(score)))\nfor name, score in merge_sort(items):\n    print(name, score)",
+     "outputs": {
+      "e1": "ana 5\ncy 5\nben 9",
+      "t1": "",
+      "t2": "c 1\nb 1\na 1",
+      "t3": "a 9\nb 10",
+      "t4": "a -3\nc -1\nb 0",
+      "t5": "d 2\nb 2\nc 3\na 3"
+     }
+    },
+    {
+     "id": "u25.application.text-scores",
+     "invariantId": "u25.merge",
+     "misconception": "Scores may be compared as text.",
+     "repair": "Is 9 greater than 10 when they are compared letter by letter?",
+     "source": "import sys\n\n\ndef merge_sort(items):\n    if len(items) < 2:\n        return items\n    mid = len(items) // 2\n    left, right = merge_sort(items[:mid]), merge_sort(items[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i][1] >= right[j][1]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    return out + left[i:] + right[j:]\n\n\nitems = []\nfor row in sys.stdin.read().splitlines():\n    name, score = row.split()\n    items.append((name, score))\nfor name, score in merge_sort(items):\n    print(name, score)",
+     "outputs": {
+      "e1": "ben 9\nana 5\ncy 5",
+      "t1": "",
+      "t2": "c 1\nb 1\na 1",
+      "t3": "a 9\nb 10",
+      "t4": "b 0\na -3\nc -1",
+      "t5": "c 3\na 3\nd 2\nb 2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "If two scores are equal, which line should be printed first?",
+    "concept": "While merging, take the larger score. On a tie, take from the left half, because its lines came earlier.",
+    "repair": "Trace c 1, b 1, a 1 and watch which half is chosen at each tie."
+   },
+   "restrictions": [
+    "Use merge sort and keep ties in input order"
+   ]
+  },
+  {
+   "id": "u25.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Count inversions",
+   "prompt": "An inversion is a pair of positions i less than j where the item at i is greater than the item at j. Read a list and print how many inversions it has. Aim for O(n log n) time.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The number of inversions.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 1 2\n",
+     "output": "2",
+     "note": "3 is before both 1 and 2."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "sorted",
+     "input": "1 2 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "equal values",
+     "input": "2 2 2\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "reversed",
+     "input": "5 4 3 2 1\n",
+     "output": "10"
+    },
+    {
+     "id": "t5",
+     "label": "mixed",
+     "input": "2 4 1 3 5 1\n",
+     "output": "7"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def sort_count(vals):\n    if len(vals) < 2:\n        return vals, 0\n    mid = len(vals) // 2\n    left, a = sort_count(vals[:mid])\n    right, b = sort_count(vals[mid:])\n    out = []\n    found = a + b\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            found += len(left) - i\n            j += 1\n    return out + left[i:] + right[j:], found\n\n\nprint(sort_count([int(x) for x in input().split()])[1])"
+   },
+   "commonBugs": [
+    {
+     "id": "u25.challenge.one-each",
+     "invariantId": "u25.merge",
+     "misconception": "Only one inversion may be added when a right item goes first.",
+     "repair": "How many left items are still waiting at that moment, and are they all larger?",
+     "source": "def sort_count(vals):\n    if len(vals) < 2:\n        return vals, 0\n    mid = len(vals) // 2\n    left, a = sort_count(vals[:mid])\n    right, b = sort_count(vals[mid:])\n    out = []\n    found = a + b\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            found += 1\n            j += 1\n    return out + left[i:] + right[j:], found\n\n\nprint(sort_count([int(x) for x in input().split()])[1])",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "0",
+      "t4": "7",
+      "t5": "6"
+     }
+    },
+    {
+     "id": "u25.challenge.equal-pairs",
+     "invariantId": "u25.merge",
+     "misconception": "Equal values may be counted as inversions.",
+     "repair": "Does the definition say greater, or greater or equal?",
+     "source": "def sort_count(vals):\n    if len(vals) < 2:\n        return vals, 0\n    mid = len(vals) // 2\n    left, a = sort_count(vals[:mid])\n    right, b = sort_count(vals[mid:])\n    out = []\n    found = a + b\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] < right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            found += len(left) - i\n            j += 1\n    return out + left[i:] + right[j:], found\n\n\nprint(sort_count([int(x) for x in input().split()])[1])",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "3",
+      "t4": "10",
+      "t5": "8"
+     }
+    },
+    {
+     "id": "u25.challenge.neighbors",
+     "invariantId": "u25.merge",
+     "misconception": "Only neighboring items may be compared.",
+     "repair": "Can an inversion have other items in between?",
+     "source": "vals = [int(x) for x in input().split()]\nprint(sum(1 for a, b in zip(vals, vals[1:]) if a > b))",
+     "outputs": {
+      "e1": "1",
+      "t1": "0",
+      "t2": "0",
+      "t3": "0",
+      "t4": "4",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When an item from the right half goes first, how many left items is it smaller than?",
+    "concept": "Both halves are sorted, so every left item still waiting is greater than the right item that goes ahead. Add all of them at once.",
+    "repair": "Merge 2 3 with 1 4. Write how many left items are waiting each time a right item is taken."
+   },
+   "restrictions": [
+    "Aim for O(n log n) time"
+   ]
+  }
+ ]
+}
