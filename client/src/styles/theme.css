@@ -82,7 +82,7 @@
   .csr-btn-secondary { background: var(--surface-muted); }
   .csr-btn-quiet {
     background: transparent; border-color: transparent; color: var(--link);
-    padding-inline: var(--s3); text-decoration: underline;
+    padding-inline: var(--s2); text-decoration: underline;
   }
   .csr-btn[aria-pressed="true"] {
     background: var(--surface-selected); border-color: var(--link); color: var(--ink);
@@ -161,8 +161,8 @@
   }
   .csr-evidence {
     min-width: 0; max-width: 100%; max-height: var(--rail); overflow: auto; padding: var(--s3);
-    border-radius: var(--radius-field); background: var(--surface-muted); color: var(--ink);
-    font: var(--code); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere;
+    border: var(--hairline) solid transparent; border-radius: var(--radius-field);
+    background: var(--surface-muted); color: var(--ink); font: var(--code); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere;
   }
   /* Columns follow the space the panel has, not the width of the window. */
   .csr-compare {
@@ -188,7 +188,7 @@
 
   /* Join code and QR. The code stays dark on light in every color mode so cameras can read it. */
   .csr-qr {
-    display: block; inline-size: min(100%, var(--rail)); block-size: auto; aspect-ratio: 1; margin-inline: auto;
+    display: block; inline-size: min(100%, var(--rail), calc(100dvh - var(--s16))); block-size: auto; aspect-ratio: 1; margin-inline: auto;
     background: var(--surface); color: var(--ink); forced-color-adjust: none;
   }
   .csr-code { font: var(--title); font-family: var(--mono); letter-spacing: var(--s1); }

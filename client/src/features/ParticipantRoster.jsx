@@ -26,7 +26,7 @@ export default function ParticipantRoster({ roster, selfId, connection, submissi
               const away = person.connection === 'reconnecting';
               const state = SUBMISSION[states.get(person.id)];
               return (
-                <li key={person.id} className="min-w-0 border-b border-line py-2">
+                <li key={person.id} className="min-w-0 border-b border-line py-2 last:border-b-0">
                   <p className="wrap-anywhere">
                     <span className={away ? 'text-ink-muted' : 'type-label'}>{person.displayName}</span>
                     {person.isOwner && <span className="type-caption text-ink-muted"> · Host</span>}

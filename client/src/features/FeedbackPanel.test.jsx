@@ -56,6 +56,9 @@ describe('FeedbackPanel states', () => {
     expect(within(example).getByRole('group', { name: 'Expected output' }).textContent).toBe('1\n2\n3');
     expect(within(example).getByRole('group', { name: 'Your output' }).textContent).toBe('1\n2');
     expect(example).toHaveTextContent('Came out differently');
+    const outputs = within(example).getByTestId('outputs');
+    expect(within(outputs).getAllByRole('group')).toHaveLength(2);
+    expect(outputs).toHaveClass('csr-compare');
     expect(hidden).toHaveTextContent('Private check: one value');
     expect(within(hidden).queryByRole('group')).toBeNull();
     expect(panel()).not.toHaveTextContent('SECRET');

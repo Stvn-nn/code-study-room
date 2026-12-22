@@ -41,11 +41,14 @@ function Case({ item }) {
       </p>
       {/* Private cases never show data, whatever arrives. */}
       {example && [item.input, item.expected, item.observed].some((v) => v !== undefined) && (
-        <div className="csr-compare">
+        <>
           {item.input !== undefined && <Block label="Input" text={item.input} />}
-          {item.expected !== undefined && <Block label="Expected output" text={item.expected} />}
-          {item.observed !== undefined && <Block label="Your output" text={item.observed} />}
-        </div>
+          {/* The two outputs stay together, so they can be compared line by line. */}
+          <div className="csr-compare" data-testid="outputs">
+            {item.expected !== undefined && <Block label="Expected output" text={item.expected} />}
+            {item.observed !== undefined && <Block label="Your output" text={item.observed} />}
+          </div>
+        </>
       )}
     </li>
   );
