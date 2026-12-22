@@ -1,11 +1,12 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { ConfigSchema, LANGUAGES, LEVELS, MaterialItemSchema, MaterialSchema, MaterialsViewSchema, PackSchema } from '@codestudy/shared';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { ConfigSchema, LANGUAGES, LEVELS, MaterialItemSchema, MaterialSchema, MaterialsViewSchema, PackSchema, TIMINGS } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../../tests/fakes/judge0.mjs';
 import { AI_ENV, approval, candidate, scriptedAi } from '../testing/ai.js';
 import { units } from '../testing/content.js';
 import { createDocuments } from '../testing/documents.js';
-import { startServer, until, wait } from '../testing/harness.js';
+import { PROGRAM_MS, PROGRAM_TEST_MS, startServer, until, wait } from '../testing/harness.js';
 
+vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 const [unit] = units;
 const open = [];
 const start = async (options) => { const s = await startServer(options); open.push(s); return s; };
@@ -34,10 +35,12 @@ function hostOf(owner) {
   const host = {
     call, cookie: owner.cookie,
     view: () => call('GET', 'materials', undefined, MaterialsViewSchema),
+    /** Looks until the check holds. The limit is 300 requests a minute, so the clock pays 200 ms for each look, however many a slow reader needs. */
+    watch: (check, what) => until(async () => { owner.server.clock.advance(200); return check(await host.view()); }, what, PROGRAM_MS),
     upload: (name, bytes) => call('POST', `materials?name=${encodeURIComponent(name)}`, Buffer.from(bytes), MaterialSchema),
     async read(name, bytes) {
       const { id } = await host.upload(name, bytes);
-      return until(async () => (await host.view()).materials.find((m) => m.id === id && ['done', 'failed'].includes(m.status)), 'the file', 20_000);
+      return host.watch(({ materials }) => materials.find((m) => m.id === id && ['done', 'failed'].includes(m.status)), 'the file');
     },
     patch: (id, patch) => call('PATCH', `items/${id}`, patch, MaterialItemSchema),
     prepare: (id, options = {}) => call('POST', `items/${id}/packs`, { kind: 'Hybrid', useAi: false, consent: false, language: 'Python', ...options }, PackSchema),
@@ -107,7 +110,7 @@ describe('uploads', () => {
     const [host, , ada] = await room(['Ada']);
     const seen = ada.log.length;
     expect(await host.upload('exam.pdf', documents['exam.pdf'])).toMatchObject({ name: 'exam.pdf', status: 'queued', items: [], error: null });
-    const material = await until(async () => (await host.view()).materials.find((m) => m.status === 'done'));
+    const material = await host.watch(({ materials }) => materials.find((m) => m.status === 'done'));
     expect(material.pages).toEqual([{ number: 1, hasImage: true, warning: '' }, { number: 2, hasImage: true, warning: '' }]);
     expect(material.items[0]).toMatchObject({ status: 'ready', startPage: 1, endPage: 2, restrictions: 'Do not use the sum function.', decision: 'pending', excluded: false });
     const image = await server.fetch(`/api/rooms/${ada.room.id}/materials/${material.id}/pages/2`, { cookie: host.cookie });
@@ -129,7 +132,7 @@ describe('uploads', () => {
     const failed = await host.read('broken.pdf', 'not a pdf');
     expect(failed).toMatchObject({ status: 'failed', error: 'This is not a PDF file.', items: [] });
     expect(await host.call('POST', `materials/${failed.id}/reparse`, undefined, MaterialSchema)).toMatchObject({ status: 'queued', error: null });
-    await until(async () => (await host.view()).materials[0].status === 'failed');
+    await host.watch(({ materials }) => materials[0].status === 'failed');
   });
   test('uploads can be off while the rest keeps working', async () => {
     const off = await start({ env: { UPLOADS_ENABLED: 'false' } });
@@ -426,11 +429,10 @@ describe('AI help (scripted replies, not the live service)', () => {
 });
 
 test('sources disappear with their room', async () => {
-  let offset = 0;
-  const short = await start({ env: fake.env, now: () => Date.now() + offset, timings: { roomLifetimeMs: 60_000 } });
+  const short = await start({ env: fake.env });
   const [host, owner] = await room([], short);
   await host.question();
-  offset = 61_000;
+  short.clock.advance(TIMINGS.roomLifetimeMs);
   await owner.next('room.closed');
   expect(await host.view()).toMatchObject({ status: 403 });
 });

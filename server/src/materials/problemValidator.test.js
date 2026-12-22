@@ -1,11 +1,13 @@
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { LEVELS, PublicExerciseSchema } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../../tests/fakes/judge0.mjs';
 import { createCodeRunner } from '../codeRunner.js';
 import { candidate } from '../testing/ai.js';
 import { units } from '../testing/content.js';
+import { PROGRAM_TEST_MS } from '../testing/harness.js';
 import { createProblemValidator, forbiddenNames, mutantsOf, trivialProgramPasses, usableFields } from './problemValidator.js';
 
+vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 // The fake sandbox really runs Python and JavaScript. It is not evidence about a live provider.
 let fake;
 let runner;

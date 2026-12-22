@@ -1,15 +1,36 @@
 // Real HTTP and WebSocket clients for tests. Every message a client receives is checked against the
 // shared contract, and kept so a test can prove what was never sent.
 import { randomUUID } from 'node:crypto';
+import { vi } from 'vitest';
 import WebSocket from 'ws';
 import { clientMessage, parseServerMessage, RESULTS } from '@codestudy/shared';
 import { createApp } from '../index.js';
 import { unitsDir } from './content.js';
 
 export const FAST = { collectDeadlineMs: 400, collectRetryAtMs: [100, 200], runnerPollMs: 10, runnerPollMaxMs: 40, sweepIntervalMs: 50 };
-export const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// Taken before any test stops the timers, so waiting in a test always takes real time.
+const { setTimeout: later } = globalThis;
+export const wait = (ms) => new Promise((resolve) => { later(resolve, ms); });
 
-export async function until(check, what = 'a condition', ms = 5000) {
+/** The clock of a test server. Only a test moves it, so a busy machine never refills a limit or lets a code expire. */
+export function createClock() {
+  let time = Date.now();
+  return { now: () => time, advance: (ms) => { time += ms; } };
+}
+
+/**
+ * Stops every timer that is set from now on, for deadlines and heartbeats. passTime runs them in order.
+ * Undo with vi.useRealTimers. Create cookies before this, because fetch keeps timers of its own.
+ */
+export const stopTimers = () => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] }); };
+export const passTime = (ms) => { vi.advanceTimersByTime(ms); };
+
+// How long until and Client.result keep trying only decides when a hang is reported. No test measures it.
+export const PROGRAM_MS = 45_000;
+/** Test timeout for files that start real programs, which a busy machine may run slowly. */
+export const PROGRAM_TEST_MS = 60_000;
+
+export async function until(check, what = 'a condition', ms = 12_000) {
   const end = Date.now() + ms;
   for (;;) {
     const value = await check();
@@ -75,7 +96,7 @@ export class Client {
 
   events(type) { return this.log.filter((m) => m.type === type).map((m) => m.payload); }
   last(type) { return this.events(type).at(-1); }
-  next(type, match = () => true) { return until(() => this.events(type).find(match), type); }
+  next(type, match = () => true, ms) { return until(() => this.events(type).find(match), type, ms); }
   replies(requestId) { return this.log.filter((m) => m.requestId === requestId); }
   session() { return this.last('round.changed')?.session ?? this.snapshot.session; }
   round() { return this.session().round; }
@@ -97,7 +118,11 @@ export class Client {
     const runId = options.runId ?? randomUUID();
     const reply = await this.run(source, { ...options, runId });
     if (reply.type !== 'ack') throw new Error(`run was refused: ${reply.error.code}`);
-    return this.next('execution.result', (r) => r.runId === runId);
+    return this.next('execution.result', (r) => r.runId === runId, PROGRAM_MS);
+  }
+  /** Resolves when everything sent before has arrived, including this client's answers to it. Not a sign of life for the server. */
+  async settle() {
+    for (let i = 0; i < 2; i += 1) await new Promise((resolve) => { this.ws.once('pong', resolve); this.ws.ping(); });
   }
   /** Drop the connection without a goodbye. */
   async drop() { this.ws.terminate(); await this.closed; return this; }
@@ -106,9 +131,12 @@ export class Client {
 export async function startServer({ env = {}, timings = {}, ...options } = {}) {
   const lines = [];
   const logger = Object.fromEntries(['debug', 'info', 'warn', 'error'].map((level) => [level, (event, ...details) => lines.push({ level, event, details })]));
-  const app = createApp({ env: { NODE_ENV: 'test', STUDY_PYTHON: process.env.STUDY_PYTHON, ...env }, timings: { ...FAST, ...timings }, logger, unitsDir, ...options });
+  const clock = createClock();
+  const app = createApp({
+    env: { NODE_ENV: 'test', STUDY_PYTHON: process.env.STUDY_PYTHON, ...env }, timings: { ...FAST, ...timings }, logger, unitsDir, now: clock.now, ...options,
+  });
   const { port } = await app.listen({ port: 0, host: '127.0.0.1' });
-  const server = { app, port, url: `http://127.0.0.1:${port}`, lines };
+  const server = { app, clock, port, url: `http://127.0.0.1:${port}`, lines };
   server.fetch = (path, { cookie, headers = {}, ...init } = {}) => fetch(server.url + path, {
     ...init, headers: { origin: server.url, ...(cookie ? { cookie } : {}), ...headers },
   });

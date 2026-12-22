@@ -4,14 +4,14 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { CatalogSchema, ConfigSchema, LANGUAGES } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
 import { createApp } from './index.js';
 import { originAllowed, readServerConfig } from './config.js';
 import { createLogger } from './logger.js';
 import { units, unitsDir } from './testing/content.js';
-import { Client, startServer, until } from './testing/harness.js';
+import { Client, startServer, stopTimers, until } from './testing/harness.js';
 
 const open = [];
 const start = async (options) => { const server = await startServer(options); open.push(server); return server; };
@@ -26,7 +26,7 @@ beforeAll(async () => {
   await writeFile(path.join(clientDir, 'dist', 'assets', 'app-1a2b.js'), `console.log(${JSON.stringify('x'.repeat(3000))});`);
   server = await startServer({ clientDir: path.join(clientDir, 'dist') });
 });
-afterEach(async () => { await Promise.all(open.splice(0).map((s) => s.close())); });
+afterEach(async () => { vi.useRealTimers(); await Promise.all(open.splice(0).map((s) => s.close())); });
 afterAll(async () => {
   await server.close();
   // Only the folder this suite created.
@@ -86,14 +86,17 @@ describe('browser sessions', () => {
   });
   test('one address cannot create sessions without limit', async () => {
     const busy = await start();
+    const create = async () => (await busy.fetch('/api/session', { method: 'POST', body: '{}' })).status;
     const statuses = [];
     // In batches, because the operating system refuses a few hundred connections at the same moment.
-    for (let i = 0; i < 31; i += 1) {
-      const answers = await Promise.all(Array.from({ length: 10 }, () => busy.fetch('/api/session', { method: 'POST', body: '{}' })));
-      statuses.push(...answers.map((r) => r.status));
-    }
+    for (let i = 0; i < 31; i += 1) statuses.push(...await Promise.all(Array.from({ length: 10 }, create)));
     expect(statuses.filter((s) => s === 200)).toHaveLength(300);
     expect(statuses.filter((s) => s === 429)).toHaveLength(10);
+    // 300 a minute is one every 200 ms.
+    busy.clock.advance(199);
+    expect(await create()).toBe(429);
+    busy.clock.advance(1);
+    expect([await create(), await create()]).toEqual([200, 429]);
   });
 });
 
@@ -188,10 +191,10 @@ describe('live connections', () => {
   });
   test('are limited in number', async () => {
     const small = await start({ limits: { connections: 1 } });
-    const one = await small.client();
-    await expect(small.client()).rejects.toThrow('HTTP 503');
+    const [one, cookie] = [await small.client(), await small.cookie()];
+    await expect(small.client(cookie)).rejects.toThrow('HTTP 503');
     await one.drop();
-    await until(async () => small.client().then(() => true, () => false));
+    await until(async () => small.client(cookie).then(() => true, () => false));
   });
   test('get the public address in the join link', async () => {
     const named = await start({ env: { PUBLIC_ORIGIN: 'https://study.example' } });
@@ -202,11 +205,12 @@ describe('live connections', () => {
   test('are closed when the server stops, which happens promptly and only once', async () => {
     const stopping = await startServer();
     const [owner] = await stopping.room();
-    const began = Date.now();
+    // Without timers this ends only if nothing has to wait for the forced stop.
+    stopTimers();
     await Promise.all([stopping.close(), stopping.close()]);
     expect(await owner.closed).toBe(1001);
+    vi.useRealTimers();
     expect(owner.last('room.closed')).toEqual({ reason: 'expired' });
-    expect(Date.now() - began).toBeLessThan(3000);
     await expect(stopping.fetch('/api/config')).rejects.toThrow();
   });
 });

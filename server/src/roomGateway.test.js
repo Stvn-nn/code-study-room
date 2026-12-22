@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { LIMITS, normalizeOutput } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
 import { units } from './testing/content.js';
-import { startServer, until, wait } from './testing/harness.js';
+import { FAST, passTime, PROGRAM_MS, PROGRAM_TEST_MS, startServer, stopTimers, until } from './testing/harness.js';
 
+vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 const [first, second] = units;
 const settings = (overrides = {}) => ({ mode: 'Practice', activity: 'Implementation', source: 'Mixed', count: 10, minutes: 0, shuffle: false, hints: true, ...overrides });
 const names = (client) => client.roster().participants.map((p) => p.displayName);
@@ -15,7 +16,7 @@ const start = async (options) => { const server = await startServer(options); op
 let fake;
 let shared; // for tests that need no special limits or timings
 beforeAll(async () => { fake = await startFakeJudge0(); shared = await startServer({ env: fake.env }); });
-afterEach(async () => { fake.behavior.mode = 'ok'; await Promise.all(open.splice(0).map((s) => s.close())); });
+afterEach(async () => { vi.useRealTimers(); fake.behavior.mode = 'ok'; await Promise.all(open.splice(0).map((s) => s.close())); });
 afterAll(async () => { await shared.close(); await fake.close(); });
 
 describe('entering a room', () => {
@@ -90,16 +91,18 @@ describe('entering a room', () => {
     const guesser = await server.client();
     for (let i = 0; i < 3; i += 1) expect(await guesser.refused('room.join', { name: 'Eve', code: `AAAAA${i + 2}` })).toBe('ROOM_NOT_FOUND');
     expect(await guesser.refused('room.join', { name: 'Eve', code: 'AAAAA9' })).toBe('RATE_LIMITED');
+    server.clock.advance(20_000);
+    expect(await guesser.refused('room.join', { name: 'Eve', code: 'AAAAA9' })).toBe('ROOM_NOT_FOUND');
+    expect(await guesser.refused('room.join', { name: 'Eve', code: 'AAAAAA' })).toBe('RATE_LIMITED');
   });
   test('codes and rooms expire, everyone is told, and nothing is reachable afterwards', async () => {
-    let offset = 0;
-    const server = await start({ now: () => Date.now() + offset, timings: { codeLifetimeMs: 1000, roomLifetimeMs: 60_000 } });
+    const server = await start({ timings: { codeLifetimeMs: 1000, roomLifetimeMs: 60_000 } });
     const [owner, ada] = await server.room(['Ada']);
     await ada.submit('print(1)');
-    offset = 2000;
+    server.clock.advance(1000);
     const late = await server.client();
     expect(await late.refused('room.join', { name: 'Bo', code: owner.room.code })).toBe('ROOM_NOT_FOUND');
-    offset = 61_000;
+    server.clock.advance(59_000);
     expect(await ada.next('room.closed')).toEqual({ reason: 'expired' });
     await owner.next('room.closed');
     expect(await ada.refused('room.resume')).toBe('ROOM_EXPIRED');
@@ -164,10 +167,15 @@ describe('presence', () => {
     const server = await start({ timings: { reconnectGraceMs: 150 } });
     const [owner, ada] = await server.room(['Ada']);
     await ada.submit('print("kept")');
+    stopTimers();
     await ada.drop();
     await until(() => owner.roster().activeCount === 1);
+    passTime(149);
+    await owner.settle();
     expect(owner.roster().participants.find((p) => p.name === 'Ada').connection).toBe('reconnecting');
-    await until(() => owner.roster().participants.length === 1);
+    passTime(1);
+    await owner.settle();
+    expect(names(owner)).toEqual(['Host']);
     const back = await server.client(ada.cookie);
     const snapshot = await back.enter('room.resume', {}, { roomId: owner.room.id });
     expect(snapshot.self.participantId).toBe(ada.self.participantId);
@@ -178,10 +186,14 @@ describe('presence', () => {
     const server = await start({ timings: { reconnectGraceMs: 200 } });
     const [owner, ada] = await server.room(['Ada']);
     const from = owner.log.length;
+    stopTimers();
     await ada.drop();
+    await until(() => owner.roster().activeCount === 1);
+    passTime(199);
     const back = await server.client(ada.cookie);
     await back.enter('room.resume', {}, { roomId: owner.room.id });
-    await wait(300);
+    passTime(1000);
+    await owner.settle();
     const views = owner.log.slice(from).filter((m) => m.type === 'presence.roster').map((m) => m.payload);
     expect(views.length).toBeGreaterThan(0);
     expect(views.every((v) => v.participants.length === 2)).toBe(true);
@@ -189,21 +201,35 @@ describe('presence', () => {
   });
   test('a silent connection is closed and an answering one stays', async () => {
     const server = await start({ timings: { heartbeatIntervalMs: 40, heartbeatTimeoutMs: 200 } });
-    const [owner] = await server.room();
-    const mute = await server.client(undefined, { answerPings: false });
+    const cookies = [await server.cookie(), await server.cookie()];
+    stopTimers();
+    const owner = await server.client(cookies[0]);
+    await owner.enter('room.create', { name: 'Host', solo: false });
+    const mute = await server.client(cookies[1], { answerPings: false });
     await mute.enter('room.join', { name: 'Mute', code: owner.room.code });
+    const beat = async (...clients) => { passTime(40); for (const client of clients) await client.settle(); };
+    for (let i = 0; i < 4; i += 1) await beat(owner, mute);
+    expect(owner.roster().activeCount).toBe(2);
+    await beat(owner);
     await mute.closed;
     await until(() => owner.roster().activeCount === 1);
-    await wait(250);
+    for (let i = 0; i < 6; i += 1) await beat(owner);
+    expect(owner.events('presence.ping')).toHaveLength(11);
     expect(owner.ws.readyState).toBe(1);
   });
   test('a pong must answer a real ping', async () => {
     const server = await start({ timings: { heartbeatIntervalMs: 40, heartbeatTimeoutMs: 200 } });
-    const cheat = await server.client(undefined, { answerPings: false });
-    const timer = setInterval(() => { if (cheat.ws.readyState === 1) cheat.raw({ v: 1, type: 'presence.pong', nonce: 'made-up' }); }, 20);
+    const cookie = await server.cookie();
+    stopTimers();
+    const cheat = await server.client(cookie, { answerPings: false });
+    for (let i = 0; i < 4; i += 1) {
+      passTime(40);
+      cheat.raw({ v: 1, type: 'presence.pong', nonce: 'made-up' });
+      await cheat.settle();
+    }
+    expect(cheat.events('presence.ping')).toHaveLength(4);
+    passTime(40);
     await cheat.closed;
-    clearInterval(timer);
-    expect(cheat.events('presence.ping').length).toBeGreaterThan(1);
   });
   test('the room stays open without its host, who returns as host', async () => {
     const [owner, ada] = await shared.room(['Ada']);
@@ -393,7 +419,7 @@ describe('peer comparison', () => {
     expect(await bo.refused('peers.list', {}, { roundId })).toBe('NOT_SUBMITTED');
     expect(await bo.refused('peers.open', { submissionId: sent.id }, { roundId })).toBe('NOT_SUBMITTED');
     expect(await owner.refused('peers.open', { submissionId: sent.id }, { roundId })).toBe('NOT_SUBMITTED');
-    await wait(30);
+    await bo.settle();
     expect(bo.events('peers.available')).toEqual([]);
     for (const other of [owner, bo]) expect(JSON.stringify(other.log)).not.toContain('ada secret');
     await bo.submit('print("from bo")');
@@ -412,9 +438,13 @@ describe('submit for everyone', () => {
     collectionId: request.collectionId, submissionId: request.submissionId, language: 'Python', source,
   }, { roundId: request.roundId, ...fields });
   const force = (owner, fields = {}) => owner.ok('owner.forceSubmit', {}, { roundId: owner.round().id, ...fields });
+  // Its deadline and retries never come during a test, so only answers and returns can move a collection.
+  let patient;
+  beforeAll(async () => { patient = await startServer({ timings: { collectDeadlineMs: 600_000, collectRetryAtMs: [] } }); });
+  afterAll(async () => { await patient.close(); });
 
   test('asks every connected editor, accepts each once and finishes when all answered', async () => {
-    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const [owner, ada, bo] = await patient.room(['Ada', 'Bo']);
     await bo.submit('bo was first');
     const { collection } = await force(owner);
     expect(collection.status).toBe('collecting');
@@ -438,12 +468,24 @@ describe('submit for everyone', () => {
   test('asks again at the retry times, then marks who is missing and accepts them late', async () => {
     const [owner, ada] = await shared.room(['Ada']);
     await owner.submit('host');
+    stopTimers();
     await force(owner);
-    await until(() => ada.events('submission.collect').length === 3);
-    expect(ada.events('submission.collect').map((r) => r.attempt)).toEqual([1, 2, 3]);
+    const attempts = async () => { await ada.settle(); return ada.events('submission.collect').map((r) => r.attempt); };
+    const [first, second] = FAST.collectRetryAtMs;
+    passTime(first - 1);
+    expect(await attempts()).toEqual([1]);
+    passTime(1);
+    expect(await attempts()).toEqual([1, 2]);
+    passTime(second - first);
+    expect(await attempts()).toEqual([1, 2, 3]);
     expect(new Set(ada.events('submission.collect').map((r) => r.submissionId)).size).toBe(1);
+    expect(ada.last('submission.collect').deadlineAt).toBe(shared.clock.now() + FAST.collectDeadlineMs);
+    passTime(FAST.collectDeadlineMs - second - 1);
+    await owner.settle();
     expect(stateOf(owner, ada)).toBe('pending');
-    await until(() => stateOf(owner, ada) === 'unavailable');
+    passTime(1);
+    await owner.settle();
+    expect(stateOf(owner, ada)).toBe('unavailable');
     expect(owner.last('submission.status').collection.status).toBe('complete');
     expect((await answer(ada, ada.last('submission.collect'), 'too late')).error.code).toBe('COLLECTION_CLOSED');
     expect((await ada.submit('my own')).result.submission.origin).toBe('late');
@@ -460,16 +502,16 @@ describe('submit for everyone', () => {
     expect((await force(owner)).collection.status).toBe('complete');
   });
   test('a client that returns before the deadline is asked again', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
+    const [owner, ada] = await patient.room(['Ada']);
     await ada.drop();
     await force(owner);
-    const back = await shared.client(ada.cookie);
+    const back = await patient.client(ada.cookie);
     await back.enter('room.resume', {}, { roomId: owner.room.id });
     expect((await answer(back, await back.next('submission.collect'), 'back in time')).result.submission.origin).toBe('collected');
   });
   test('moving the editor moves the request', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
-    const tab = await shared.client(ada.cookie);
+    const [owner, ada] = await patient.room(['Ada']);
+    const tab = await patient.client(ada.cookie);
     await tab.enter('room.resume', {}, { roomId: owner.room.id });
     await force(owner);
     const request = await ada.next('submission.collect');
@@ -479,9 +521,9 @@ describe('submit for everyone', () => {
     expect((await answer(tab, await tab.next('submission.collect'), 'editor tab')).type).toBe('ack');
   });
   test('people who join after the start are not included', async () => {
-    const [owner] = await shared.room();
+    const [owner] = await patient.room();
     await force(owner);
-    const late = await shared.client();
+    const late = await patient.client();
     await late.enter('room.join', { name: 'Late', code: owner.room.code });
     const request = await owner.next('submission.collect');
     expect((await answer(late, request, 'x')).error.code).toBe('COLLECTION_CLOSED');
@@ -492,7 +534,7 @@ describe('submit for everyone', () => {
     expect((await late.submit('mine')).result.submission.origin).toBe('individual');
   });
   test('an individual submission and a collected reply at the same time freeze one of them', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
+    const [owner, ada] = await patient.room(['Ada']);
     await force(owner);
     const request = await ada.next('submission.collect');
     const replies = await Promise.all([ada.submit('individual'), answer(ada, request, 'collected')]);
@@ -502,7 +544,7 @@ describe('submit for everyone', () => {
     expect(submissions.filter((s) => s.authorName === 'Ada')).toHaveLength(1);
   });
   test('a level change during a collection opens the new question and keeps collecting the old one', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
+    const [owner, ada] = await patient.room(['Ada']);
     const old = owner.round();
     const [collected, changed] = await Promise.all([
       owner.send('owner.forceSubmit', {}, { roundId: old.id }),
@@ -525,11 +567,11 @@ describe('submit for everyone', () => {
     const old = owner.round();
     await owner.change('session.setDifficulty', { level: 'Challenge' });
     expect(await owner.refused('owner.forceSubmit', {}, { roundId: old.id })).toBe('STALE_ROUND');
-    await wait(50);
+    await ada.settle();
     expect(ada.events('submission.collect')).toEqual([]);
   });
   test('replies with made-up or borrowed IDs are refused', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
+    const [owner, ada] = await patient.room(['Ada']);
     const roundId = owner.round().id;
     expect(await ada.refused('collect.reply', { collectionId: 'c', submissionId: 's', language: 'Python', source: '' }, { roundId })).toBe('NOT_FOUND');
     await force(owner);
@@ -540,6 +582,25 @@ describe('submit for everyone', () => {
 describe('running code', () => {
   const [exercise] = first.exercises;
   const reference = exercise.reference.source;
+  // Answered by the fake sandbox at once, without starting a program.
+  const instant = ['fake:prints 1', { language: 'C' }];
+  /** A server whose sandbox answers nothing before release(). */
+  async function onHold() {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const sandbox = { release, finished: false };
+    const server = await start({
+      env: fake.env,
+      fetchImpl: async (...request) => {
+        await held;
+        const response = await fetch(...request);
+        const { submissions } = await response.clone().json();
+        if (submissions?.every((s) => s.status.id > 2)) sandbox.finished = true;
+        return response;
+      },
+    });
+    return { server, sandbox };
+  }
 
   test('checks every case and keeps the private ones private', async () => {
     const [, ada] = await shared.room(['Ada']);
@@ -564,15 +625,15 @@ describe('running code', () => {
     expect(normalizeOutput(result.evidence.stdout)).toBe('cba');
   });
   test('a result that finishes after the question changed stays with its own round', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
+    const { server, sandbox } = await onHold();
+    const [owner, ada] = await server.room(['Ada']);
     const old = ada.round();
-    fake.behavior.mode = 'slow';
     const runId = randomUUID();
     await ada.run(reference, { runId });
     await owner.change('session.setDifficulty', { level: 'Practice' });
     expect(ada.events('execution.result')).toEqual([]);
-    fake.behavior.mode = 'ok';
-    expect(await ada.next('execution.result', (r) => r.runId === runId)).toMatchObject({ roundId: old.id, status: 'passed' });
+    sandbox.release();
+    expect(await ada.next('execution.result', (r) => r.runId === runId, PROGRAM_MS)).toMatchObject({ roundId: old.id, status: 'passed' });
     expect((await ada.run('print(1)', { roundId: old.id })).error.code).toBe('STALE_ROUND');
     expect(owner.events('execution.result')).toEqual([]);
   });
@@ -582,14 +643,15 @@ describe('running code', () => {
     expect(await ada.result('print(1)')).toMatchObject({ status: 'provider_error', attemptId: null, nextFeedback: null, message: expect.stringContaining('Your code is safe') });
   });
   test('a result that finished while someone was offline is delivered on return', async () => {
-    const [owner, ada] = await shared.room(['Ada']);
-    fake.behavior.mode = 'slow';
+    const { server, sandbox } = await onHold();
+    const [owner, ada] = await server.room(['Ada']);
     const runId = randomUUID();
     await ada.run(reference, { runId });
     await ada.drop();
-    fake.behavior.mode = 'ok';
-    await wait(1700);
-    const back = await shared.client(ada.cookie);
+    await until(() => owner.roster().activeCount === 1);
+    sandbox.release();
+    await until(() => sandbox.finished, 'the sandbox', PROGRAM_MS);
+    const back = await server.client(ada.cookie);
     await back.enter('room.resume', {}, { roomId: owner.room.id });
     expect(await back.next('execution.result')).toMatchObject({ runId, status: 'passed' });
   });
@@ -598,12 +660,13 @@ describe('running code', () => {
     const [runId, requestId] = [randomUUID(), randomUUID()];
     const sent = () => fake.requests.filter((r) => r.method === 'POST').length;
     const before = sent();
-    await ada.result('print(1)', { runId, requestId });
+    const [source, options] = instant;
+    await ada.result(source, { ...options, runId, requestId });
     const after = sent();
     expect(after).toBeGreaterThan(before);
-    await ada.run('print(1)', { runId, requestId });
+    await ada.run(source, { ...options, runId, requestId });
     await until(() => ada.events('execution.result').length === 2);
-    await ada.run('print(1)', { runId });
+    await ada.run(source, { ...options, runId });
     await until(() => ada.events('execution.result').length === 3);
     expect(sent()).toBe(after);
     expect(new Set(ada.events('execution.result').map((r) => JSON.stringify(r))).size).toBe(1);
@@ -611,14 +674,17 @@ describe('running code', () => {
   test('runs are limited per person', async () => {
     const server = await start({ env: fake.env, limits: { runsPerMinute: 2 } });
     const [, ada, bo] = await server.room(['Ada', 'Bo']);
-    await ada.result('print(1)');
-    await ada.result('print(1)');
-    expect((await ada.run('print(1)')).error.code).toBe('RATE_LIMITED');
-    expect((await bo.run('print(1)')).type).toBe('ack');
+    await ada.result(...instant);
+    await ada.result(...instant);
+    expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
+    expect((await bo.run(...instant)).type).toBe('ack');
+    server.clock.advance(30_000);
+    expect((await ada.run(...instant)).type).toBe('ack');
+    expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
     const capped = await start({ env: fake.env, limits: { runsPerRoomLifetime: 1 } });
     const [host] = await capped.room();
-    await host.result('print(1)');
-    expect((await host.run('print(1)')).error).toMatchObject({ code: 'RATE_LIMITED', message: expect.stringContaining('every run') });
+    await host.result(...instant);
+    expect((await host.run(...instant)).error).toMatchObject({ code: 'RATE_LIMITED', message: expect.stringContaining('every run') });
   });
   test('without a sandbox running is unavailable, and submitting and tracing still work', async () => {
     const server = await start();
