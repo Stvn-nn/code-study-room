@@ -1,0 +1,413 @@
+{
+ "schemaVersion": 1,
+ "id": "u16",
+ "slug": "dynamic-arrays",
+ "course": "Data Structures",
+ "title": "Dynamic arrays",
+ "concept": "A dynamic array tracks how many items it holds separately from how many it has room for.",
+ "keywords": [
+  "dynamic array",
+  "resize",
+  "capacity",
+  "arraylist",
+  "vector",
+  "append",
+  "push",
+  "amortized"
+ ],
+ "invariants": [
+  {
+   "id": "u16.size",
+   "statement": "The size counts stored items and the capacity counts available slots, so size is never greater than capacity.",
+   "explanation": "Adding an item changes the size every time but the capacity only when there is no room."
+  },
+  {
+   "id": "u16.shift",
+   "statement": "Inserting at a position moves every later item one place without changing their order.",
+   "explanation": "Move the last item first. Moving from the front would overwrite items that have not been moved yet."
+  },
+  {
+   "id": "u16.copies",
+   "statement": "A resize copies exactly the items stored at that moment.",
+   "explanation": "Doubling keeps resizes rare, so the total copying stays proportional to the number of pushes."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u16.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Sizes after appending",
+   "prompt": "Start with an empty dynamic array. Read integers and append them one at a time. Print the size after each append on one line.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The sizes separated by spaces.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5 5 9\n",
+     "output": "1 2 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "nothing to append",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one value",
+     "input": "4\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "four values",
+     "input": "0 0 0 0\n",
+     "output": "1 2 3 4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "items = []\nsizes = []\nfor v in input().split():\n    items.append(int(v))\n    sizes.append(len(items))\nprint(*sizes)"
+   },
+   "commonBugs": [
+    {
+     "id": "u16.foundation.before",
+     "invariantId": "u16.size",
+     "misconception": "The size may be recorded before the append.",
+     "repair": "Is the size printed before or after the new item is stored?",
+     "source": "items = []\nsizes = []\nfor v in input().split():\n    sizes.append(len(items))\n    items.append(int(v))\nprint(*sizes)",
+     "outputs": {
+      "e1": "0 1 2",
+      "t1": "",
+      "t2": "0",
+      "t3": "0 1 2 3"
+     }
+    },
+    {
+     "id": "u16.foundation.distinct",
+     "invariantId": "u16.size",
+     "misconception": "Repeated values may be counted once.",
+     "repair": "Does storing an equal value take another slot?",
+     "source": "items = []\nsizes = []\nfor v in input().split():\n    items.append(int(v))\n    sizes.append(len(set(items)))\nprint(*sizes)",
+     "outputs": {
+      "e1": "1 1 2",
+      "t1": "",
+      "t2": "1",
+      "t3": "1 1 1 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What is the size just after the first append?",
+    "concept": "Every append uses one more slot, whether or not the value is already there.",
+    "repair": "Trace 5 5 9 and write the contents and the size after each step."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u16.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Insert at a position",
+   "prompt": "Read a position, a value and a list. Insert the value so that it ends up at that position, keeping the order of the other items. The position is from 0 through the length. Print the new list.",
+   "inputDescription": "Line 1 has the position and the value. Line 2 has the list, possibly empty.",
+   "outputDescription": "The new list on one line.",
+   "fields": [
+    {
+     "name": "spot",
+     "type": "ints"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 9\n4 5 6\n",
+     "output": "4 9 5 6"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "at the start",
+     "input": "0 1\n2 3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t2",
+     "label": "at the end",
+     "input": "2 7\n5 6\n",
+     "output": "5 6 7"
+    },
+    {
+     "id": "t3",
+     "label": "into an empty list",
+     "input": "0 3\n\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "a repeated value",
+     "input": "1 4\n4 4\n",
+     "output": "4 4 4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "position, value = [int(x) for x in input().split()]\nvals = [int(x) for x in input().split()]\nvals.append(value)\nfor i in range(len(vals) - 1, position, -1):\n    vals[i] = vals[i - 1]\nvals[position] = value\nprint(*vals)"
+   },
+   "commonBugs": [
+    {
+     "id": "u16.practice.forward-shift",
+     "invariantId": "u16.shift",
+     "misconception": "Items may be moved from the front, so one value is copied over the rest.",
+     "repair": "When you move an item right, was the next one already moved?",
+     "source": "position, value = [int(x) for x in input().split()]\nvals = [int(x) for x in input().split()]\nvals.append(value)\nfor i in range(position + 1, len(vals)):\n    vals[i] = vals[i - 1]\nvals[position] = value\nprint(*vals)",
+     "outputs": {
+      "e1": "4 9 5 5",
+      "t1": "1 2 2",
+      "t2": "5 6 7",
+      "t3": "3",
+      "t4": "4 4 4"
+     }
+    },
+    {
+     "id": "u16.practice.replaces",
+     "invariantId": "u16.shift",
+     "misconception": "The value may replace an item instead of making room.",
+     "repair": "Compare the length before and after.",
+     "source": "position, value = [int(x) for x in input().split()]\nvals = [int(x) for x in input().split()]\nvals.append(value)\nvals[position] = value\nif position < len(vals) - 1:\n    vals.pop()\nprint(*vals)",
+     "outputs": {
+      "e1": "4 9 6",
+      "t1": "1 3",
+      "t2": "5 6 7",
+      "t3": "3",
+      "t4": "4 4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which item should move first to make room?",
+    "concept": "Everything from the position onward moves one place right. Starting at the end keeps each item safe until it has been copied.",
+    "repair": "Trace inserting at position 0 in 2 3. Write the whole array after each move."
+   },
+   "restrictions": [
+    "Move the items yourself instead of calling an insert function"
+   ]
+  },
+  {
+   "id": "u16.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Doubling capacity",
+   "prompt": "An array starts empty with capacity 1. Read commands, one per line: push V or pop. A push into a full array first doubles the capacity. A pop removes the last item and never changes the capacity. After each command print the capacity. For a pop on an empty array print EMPTY instead.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "One line per command.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "push 1\npush 2\npush 3\npop\n",
+     "output": "1\n2\n4\n4"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "pop on an empty array",
+     "input": "pop\npush 1\n",
+     "output": "EMPTY\n1"
+    },
+    {
+     "id": "t2",
+     "label": "reusing a free slot",
+     "input": "push 1\npush 2\npop\npush 3\n",
+     "output": "1\n2\n2\n2"
+    },
+    {
+     "id": "t3",
+     "label": "five pushes",
+     "input": "push 1\npush 1\npush 1\npush 1\npush 1\n",
+     "output": "1\n2\n4\n4\n8"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nsize, capacity = 0, 1\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            capacity *= 2\n        size += 1\n    elif size == 0:\n        print(\"EMPTY\")\n        continue\n    else:\n        size -= 1\n    print(capacity)"
+   },
+   "commonBugs": [
+    {
+     "id": "u16.application.early",
+     "invariantId": "u16.size",
+     "misconception": "The capacity may double as soon as the array becomes full.",
+     "repair": "Does the first push need more room than one slot?",
+     "source": "import sys\n\nsize, capacity = 0, 1\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        size += 1\n        if size == capacity:\n            capacity *= 2\n    elif size == 0:\n        print(\"EMPTY\")\n        continue\n    else:\n        size -= 1\n    print(capacity)",
+     "outputs": {
+      "e1": "2\n4\n4\n4",
+      "t1": "EMPTY\n2",
+      "t2": "2\n4\n4\n4",
+      "t3": "2\n4\n4\n8\n8"
+     }
+    },
+    {
+     "id": "u16.application.prints-size",
+     "invariantId": "u16.size",
+     "misconception": "The number of items may be printed instead of the capacity.",
+     "repair": "Which of the two values changes on every push?",
+     "source": "import sys\n\nsize, capacity = 0, 1\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            capacity *= 2\n        size += 1\n    elif size == 0:\n        print(\"EMPTY\")\n        continue\n    else:\n        size -= 1\n    print(size)",
+     "outputs": {
+      "e1": "1\n2\n3\n2",
+      "t1": "EMPTY\n1",
+      "t2": "1\n2\n1\n2",
+      "t3": "1\n2\n3\n4\n5"
+     }
+    },
+    {
+     "id": "u16.application.plus-one",
+     "invariantId": "u16.copies",
+     "misconception": "The capacity may grow by one slot at a time.",
+     "repair": "Compare the capacity after three pushes with the example.",
+     "source": "import sys\n\nsize, capacity = 0, 1\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            capacity += 1\n        size += 1\n    elif size == 0:\n        print(\"EMPTY\")\n        continue\n    else:\n        size -= 1\n    print(capacity)",
+     "outputs": {
+      "e1": "1\n2\n3\n3",
+      "t1": "EMPTY\n1",
+      "t2": "1\n2\n2\n2",
+      "t3": "1\n2\n3\n4\n5"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When exactly does a push need more room?",
+    "concept": "A push checks for a free slot first. Only if size equals capacity does the capacity double, and then the item is stored.",
+    "repair": "Make a table with size and capacity before and after each command."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u16.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Count the copies",
+   "prompt": "An array starts empty with capacity 1. A push into a full array doubles the capacity first. After a pop, if the size is exactly one quarter of the capacity, the capacity is halved. It never goes below 1. Each capacity change copies every item stored at that moment.\nRead commands, one per line: push V or pop, where every pop is legal. Print the total number of items copied, a space, then the final capacity.",
+   "inputDescription": "One command per line, possibly none.",
+   "outputDescription": "Two integers.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "push 1\npush 2\npush 3\n",
+     "output": "3 4",
+     "note": "The second push copies 1 item and the third copies 2."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no commands",
+     "input": "",
+     "output": "0 1"
+    },
+    {
+     "id": "t2",
+     "label": "one push",
+     "input": "push 5\n",
+     "output": "0 1"
+    },
+    {
+     "id": "t3",
+     "label": "shrinking",
+     "input": "push 1\npush 2\npush 3\npop\npop\n",
+     "output": "4 2"
+    },
+    {
+     "id": "t4",
+     "label": "shrinking to empty",
+     "input": "push 1\npush 2\npop\npop\n",
+     "output": "1 2"
+    },
+    {
+     "id": "t5",
+     "label": "growing again",
+     "input": "push 1\npush 2\npush 3\npop\npop\npush 4\npush 5\n",
+     "output": "6 4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nsize, capacity, copied = 0, 1, 0\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            copied += size\n            capacity *= 2\n        size += 1\n    else:\n        size -= 1\n        if capacity > 1 and size * 4 == capacity:\n            copied += size\n            capacity //= 2\nprint(copied, capacity)"
+   },
+   "commonBugs": [
+    {
+     "id": "u16.challenge.half-full",
+     "invariantId": "u16.copies",
+     "misconception": "The array may shrink when it is half full instead of one quarter full.",
+     "repair": "Compare size with capacity at the moment your program shrinks.",
+     "source": "import sys\n\nsize, capacity, copied = 0, 1, 0\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            copied += size\n            capacity *= 2\n        size += 1\n    else:\n        size -= 1\n        if capacity > 1 and size * 2 == capacity:\n            copied += size\n            capacity //= 2\nprint(copied, capacity)",
+     "outputs": {
+      "e1": "3 4",
+      "t1": "0 1",
+      "t2": "0 1",
+      "t3": "6 1",
+      "t4": "2 1",
+      "t5": "9 4"
+     }
+    },
+    {
+     "id": "u16.challenge.copies-capacity",
+     "invariantId": "u16.copies",
+     "misconception": "The number of slots may be counted instead of the number of items.",
+     "repair": "How many items exist when the shrink happens?",
+     "source": "import sys\n\nsize, capacity, copied = 0, 1, 0\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            copied += size\n            capacity *= 2\n        size += 1\n    else:\n        size -= 1\n        if capacity > 1 and size * 4 == capacity:\n            copied += size\n            copied += capacity // 2 - size\n            capacity //= 2\nprint(copied, capacity)",
+     "outputs": {
+      "e1": "3 4",
+      "t1": "0 1",
+      "t2": "0 1",
+      "t3": "5 2",
+      "t4": "1 2",
+      "t5": "7 4"
+     }
+    },
+    {
+     "id": "u16.challenge.ignores-shrink",
+     "invariantId": "u16.copies",
+     "misconception": "Copies made while shrinking may not be counted.",
+     "repair": "Which kinds of resize copy items?",
+     "source": "import sys\n\nsize, capacity, copied = 0, 1, 0\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"push\"):\n        if size == capacity:\n            copied += size\n            capacity *= 2\n        size += 1\n    else:\n        size -= 1\n        if capacity > 1 and size * 4 == capacity:\n            capacity //= 2\nprint(copied, capacity)",
+     "outputs": {
+      "e1": "3 4",
+      "t1": "0 1",
+      "t2": "0 1",
+      "t3": "3 2",
+      "t4": "1 2",
+      "t5": "5 4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many items are stored at the moment of each resize?",
+    "concept": "Both kinds of resize copy the current items. Track size, capacity and copies, and update them in that order.",
+    "repair": "Trace three pushes and two pops. Write size, capacity and copies after each command."
+   },
+   "restrictions": []
+  }
+ ]
+}

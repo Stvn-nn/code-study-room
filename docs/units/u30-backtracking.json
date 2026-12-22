@@ -1,0 +1,434 @@
+{
+ "schemaVersion": 1,
+ "id": "u30",
+ "slug": "backtracking",
+ "course": "Algorithms",
+ "title": "Backtracking",
+ "concept": "Build an answer one choice at a time, and undo each choice before trying the next.",
+ "keywords": [
+  "backtracking",
+  "permutation",
+  "combination",
+  "binary strings",
+  "queens",
+  "generate all",
+  "choices"
+ ],
+ "invariants": [
+  {
+   "id": "u30.undo",
+   "statement": "After a branch has been explored, the state is exactly what it was before the choice.",
+   "explanation": "Everything a choice changes has to be put back. A leftover change blocks or damages the next branch."
+  },
+  {
+   "id": "u30.prune",
+   "statement": "A partial answer is extended only if it still follows every rule.",
+   "explanation": "Checking early skips whole branches. It must never skip a branch that could still be completed."
+  },
+  {
+   "id": "u30.distinct",
+   "statement": "At each position, each different value is tried once.",
+   "explanation": "With repeated letters, trying equal copies separately builds the same answer again."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u30.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Binary strings",
+   "prompt": "Read n and print every string of n characters made of 0 and 1, in alphabetical order, one per line. If n is 0, print one empty line.",
+   "inputDescription": "One integer from 0 to 10.",
+   "outputDescription": "One string per line.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n",
+     "output": "00\n01\n10\n11"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "length one",
+     "input": "1\n",
+     "output": "0\n1"
+    },
+    {
+     "id": "t2",
+     "label": "length zero",
+     "input": "0\n",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "length three",
+     "input": "3\n",
+     "output": "000\n001\n010\n011\n100\n101\n110\n111"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def build(text, n):\n    if len(text) == n:\n        print(text)\n        return\n    for ch in \"01\":\n        build(text + ch, n)\n\n\nbuild(\"\", int(input()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u30.foundation.reverse",
+     "invariantId": "u30.undo",
+     "misconception": "The choice 1 may be tried before 0.",
+     "repair": "Which string comes first in alphabetical order?",
+     "source": "def build(text, n):\n    if len(text) == n:\n        print(text)\n        return\n    for ch in \"10\":\n        build(text + ch, n)\n\n\nbuild(\"\", int(input()))",
+     "outputs": {
+      "e1": "11\n10\n01\n00",
+      "t1": "1\n0",
+      "t2": "",
+      "t3": "111\n110\n101\n100\n011\n010\n001\n000"
+     }
+    },
+    {
+     "id": "u30.foundation.prints-partial",
+     "invariantId": "u30.prune",
+     "misconception": "Unfinished strings may be printed too.",
+     "repair": "How long must a string be before it is an answer?",
+     "source": "def build(text, n):\n    if text:\n        print(text)\n    if len(text) == n:\n        return\n    for ch in \"01\":\n        build(text + ch, n)\n\n\nbuild(\"\", int(input()))",
+     "outputs": {
+      "e1": "0\n00\n01\n1\n10\n11",
+      "t1": "0\n1",
+      "t2": "",
+      "t3": "0\n00\n000\n001\n01\n010\n011\n1\n10\n100\n101\n11\n110\n111"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When is a string complete?",
+    "concept": "Each position has two choices. Trying 0 first everywhere gives alphabetical order.",
+    "repair": "Draw the tree of choices for n = 2 and read the ends from left to right."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u30.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "No neighboring ones",
+   "prompt": "Read n and print every string of n characters made of 0 and 1 that never has two ones next to each other, in alphabetical order, one per line. If n is 0, print one empty line.",
+   "inputDescription": "One integer from 0 to 12.",
+   "outputDescription": "One string per line.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\n",
+     "output": "000\n001\n010\n100\n101"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "length one",
+     "input": "1\n",
+     "output": "0\n1"
+    },
+    {
+     "id": "t2",
+     "label": "length two",
+     "input": "2\n",
+     "output": "00\n01\n10"
+    },
+    {
+     "id": "t3",
+     "label": "length zero",
+     "input": "0\n",
+     "output": ""
+    },
+    {
+     "id": "t4",
+     "label": "length four",
+     "input": "4\n",
+     "output": "0000\n0001\n0010\n0100\n0101\n1000\n1001\n1010"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def build(text, n):\n    if len(text) == n:\n        print(text)\n        return\n    build(text + \"0\", n)\n    if not text.endswith(\"1\"):\n        build(text + \"1\", n)\n\n\nbuild(\"\", int(input()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u30.practice.no-rule",
+     "invariantId": "u30.prune",
+     "misconception": "The rule about neighboring ones may never be checked.",
+     "repair": "What is the last character before you add another 1?",
+     "source": "def build(text, n):\n    if len(text) == n:\n        print(text)\n        return\n    build(text + \"0\", n)\n    build(text + \"1\", n)\n\n\nbuild(\"\", int(input()))",
+     "outputs": {
+      "e1": "000\n001\n010\n011\n100\n101\n110\n111",
+      "t1": "0\n1",
+      "t2": "00\n01\n10\n11",
+      "t3": "",
+      "t4": "0000\n0001\n0010\n0011\n0100\n0101\n0110\n0111\n1000\n1001\n1010\n1011\n1100\n1101\n1110\n1111"
+     }
+    },
+    {
+     "id": "u30.practice.one-only",
+     "invariantId": "u30.prune",
+     "misconception": "Only one 1 may be allowed in the whole string.",
+     "repair": "Is 101 allowed?",
+     "source": "def build(text, n):\n    if len(text) == n:\n        print(text)\n        return\n    build(text + \"0\", n)\n    if \"1\" not in text:\n        build(text + \"1\", n)\n\n\nbuild(\"\", int(input()))",
+     "outputs": {
+      "e1": "000\n001\n010\n100",
+      "t1": "0\n1",
+      "t2": "00\n01\n10",
+      "t3": "",
+      "t4": "0000\n0001\n0010\n0100\n1000"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When is it allowed to add a 1?",
+    "concept": "A 0 can always be added. A 1 can be added only if the string does not already end in 1, so forbidden strings are never built.",
+    "repair": "Draw the tree of choices for n = 3 and cross out the branches your check stops."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u30.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Distinct permutations",
+   "prompt": "Read a word that may repeat letters. Print each different arrangement of its letters exactly once, in alphabetical order, one per line.",
+   "inputDescription": "One word of 1 to 6 lowercase letters.",
+   "outputDescription": "One arrangement per line.",
+   "fields": [
+    {
+     "name": "word",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "aab\n",
+     "output": "aab\naba\nbaa"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one letter",
+     "input": "z\n",
+     "output": "z"
+    },
+    {
+     "id": "t2",
+     "label": "all different",
+     "input": "cab\n",
+     "output": "abc\nacb\nbac\nbca\ncab\ncba"
+    },
+    {
+     "id": "t3",
+     "label": "all the same",
+     "input": "ooo\n",
+     "output": "ooo"
+    },
+    {
+     "id": "t4",
+     "label": "two pairs",
+     "input": "abab\n",
+     "output": "aabb\nabab\nabba\nbaab\nbaba\nbbaa"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "from collections import Counter\n\nword = input()\nleft = Counter(word)\n\n\ndef build(text):\n    if len(text) == len(word):\n        print(text)\n        return\n    for ch in sorted(left):\n        if left[ch] > 0:\n            left[ch] -= 1\n            build(text + ch)\n            left[ch] += 1\n\n\nbuild(\"\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u30.application.repeats",
+     "invariantId": "u30.distinct",
+     "misconception": "Equal letters may be treated as different, so answers repeat.",
+     "repair": "Does swapping the two a letters give a new word?",
+     "source": "from itertools import permutations\n\nfor p in permutations(sorted(input())):\n    print(\"\".join(p))",
+     "outputs": {
+      "e1": "aab\naba\naab\naba\nbaa\nbaa",
+      "t1": "z",
+      "t2": "abc\nacb\nbac\nbca\ncab\ncba",
+      "t3": "ooo\nooo\nooo\nooo\nooo\nooo",
+      "t4": "aabb\naabb\nabab\nabba\nabab\nabba\naabb\naabb\nabab\nabba\nabab\nabba\nbaab\nbaba\nbaab\nbaba\nbbaa\nbbaa\nbaab\nbaba\nbaab\nbaba\nbbaa\nbbaa"
+     }
+    },
+    {
+     "id": "u30.application.no-undo",
+     "invariantId": "u30.undo",
+     "misconception": "A used letter may not become available again.",
+     "repair": "After a branch ends, how many of each letter are left?",
+     "source": "from collections import Counter\n\nword = input()\nleft = Counter(word)\n\n\ndef build(text):\n    if len(text) == len(word):\n        print(text)\n        return\n    for ch in sorted(left):\n        if left[ch] > 0:\n            left[ch] -= 1\n            build(text + ch)\n\n\nbuild(\"\")",
+     "outputs": {
+      "e1": "aab",
+      "t1": "z",
+      "t2": "abc",
+      "t3": "ooo",
+      "t4": "aabb"
+     }
+    },
+    {
+     "id": "u30.application.unsorted",
+     "invariantId": "u30.distinct",
+     "misconception": "Letters may be tried in the order of the word.",
+     "repair": "Which letter should be tried first at every position?",
+     "source": "from collections import Counter\n\nword = input()\nleft = Counter(word)\n\n\ndef build(text):\n    if len(text) == len(word):\n        print(text)\n        return\n    for ch in list(left):\n        if left[ch] > 0:\n            left[ch] -= 1\n            build(text + ch)\n            left[ch] += 1\n\n\nbuild(\"\")",
+     "outputs": {
+      "e1": "aab\naba\nbaa",
+      "t1": "z",
+      "t2": "cab\ncba\nacb\nabc\nbca\nbac",
+      "t3": "ooo",
+      "t4": "aabb\nabab\nabba\nbaab\nbaba\nbbaa"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After trying one a in the first place, is it useful to try the other a there?",
+    "concept": "Keep a count for each letter. At each position try each available letter once, lower its count, continue, and raise it again.",
+    "repair": "Trace aab. Write the counts before and after each branch and check that they match."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u30.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Queens with blocked squares",
+   "prompt": "Read n, then the blocked squares, one row and column pair per line, counted from 0. Print how many ways there are to place n queens on an n by n board so that none is on a blocked square and no two share a row, column or diagonal.",
+   "inputDescription": "Line 1 is n from 1 to 7. Each later line has a row and a column.",
+   "outputDescription": "The number of ways.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "blocked",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n",
+     "output": "2"
+    },
+    {
+     "input": "4\n0 1\n",
+     "output": "1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one square",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t2",
+     "label": "one blocked square",
+     "input": "1\n0 0\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "no solution",
+     "input": "3\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "five queens",
+     "input": "5\n",
+     "output": "10"
+    },
+    {
+     "id": "t5",
+     "label": "blocked squares that matter",
+     "input": "5\n0 0\n2 2\n",
+     "output": "6"
+    },
+    {
+     "id": "t6",
+     "label": "both solutions blocked",
+     "input": "4\n0 1\n0 2\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nn = int(input())\nblocked = {tuple(int(x) for x in row.split()) for row in sys.stdin.read().splitlines()}\ncolumns, down, up = set(), set(), set()\n\n\ndef place(r):\n    if r == n:\n        return 1\n    ways = 0\n    for c in range(n):\n        if (r, c) in blocked or c in columns or r - c in down or r + c in up:\n            continue\n        columns.add(c)\n        down.add(r - c)\n        up.add(r + c)\n        ways += place(r + 1)\n        columns.remove(c)\n        down.discard(r - c)\n        up.discard(r + c)\n    return ways\n\n\nprint(place(0))"
+   },
+   "commonBugs": [
+    {
+     "id": "u30.challenge.one-diagonal",
+     "invariantId": "u30.prune",
+     "misconception": "Only one of the two diagonal directions may be checked.",
+     "repair": "Which number stays the same along each kind of diagonal?",
+     "source": "import sys\n\nn = int(input())\nblocked = {tuple(int(x) for x in row.split()) for row in sys.stdin.read().splitlines()}\ncolumns, down, up = set(), set(), set()\n\n\ndef place(r):\n    if r == n:\n        return 1\n    ways = 0\n    for c in range(n):\n        if (r, c) in blocked or c in columns or r - c in down:\n            continue\n        columns.add(c)\n        down.add(r - c)\n        up.add(r + c)\n        ways += place(r + 1)\n        columns.remove(c)\n        down.discard(r - c)\n        up.discard(r + c)\n    return ways\n\n\nprint(place(0))",
+     "outputs": {
+      "e1": "7",
+      "e2": "5",
+      "t1": "1",
+      "t2": "0",
+      "t3": "3",
+      "t4": "23",
+      "t5": "17",
+      "t6": "3"
+     }
+    },
+    {
+     "id": "u30.challenge.ignores-blocked",
+     "invariantId": "u30.prune",
+     "misconception": "Blocked squares may be used.",
+     "repair": "Where does your program use the list of blocked squares?",
+     "source": "import sys\n\nn = int(input())\nblocked = {tuple(int(x) for x in row.split()) for row in sys.stdin.read().splitlines()}\ncolumns, down, up = set(), set(), set()\n\n\ndef place(r):\n    if r == n:\n        return 1\n    ways = 0\n    for c in range(n):\n        if c in columns or r - c in down or r + c in up:\n            continue\n        columns.add(c)\n        down.add(r - c)\n        up.add(r + c)\n        ways += place(r + 1)\n        columns.remove(c)\n        down.discard(r - c)\n        up.discard(r + c)\n    return ways\n\n\nprint(place(0))",
+     "outputs": {
+      "e1": "2",
+      "e2": "2",
+      "t1": "1",
+      "t2": "1",
+      "t3": "0",
+      "t4": "10",
+      "t5": "10",
+      "t6": "2"
+     }
+    },
+    {
+     "id": "u30.challenge.no-diagonal",
+     "invariantId": "u30.prune",
+     "misconception": "Queens may be allowed to share diagonals.",
+     "repair": "Place two queens on neighboring corners of a 2 by 2 square. Do they attack each other?",
+     "source": "import sys\n\nn = int(input())\nblocked = {tuple(int(x) for x in row.split()) for row in sys.stdin.read().splitlines()}\ncolumns, down, up = set(), set(), set()\n\n\ndef place(r):\n    if r == n:\n        return 1\n    ways = 0\n    for c in range(n):\n        if (r, c) in blocked or c in columns:\n            continue\n        columns.add(c)\n        down.add(r - c)\n        up.add(r + c)\n        ways += place(r + 1)\n        columns.remove(c)\n        down.discard(r - c)\n        up.discard(r + c)\n    return ways\n\n\nprint(place(0))",
+     "outputs": {
+      "e1": "24",
+      "e2": "18",
+      "t1": "1",
+      "t2": "0",
+      "t3": "6",
+      "t4": "120",
+      "t5": "78",
+      "t6": "12"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Along one kind of diagonal, what stays the same about the row and the column?",
+    "concept": "Place one queen per row. Row minus column names one diagonal and row plus column names the other. Mark all three lines, continue, then clear the marks.",
+    "repair": "Place queens by hand on a 4 by 4 board. After stepping back one row, check that every mark from the removed queen is gone."
+   },
+   "restrictions": []
+  }
+ ]
+}

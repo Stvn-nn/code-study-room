@@ -1,0 +1,433 @@
+{
+ "schemaVersion": 1,
+ "id": "u23",
+ "slug": "tries",
+ "course": "Data Structures",
+ "title": "Tries",
+ "concept": "A trie stores words along shared paths, with a mark where a word ends.",
+ "keywords": [
+  "trie",
+  "prefix",
+  "autocomplete",
+  "dictionary tree",
+  "word",
+  "terminal"
+ ],
+ "invariants": [
+  {
+   "id": "u23.prefix",
+   "statement": "Following the letters of a prefix leads to one node, and every word with that prefix lies below it.",
+   "explanation": "Two words share a path exactly as far as their letters agree."
+  },
+  {
+   "id": "u23.end",
+   "statement": "Reaching a node shows that a prefix exists. Only the end mark shows that a word was stored.",
+   "explanation": "A path can exist only because a longer word passes through it."
+  },
+  {
+   "id": "u23.prune",
+   "statement": "Removing a word clears its end mark and leaves nodes that other words still use.",
+   "explanation": "A node can go only when it has no end mark and no children."
+  }
+ ],
+ "adaptations": {
+  "C": "Use a struct with an array of 26 child pointers and an end flag."
+ },
+ "exercises": [
+  {
+   "id": "u23.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "All prefixes",
+   "prompt": "Read a word and print every nonempty prefix, from shortest to longest, one per line.",
+   "inputDescription": "One word.",
+   "outputDescription": "One prefix per line.",
+   "fields": [
+    {
+     "name": "word",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "cat\n",
+     "output": "c\nca\ncat"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one letter",
+     "input": "x\n",
+     "output": "x"
+    },
+    {
+     "id": "t2",
+     "label": "repeated letters",
+     "input": "aab\n",
+     "output": "a\naa\naab"
+    },
+    {
+     "id": "t3",
+     "label": "two letters",
+     "input": "go\n",
+     "output": "g\ngo"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "word = input()\nfor i in range(1, len(word) + 1):\n    print(word[:i])"
+   },
+   "commonBugs": [
+    {
+     "id": "u23.foundation.misses-word",
+     "invariantId": "u23.prefix",
+     "misconception": "The whole word may be left out.",
+     "repair": "Is a word a prefix of itself? Check the last line of the example.",
+     "source": "word = input()\nfor i in range(1, len(word)):\n    print(word[:i])",
+     "outputs": {
+      "e1": "c\nca",
+      "t1": "",
+      "t2": "a\naa",
+      "t3": "g"
+     }
+    },
+    {
+     "id": "u23.foundation.suffixes",
+     "invariantId": "u23.prefix",
+     "misconception": "The program may print endings instead of beginnings.",
+     "repair": "Which end of the word should every line share?",
+     "source": "word = input()\nfor i in range(1, len(word) + 1):\n    print(word[-i:])",
+     "outputs": {
+      "e1": "t\nat\ncat",
+      "t1": "x",
+      "t2": "b\nab\naab",
+      "t3": "o\ngo"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How long is the last prefix of a three-letter word?",
+    "concept": "A prefix always starts at the first letter. Its length goes from 1 to the full length of the word.",
+    "repair": "List the lengths your loop produces for a one-letter word."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u23.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Exact lookup",
+   "prompt": "Build a trie for lowercase words. Commands, one per line: insert WORD or find WORD. For each find print yes if that exact word was inserted, otherwise no.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "yes or no per find.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "insert cart\nfind car\ninsert car\nfind car\n",
+     "output": "no\nyes"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty trie",
+     "input": "find a\n",
+     "output": "no"
+    },
+    {
+     "id": "t2",
+     "label": "a longer word",
+     "input": "insert to\nfind toe\nfind to\n",
+     "output": "no\nyes"
+    },
+    {
+     "id": "t3",
+     "label": "inserted twice",
+     "input": "insert hi\ninsert hi\nfind hi\n",
+     "output": "yes"
+    },
+    {
+     "id": "t4",
+     "label": "a different first letter",
+     "input": "insert ab\nfind bb\n",
+     "output": "no"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nroot = {}\nfor op in sys.stdin.read().splitlines():\n    name, word = op.split()\n    node = root\n    if name == \"insert\":\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node[\"end\"] = True\n        continue\n    for ch in word:\n        node = node.get(ch)\n        if node is None:\n            break\n    print(\"yes\" if node is not None and \"end\" in node else \"no\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u23.practice.prefix-counts",
+     "invariantId": "u23.end",
+     "misconception": "A prefix of a stored word may be reported as a word.",
+     "repair": "After inserting cart only, what tells you that car is not a word?",
+     "source": "import sys\n\nroot = {}\nfor op in sys.stdin.read().splitlines():\n    name, word = op.split()\n    node = root\n    if name == \"insert\":\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node[\"end\"] = True\n        continue\n    for ch in word:\n        node = node.get(ch)\n        if node is None:\n            break\n    print(\"yes\" if node is not None else \"no\")",
+     "outputs": {
+      "e1": "yes\nyes",
+      "t1": "no",
+      "t2": "no\nyes",
+      "t3": "yes",
+      "t4": "no"
+     }
+    },
+    {
+     "id": "u23.practice.stops-at-word",
+     "invariantId": "u23.end",
+     "misconception": "The search may succeed as soon as it passes a stored word.",
+     "repair": "Were all the letters of the word you are looking for used?",
+     "source": "import sys\n\nroot = {}\nfor op in sys.stdin.read().splitlines():\n    name, word = op.split()\n    node = root\n    if name == \"insert\":\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node[\"end\"] = True\n        continue\n    for ch in word:\n        node = node.get(ch)\n        if node is None or \"end\" in node:\n            break\n    print(\"yes\" if node is not None and \"end\" in node else \"no\")",
+     "outputs": {
+      "e1": "no\nyes",
+      "t1": "no",
+      "t2": "yes\nyes",
+      "t3": "yes",
+      "t4": "no"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After inserting cart, does the path c, a, r exist?",
+    "concept": "Finding the path is the first half. The second half is the end mark on the last node.",
+    "repair": "Draw the trie after insert cart. Mark the nodes where a word ends."
+   },
+   "restrictions": [
+    "Build a trie instead of storing whole words"
+   ]
+  },
+  {
+   "id": "u23.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Count by prefix",
+   "prompt": "Read a line of lowercase words to store, then one prefix per line. For each prefix print how many different stored words begin with it. A word begins with itself.",
+   "inputDescription": "Line 1 has the words, possibly none. Each later line is a prefix.",
+   "outputDescription": "One count per prefix.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    },
+    {
+     "name": "prefixes",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "car cart dog car\nca\ndo\nx\n",
+     "output": "2\n1\n0",
+     "note": "car is counted once."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no stored words",
+     "input": "\na\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "the prefix is a word",
+     "input": "an ant ants\nant\n",
+     "output": "2"
+    },
+    {
+     "id": "t3",
+     "label": "the prefix is longer than the words",
+     "input": "go\ngone\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "letters in the middle do not count",
+     "input": "banana\nana\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "repeats do not add up",
+     "input": "b b b\nb\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nroot = {\"n\": 0, \"kids\": {}}\nfor word in set(input().split()):\n    node = root\n    for ch in word:\n        node = node[\"kids\"].setdefault(ch, {\"n\": 0, \"kids\": {}})\n        node[\"n\"] += 1\nfor prefix in sys.stdin.read().splitlines():\n    node = root\n    for ch in prefix:\n        node = node[\"kids\"].get(ch)\n        if node is None:\n            break\n    print(node[\"n\"] if node else 0)"
+   },
+   "commonBugs": [
+    {
+     "id": "u23.application.repeats",
+     "invariantId": "u23.prefix",
+     "misconception": "A word that is stored twice may be counted twice.",
+     "repair": "Read which words count, then test the same word three times.",
+     "source": "import sys\n\nroot = {\"n\": 0, \"kids\": {}}\nfor word in input().split():\n    node = root\n    for ch in word:\n        node = node[\"kids\"].setdefault(ch, {\"n\": 0, \"kids\": {}})\n        node[\"n\"] += 1\nfor prefix in sys.stdin.read().splitlines():\n    node = root\n    for ch in prefix:\n        node = node[\"kids\"].get(ch)\n        if node is None:\n            break\n    print(node[\"n\"] if node else 0)",
+     "outputs": {
+      "e1": "3\n1\n0",
+      "t1": "0",
+      "t2": "2",
+      "t3": "0",
+      "t4": "0",
+      "t5": "3"
+     }
+    },
+    {
+     "id": "u23.application.anywhere",
+     "invariantId": "u23.prefix",
+     "misconception": "The letters may be found in the middle of a word.",
+     "repair": "Where in the word does a prefix have to start?",
+     "source": "import sys\n\nwords = set(input().split())\nfor prefix in sys.stdin.read().splitlines():\n    print(sum(1 for w in words if prefix in w))",
+     "outputs": {
+      "e1": "2\n1\n0",
+      "t1": "0",
+      "t2": "2",
+      "t3": "0",
+      "t4": "1",
+      "t5": "1"
+     }
+    },
+    {
+     "id": "u23.application.longer-only",
+     "invariantId": "u23.end",
+     "misconception": "The word that equals the prefix may be left out.",
+     "repair": "Does ant begin with ant?",
+     "source": "import sys\n\nwords = set(input().split())\nfor prefix in sys.stdin.read().splitlines():\n    print(sum(1 for w in words if w.startswith(prefix) and w != prefix))",
+     "outputs": {
+      "e1": "2\n1\n0",
+      "t1": "0",
+      "t2": "1",
+      "t3": "0",
+      "t4": "0",
+      "t5": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What could each node remember so that you do not have to visit everything below it?",
+    "concept": "While a new word is inserted, add one to every node on its path. The count at the end of a prefix is then the answer.",
+    "repair": "Insert car and cart, and write the count at each node. Check how your program treats a repeated word."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u23.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Autocomplete",
+   "prompt": "Commands, one per line, for lowercase words:\ninsert WORD\ndelete WORD removes that exact word, if it is stored.\ncomplete PREFIX K prints up to K stored words that begin with the prefix, in alphabetical order on one line, or NONE.\nDeleting a word must not remove longer or shorter words on the same path.",
+   "inputDescription": "One command per line. K is at least 1.",
+   "outputDescription": "One line per complete.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "insert car\ninsert cart\ninsert cat\ndelete car\ncomplete ca 5\n",
+     "output": "cart cat"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "the limit applies",
+     "input": "insert b\ninsert a\ninsert ab\ncomplete a 1\n",
+     "output": "a"
+    },
+    {
+     "id": "t2",
+     "label": "a shorter word comes first",
+     "input": "insert to\ninsert toe\ninsert tea\ncomplete t 3\n",
+     "output": "tea to toe"
+    },
+    {
+     "id": "t3",
+     "label": "deleting a longer word",
+     "input": "insert go\ninsert gone\ndelete gone\ncomplete g 9\n",
+     "output": "go"
+    },
+    {
+     "id": "t4",
+     "label": "deleting something not stored",
+     "input": "insert cart\ndelete car\ncomplete c 2\n",
+     "output": "cart"
+    },
+    {
+     "id": "t5",
+     "label": "nothing matches",
+     "input": "insert x\ncomplete y 3\ndelete x\ncomplete x 1\n",
+     "output": "NONE\nNONE"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nroot = {}\n\n\ndef walk(node, word, limit, out):\n    if len(out) < limit and \"end\" in node:\n        out.append(word)\n    for ch in sorted(k for k in node if k != \"end\"):\n        if len(out) < limit:\n            walk(node[ch], word + ch, limit, out)\n\n\nfor op in sys.stdin.read().splitlines():\n    name, word, *rest = op.split()\n    path = [root]\n    for ch in word:\n        if name == \"insert\":\n            path[-1].setdefault(ch, {})\n        if ch not in path[-1]:\n            path = None\n            break\n        path.append(path[-1][ch])\n    if name == \"insert\":\n        path[-1][\"end\"] = True\n    elif name == \"delete\":\n        if path and \"end\" in path[-1]:\n            del path[-1][\"end\"]\n            for i in range(len(word) - 1, -1, -1):\n                if path[i + 1]:\n                    break\n                del path[i][word[i]]\n    else:\n        out = []\n        if path:\n            walk(path[-1], word, int(rest[0]), out)\n        print(*out or [\"NONE\"])"
+   },
+   "commonBugs": [
+    {
+     "id": "u23.challenge.cuts-branch",
+     "invariantId": "u23.prune",
+     "misconception": "Deleting a word may remove everything below it.",
+     "repair": "Which nodes does cart still need after car is deleted?",
+     "source": "import sys\n\nroot = {}\n\n\ndef walk(node, word, limit, out):\n    if len(out) < limit and \"end\" in node:\n        out.append(word)\n    for ch in sorted(k for k in node if k != \"end\"):\n        if len(out) < limit:\n            walk(node[ch], word + ch, limit, out)\n\n\nfor op in sys.stdin.read().splitlines():\n    name, word, *rest = op.split()\n    path = [root]\n    for ch in word:\n        if name == \"insert\":\n            path[-1].setdefault(ch, {})\n        if ch not in path[-1]:\n            path = None\n            break\n        path.append(path[-1][ch])\n    if name == \"insert\":\n        path[-1][\"end\"] = True\n    elif name == \"delete\":\n        if path and \"end\" in path[-1]:\n            del path[-1][\"end\"]\n            for i in range(len(word) - 1, -1, -1):\n                path[i].pop(word[i], None)\n                break\n    else:\n        out = []\n        if path:\n            walk(path[-1], word, int(rest[0]), out)\n        print(*out or [\"NONE\"])",
+     "outputs": {
+      "e1": "cat",
+      "t1": "a",
+      "t2": "tea to toe",
+      "t3": "go",
+      "t4": "cart",
+      "t5": "NONE\nNONE"
+     }
+    },
+    {
+     "id": "u23.challenge.deletes-prefix",
+     "invariantId": "u23.end",
+     "misconception": "Deleting a prefix that is not a word may remove a longer word.",
+     "repair": "Is car stored when only cart was inserted?",
+     "source": "import sys\n\nroot = {}\n\n\ndef walk(node, word, limit, out):\n    if len(out) < limit and \"end\" in node:\n        out.append(word)\n    for ch in sorted(k for k in node if k != \"end\"):\n        if len(out) < limit:\n            walk(node[ch], word + ch, limit, out)\n\n\nfor op in sys.stdin.read().splitlines():\n    name, word, *rest = op.split()\n    path = [root]\n    for ch in word:\n        if name == \"insert\":\n            path[-1].setdefault(ch, {})\n        if ch not in path[-1]:\n            path = None\n            break\n        path.append(path[-1][ch])\n    if name == \"insert\":\n        path[-1][\"end\"] = True\n    elif name == \"delete\":\n        if path:\n            path[-1].clear()\n            for i in range(len(word) - 1, -1, -1):\n                if path[i + 1]:\n                    break\n                del path[i][word[i]]\n    else:\n        out = []\n        if path:\n            walk(path[-1], word, int(rest[0]), out)\n        print(*out or [\"NONE\"])",
+     "outputs": {
+      "e1": "cat",
+      "t1": "a",
+      "t2": "tea to toe",
+      "t3": "go",
+      "t4": "NONE",
+      "t5": "NONE\nNONE"
+     }
+    },
+    {
+     "id": "u23.challenge.word-last",
+     "invariantId": "u23.end",
+     "misconception": "A word may be listed after the longer words that begin with it.",
+     "repair": "Which comes first in a dictionary, to or toe?",
+     "source": "import sys\n\nroot = {}\n\n\ndef walk(node, word, limit, out):\n    for ch in sorted(k for k in node if k != \"end\"):\n        if len(out) < limit:\n            walk(node[ch], word + ch, limit, out)\n    if len(out) < limit and \"end\" in node:\n        out.append(word)\n\n\nfor op in sys.stdin.read().splitlines():\n    name, word, *rest = op.split()\n    path = [root]\n    for ch in word:\n        if name == \"insert\":\n            path[-1].setdefault(ch, {})\n        if ch not in path[-1]:\n            path = None\n            break\n        path.append(path[-1][ch])\n    if name == \"insert\":\n        path[-1][\"end\"] = True\n    elif name == \"delete\":\n        if path and \"end\" in path[-1]:\n            del path[-1][\"end\"]\n            for i in range(len(word) - 1, -1, -1):\n                if path[i + 1]:\n                    break\n                del path[i][word[i]]\n    else:\n        out = []\n        if path:\n            walk(path[-1], word, int(rest[0]), out)\n        print(*out or [\"NONE\"])",
+     "outputs": {
+      "e1": "cart cat",
+      "t1": "ab",
+      "t2": "tea toe to",
+      "t3": "go",
+      "t4": "cart",
+      "t5": "NONE\nNONE"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After deleting car, does anything still need the node for r?",
+    "concept": "Clear the end mark first. Then remove nodes from the bottom up, stopping at any node that ends a word or has children.",
+    "repair": "Draw the trie for car, cart and cat. Delete car and mark which nodes must stay."
+   },
+   "restrictions": [
+    "Build a trie instead of storing whole words"
+   ]
+  }
+ ]
+}

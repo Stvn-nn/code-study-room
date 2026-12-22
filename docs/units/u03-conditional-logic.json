@@ -1,0 +1,460 @@
+{
+ "schemaVersion": 1,
+ "id": "u3",
+ "slug": "conditional-logic",
+ "course": "Programming Fundamentals",
+ "title": "Conditional logic",
+ "concept": "A chain of conditions sends every possible value to exactly one branch.",
+ "keywords": [
+  "if",
+  "else",
+  "condition",
+  "boolean",
+  "compare",
+  "classify",
+  "boundary",
+  "branch"
+ ],
+ "invariants": [
+  {
+   "id": "u3.cover",
+   "statement": "Every possible input reaches exactly one branch.",
+   "explanation": "If two branches could both apply, the first one written wins. If none applies, nothing happens. Boundary values show which case you have."
+  },
+  {
+   "id": "u3.order",
+   "statement": "A later branch is reached only when every earlier condition was false.",
+   "explanation": "More specific checks need to come before more general ones, because a general check would catch those values first."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u3.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Sign of a number",
+   "prompt": "Read an integer. Print positive, zero or negative.",
+   "inputDescription": "One integer.",
+   "outputDescription": "One word.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n",
+     "output": "positive"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero",
+     "input": "0\n",
+     "output": "zero"
+    },
+    {
+     "id": "t2",
+     "label": "a negative value",
+     "input": "-3\n",
+     "output": "negative"
+    },
+    {
+     "id": "t3",
+     "label": "the smallest positive value",
+     "input": "1\n",
+     "output": "positive"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\nif n > 0:\n    print(\"positive\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"negative\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u3.foundation.zero-positive",
+     "invariantId": "u3.cover",
+     "misconception": "Zero may be treated as positive.",
+     "repair": "Test the value exactly at the boundary of your first condition.",
+     "source": "n = int(input())\nif n >= 0:\n    print(\"positive\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"negative\")",
+     "outputs": {
+      "e1": "positive",
+      "t1": "positive",
+      "t2": "negative",
+      "t3": "positive"
+     }
+    },
+    {
+     "id": "u3.foundation.no-zero",
+     "invariantId": "u3.cover",
+     "misconception": "Zero may be falling into the last branch.",
+     "repair": "List the three groups of values and point to the branch each one reaches.",
+     "source": "n = int(input())\nif n > 0:\n    print(\"positive\")\nelif n == 1 - 1 and n > 0:\n    print(\"zero\")\nelse:\n    print(\"negative\")",
+     "outputs": {
+      "e1": "positive",
+      "t1": "negative",
+      "t2": "negative",
+      "t3": "positive"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which branch does 0 reach?",
+    "concept": "The three outcomes split all integers into groups that do not overlap. Zero sits exactly between the other two.",
+    "repair": "Run -1, 0 and 1 through your conditions by hand and note the branch for each."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u3.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Middle of three",
+   "prompt": "Read three integers and print the one in the middle when they are ordered. Values may repeat.",
+   "inputDescription": "Three integers on one line.",
+   "outputDescription": "The middle value.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 1 2\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "two equal small values",
+     "input": "1 1 5\n",
+     "output": "1"
+    },
+    {
+     "id": "t2",
+     "label": "two equal large values",
+     "input": "5 2 5\n",
+     "output": "5"
+    },
+    {
+     "id": "t3",
+     "label": "all equal",
+     "input": "4 4 4\n",
+     "output": "4"
+    },
+    {
+     "id": "t4",
+     "label": "descending",
+     "input": "9 0 -9\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "middle value first",
+     "input": "2 3 1\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "a, b, c = [int(x) for x in input().split()]\nif b <= a <= c or c <= a <= b:\n    print(a)\nelif a <= b <= c or c <= b <= a:\n    print(b)\nelse:\n    print(c)"
+   },
+   "commonBugs": [
+    {
+     "id": "u3.practice.strict",
+     "invariantId": "u3.cover",
+     "misconception": "Equal values may not match any of the first conditions.",
+     "repair": "Try an input where two values are the same and see which branch it reaches.",
+     "source": "a, b, c = [int(x) for x in input().split()]\nif b < a < c or c < a < b:\n    print(a)\nelif a < b < c or c < b < a:\n    print(b)\nelse:\n    print(c)",
+     "outputs": {
+      "e1": "2",
+      "t1": "5",
+      "t2": "5",
+      "t3": "4",
+      "t4": "0",
+      "t5": "2"
+     }
+    },
+    {
+     "id": "u3.practice.position",
+     "invariantId": "u3.order",
+     "misconception": "The program may print the value in the middle position, not the middle in size.",
+     "repair": "Compare the example input with its output.",
+     "source": "a, b, c = [int(x) for x in input().split()]\nprint(b)",
+     "outputs": {
+      "e1": "1",
+      "t1": "1",
+      "t2": "2",
+      "t3": "4",
+      "t4": "0",
+      "t5": "3"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When two values are equal, which one is the middle?",
+    "concept": "A value is in the middle when one of the others is not larger and the other is not smaller. Allowing equality covers repeats.",
+    "repair": "Test 1 1 5 and 5 2 5. For each condition write true or false and see which branch is chosen."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u3.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Kinds of triangle",
+   "prompt": "Read three positive side lengths. If they cannot form a triangle, print invalid. Otherwise print equilateral, isosceles or scalene. In a valid triangle, any two sides together are longer than the third.",
+   "inputDescription": "Three positive integers on one line.",
+   "outputDescription": "One word.",
+   "fields": [
+    {
+     "name": "sides",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 4 5\n",
+     "output": "scalene"
+    },
+    {
+     "input": "1 2 3\n",
+     "output": "invalid",
+     "note": "1 + 2 is not longer than 3."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "all sides equal",
+     "input": "7 7 7\n",
+     "output": "equilateral"
+    },
+    {
+     "id": "t2",
+     "label": "first and last equal",
+     "input": "5 8 5\n",
+     "output": "isosceles"
+    },
+    {
+     "id": "t3",
+     "label": "last two equal",
+     "input": "3 6 6\n",
+     "output": "isosceles"
+    },
+    {
+     "id": "t4",
+     "label": "two equal sides that are too short",
+     "input": "2 2 9\n",
+     "output": "invalid"
+    },
+    {
+     "id": "t5",
+     "label": "longest side first",
+     "input": "9 3 4\n",
+     "output": "invalid"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "a, b, c = [int(x) for x in input().split()]\nif a + b <= c or a + c <= b or b + c <= a:\n    print(\"invalid\")\nelif a == b and b == c:\n    print(\"equilateral\")\nelif a == b or b == c or a == c:\n    print(\"isosceles\")\nelse:\n    print(\"scalene\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u3.application.flat",
+     "invariantId": "u3.cover",
+     "misconception": "Sides that lie flat may be accepted as a triangle.",
+     "repair": "Check what your condition does when two sides add up to exactly the third.",
+     "source": "a, b, c = [int(x) for x in input().split()]\nif a + b < c or a + c < b or b + c < a:\n    print(\"invalid\")\nelif a == b and b == c:\n    print(\"equilateral\")\nelif a == b or b == c or a == c:\n    print(\"isosceles\")\nelse:\n    print(\"scalene\")",
+     "outputs": {
+      "e1": "scalene",
+      "e2": "scalene",
+      "t1": "equilateral",
+      "t2": "isosceles",
+      "t3": "isosceles",
+      "t4": "invalid",
+      "t5": "invalid"
+     }
+    },
+    {
+     "id": "u3.application.one-order",
+     "invariantId": "u3.cover",
+     "misconception": "Only one arrangement of the longest side may be checked.",
+     "repair": "Put the longest side in each of the three positions.",
+     "source": "a, b, c = [int(x) for x in input().split()]\nif a + b <= c:\n    print(\"invalid\")\nelif a == b and b == c:\n    print(\"equilateral\")\nelif a == b or b == c or a == c:\n    print(\"isosceles\")\nelse:\n    print(\"scalene\")",
+     "outputs": {
+      "e1": "scalene",
+      "e2": "invalid",
+      "t1": "equilateral",
+      "t2": "isosceles",
+      "t3": "isosceles",
+      "t4": "invalid",
+      "t5": "scalene"
+     }
+    },
+    {
+     "id": "u3.application.late-check",
+     "invariantId": "u3.order",
+     "misconception": "The side check may come after another branch has already answered.",
+     "repair": "Decide which question has to be answered before the others make sense.",
+     "source": "a, b, c = [int(x) for x in input().split()]\nif a == b and b == c:\n    print(\"equilateral\")\nelif a == b or b == c or a == c:\n    print(\"isosceles\")\nelif a + b <= c or a + c <= b or b + c <= a:\n    print(\"invalid\")\nelse:\n    print(\"scalene\")",
+     "outputs": {
+      "e1": "scalene",
+      "e2": "invalid",
+      "t1": "equilateral",
+      "t2": "isosceles",
+      "t3": "isosceles",
+      "t4": "isosceles",
+      "t5": "invalid"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which question must be settled first: is it a triangle, or what kind is it?",
+    "concept": "Once a branch is chosen, the later ones are skipped. An invalid shape that also has two equal sides needs the validity check first.",
+    "repair": "Try 2 2 9 and 1 2 3. Follow the branches in the order your program checks them."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u3.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "The next date",
+   "prompt": "Read a day, a month and a positive year. If the date does not exist in the Gregorian calendar, print INVALID. Otherwise print the day, month and year of the next date.\nA year is a leap year if it is divisible by 4, except that years divisible by 100 must also be divisible by 400.",
+   "inputDescription": "Day, month and year on one line.",
+   "outputDescription": "Day, month and year separated by spaces, or INVALID.",
+   "fields": [
+    {
+     "name": "date",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "28 2 2023\n",
+     "output": "1 3 2023"
+    },
+    {
+     "input": "31 12 1999\n",
+     "output": "1 1 2000"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a leap day begins",
+     "input": "28 2 2024\n",
+     "output": "29 2 2024"
+    },
+    {
+     "id": "t2",
+     "label": "a century that is not a leap year",
+     "input": "29 2 1900\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t3",
+     "label": "a century that is a leap year",
+     "input": "29 2 2000\n",
+     "output": "1 3 2000"
+    },
+    {
+     "id": "t4",
+     "label": "a 30-day month",
+     "input": "31 4 2020\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t5",
+     "label": "end of a 30-day month",
+     "input": "30 4 2020\n",
+     "output": "1 5 2020"
+    },
+    {
+     "id": "t6",
+     "label": "month 13",
+     "input": "1 13 2020\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t7",
+     "label": "day zero",
+     "input": "0 5 2020\n",
+     "output": "INVALID"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "day, month, year = [int(x) for x in input().split()]\nleap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\ndays = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\nif year < 1 or not 1 <= month <= 12 or not 1 <= day <= days[month - 1]:\n    print(\"INVALID\")\nelif day < days[month - 1]:\n    print(day + 1, month, year)\nelif month < 12:\n    print(1, month + 1, year)\nelse:\n    print(1, 1, year + 1)"
+   },
+   "commonBugs": [
+    {
+     "id": "u3.challenge.simple-leap",
+     "invariantId": "u3.cover",
+     "misconception": "Every year divisible by 4 may be treated as a leap year.",
+     "repair": "Test 1900 and 2000 separately. They follow different rules.",
+     "source": "day, month, year = [int(x) for x in input().split()]\nleap = year % 4 == 0\ndays = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\nif year < 1 or not 1 <= month <= 12 or not 1 <= day <= days[month - 1]:\n    print(\"INVALID\")\nelif day < days[month - 1]:\n    print(day + 1, month, year)\nelif month < 12:\n    print(1, month + 1, year)\nelse:\n    print(1, 1, year + 1)",
+     "outputs": {
+      "e1": "1 3 2023",
+      "e2": "1 1 2000",
+      "t1": "29 2 2024",
+      "t2": "1 3 1900",
+      "t3": "1 3 2000",
+      "t4": "INVALID",
+      "t5": "1 5 2020",
+      "t6": "INVALID",
+      "t7": "INVALID"
+     }
+    },
+    {
+     "id": "u3.challenge.no-century",
+     "invariantId": "u3.cover",
+     "misconception": "No century year may ever be treated as a leap year.",
+     "repair": "Read the last part of the leap-year rule again and test 2000.",
+     "source": "day, month, year = [int(x) for x in input().split()]\nleap = year % 4 == 0 and year % 100 != 0\ndays = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\nif year < 1 or not 1 <= month <= 12 or not 1 <= day <= days[month - 1]:\n    print(\"INVALID\")\nelif day < days[month - 1]:\n    print(day + 1, month, year)\nelif month < 12:\n    print(1, month + 1, year)\nelse:\n    print(1, 1, year + 1)",
+     "outputs": {
+      "e1": "1 3 2023",
+      "e2": "1 1 2000",
+      "t1": "29 2 2024",
+      "t2": "INVALID",
+      "t3": "INVALID",
+      "t4": "INVALID",
+      "t5": "1 5 2020",
+      "t6": "INVALID",
+      "t7": "INVALID"
+     }
+    },
+    {
+     "id": "u3.challenge.year-end",
+     "invariantId": "u3.order",
+     "misconception": "The last day of December may be moving to month 13.",
+     "repair": "Decide what happens to the month and the year when both the day and the month are at their limit.",
+     "source": "day, month, year = [int(x) for x in input().split()]\nleap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\ndays = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\nif year < 1 or not 1 <= month <= 12 or not 1 <= day <= days[month - 1]:\n    print(\"INVALID\")\nelif day < days[month - 1]:\n    print(day + 1, month, year)\nelif month < 13:\n    print(1, month + 1, year)\nelse:\n    print(1, 1, year + 1)",
+     "outputs": {
+      "e1": "1 3 2023",
+      "e2": "1 13 1999",
+      "t1": "29 2 2024",
+      "t2": "INVALID",
+      "t3": "1 3 2000",
+      "t4": "INVALID",
+      "t5": "1 5 2020",
+      "t6": "INVALID",
+      "t7": "INVALID"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which dates change the month, and which also change the year?",
+    "concept": "First decide whether the date exists. Only then is one of three cases possible: the next day, the first of the next month, or the first of the next year.",
+    "repair": "Write the number of days in February for 1900, 2000, 2023 and 2024, then check your leap-year condition against that list."
+   },
+   "restrictions": []
+  }
+ ]
+}

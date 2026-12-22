@@ -1,0 +1,377 @@
+{
+ "schemaVersion": 1,
+ "id": "u1",
+ "slug": "input-output",
+ "course": "Programming Fundamentals",
+ "title": "Input and output",
+ "concept": "A program reads text in a fixed order and prints text in an exact format.",
+ "keywords": [
+  "input",
+  "print",
+  "read",
+  "output",
+  "format",
+  "separator"
+ ],
+ "invariants": [
+  {
+   "id": "u1.order",
+   "statement": "Each read takes the next unread piece of input, in the order it was given.",
+   "explanation": "Reading does not search for a value by name. If two reads happen in the opposite order, each variable holds the other value."
+  },
+  {
+   "id": "u1.format",
+   "statement": "Printed text must match the requested characters, including spaces, commas and line breaks.",
+   "explanation": "A separator is part of the output. The computer does not add or remove one because it looks right to a person."
+  },
+  {
+   "id": "u1.convert",
+   "statement": "Input arrives as text until the program converts it.",
+   "explanation": "Text and numbers behave differently. Adding two pieces of text joins them, while adding two numbers gives a total."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u1.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Greet by name",
+   "prompt": "Read one name and print Hello, then a space, then the name.",
+   "inputDescription": "One line with a name.",
+   "outputDescription": "Hello followed by one space and the name.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Ada\n",
+     "output": "Hello Ada"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a name with a space",
+     "input": "Mary Ann\n",
+     "output": "Hello Mary Ann"
+    },
+    {
+     "id": "t2",
+     "label": "a one-letter name",
+     "input": "Q\n",
+     "output": "Hello Q"
+    },
+    {
+     "id": "t3",
+     "label": "a lowercase name",
+     "input": "sam\n",
+     "output": "Hello sam"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "name = input()\nprint(\"Hello \" + name)"
+   },
+   "commonBugs": [
+    {
+     "id": "u1.foundation.joined",
+     "invariantId": "u1.format",
+     "misconception": "The greeting and the name may be joined without anything between them.",
+     "repair": "Look at the piece of text just before the name. Which character should it end with?",
+     "source": "name = input()\nprint(\"Hello\" + name)",
+     "outputs": {
+      "e1": "HelloAda",
+      "t1": "HelloMary Ann",
+      "t2": "HelloQ",
+      "t3": "Hellosam"
+     }
+    },
+    {
+     "id": "u1.foundation.first-word",
+     "invariantId": "u1.order",
+     "misconception": "The program may be keeping only the first word of the line.",
+     "repair": "Check how the line is stored. A name can contain a space.",
+     "source": "name = input().split()[0]\nprint(\"Hello \" + name)",
+     "outputs": {
+      "e1": "Hello Ada",
+      "t1": "Hello Mary",
+      "t2": "Hello Q",
+      "t3": "Hello sam"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which exact characters appear between Hello and the name?",
+    "concept": "Printing joins pieces of text exactly as they are. Nothing is inserted unless you include it or your print command adds it.",
+    "repair": "Compare your output with the example one character at a time, then adjust the text that comes before the name."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u1.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Last name first",
+   "prompt": "Read a first name and a last name, each on its own line. Print the last name, a comma, a space, then the first name.",
+   "inputDescription": "Line 1 is the first name. Line 2 is the last name.",
+   "outputDescription": "One line in the form Last, First.",
+   "fields": [
+    {
+     "name": "first",
+     "type": "line"
+    },
+    {
+     "name": "last",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Grace\nHopper\n",
+     "output": "Hopper, Grace"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a two-word last name",
+     "input": "Ludwig\nvan Beethoven\n",
+     "output": "van Beethoven, Ludwig"
+    },
+    {
+     "id": "t2",
+     "label": "short names",
+     "input": "A\nB\n",
+     "output": "B, A"
+    },
+    {
+     "id": "t3",
+     "label": "matching names",
+     "input": "James\nJames\n",
+     "output": "James, James"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "first = input()\nlast = input()\nprint(last + \", \" + first)"
+   },
+   "commonBugs": [
+    {
+     "id": "u1.practice.order",
+     "invariantId": "u1.order",
+     "misconception": "The first line may be treated as the last name.",
+     "repair": "Write down what each variable holds after the first read, then check the order you print them.",
+     "source": "last = input()\nfirst = input()\nprint(last + \", \" + first)",
+     "outputs": {
+      "e1": "Grace, Hopper",
+      "t1": "Ludwig, van Beethoven",
+      "t2": "A, B",
+      "t3": "James, James"
+     }
+    },
+    {
+     "id": "u1.practice.no-space",
+     "invariantId": "u1.format",
+     "misconception": "The comma may be printed without the space that follows it.",
+     "repair": "Check the text between the two names. It has two characters.",
+     "source": "first = input()\nlast = input()\nprint(last + \",\" + first)",
+     "outputs": {
+      "e1": "Hopper,Grace",
+      "t1": "van Beethoven,Ludwig",
+      "t2": "B,A",
+      "t3": "James,James"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After the first read, which name is stored?",
+    "concept": "Reads happen in input order. Printing can happen in any order you choose, so the two orders do not need to match.",
+    "repair": "Trace the example. Label each variable with its value, then check the order and separator in your print line."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u1.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Name and total",
+   "prompt": "Read a name, then three whole-number scores on one line. Print the name, a space, then the sum of the scores.",
+   "inputDescription": "Line 1 is a name. Line 2 has three integers separated by spaces.",
+   "outputDescription": "The name, one space and the sum.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "line"
+    },
+    {
+     "name": "scores",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Lin\n70 80 90\n",
+     "output": "Lin 240"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a negative score",
+     "input": "Ana\n-5 10 20\n",
+     "output": "Ana 25"
+    },
+    {
+     "id": "t2",
+     "label": "all zeros",
+     "input": "Bo\n0 0 0\n",
+     "output": "Bo 0"
+    },
+    {
+     "id": "t3",
+     "label": "large scores",
+     "input": "Kai Lee\n1000 2000 3000\n",
+     "output": "Kai Lee 6000"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "name = input()\nscores = [int(x) for x in input().split()]\nprint(name, sum(scores))"
+   },
+   "commonBugs": [
+    {
+     "id": "u1.application.text-sum",
+     "invariantId": "u1.convert",
+     "misconception": "The scores may still be text, so adding them joins the digits.",
+     "repair": "Find where each score is read and check when it becomes a number.",
+     "source": "name = input()\na, b, c = input().split()\nprint(name, a + b + c)",
+     "outputs": {
+      "e1": "Lin 708090",
+      "t1": "Ana -51020",
+      "t2": "Bo 000",
+      "t3": "Kai Lee 100020003000"
+     }
+    },
+    {
+     "id": "u1.application.two-scores",
+     "invariantId": "u1.order",
+     "misconception": "One of the three scores may not be included in the total.",
+     "repair": "Count how many values your addition uses and compare with the input line.",
+     "source": "name = input()\nscores = [int(x) for x in input().split()]\nprint(name, scores[0] + scores[1])",
+     "outputs": {
+      "e1": "Lin 150",
+      "t1": "Ana 5",
+      "t2": "Bo 0",
+      "t3": "Kai Lee 3000"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Are the scores numbers or text when you add them?",
+    "concept": "Input is text first. Convert each score before doing arithmetic, or the program joins characters instead of adding.",
+    "repair": "Print each score and the running total for the example. The step where the total stops matching shows where to look."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u1.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Clean a score list",
+   "prompt": "Read lines until a line that says END. A valid line is a name, one comma, then a whole-number score. The name must not be empty. Spaces around the name or score are allowed and removed.\nFor each valid line print the name, then space, equals sign, space, then the score. After the last line print Rejected: followed by a space and how many lines were not valid.",
+   "inputDescription": "Any number of lines, then END.",
+   "outputDescription": "One line per valid pair, in input order, then the rejected count.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Ada,90\nBob,\nCy, 7\nEND\n",
+     "output": "Ada = 90\nCy = 7\nRejected: 1",
+     "note": "The second line has no score."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no lines before END",
+     "input": "END\n",
+     "output": "Rejected: 0"
+    },
+    {
+     "id": "t2",
+     "label": "a score with a decimal point",
+     "input": "Ada,9.5\nBo,3\nEND\n",
+     "output": "Bo = 3\nRejected: 1"
+    },
+    {
+     "id": "t3",
+     "label": "two commas and an empty name",
+     "input": "A,1,2\n,5\nD,-4\nEND\n",
+     "output": "D = -4\nRejected: 2"
+    },
+    {
+     "id": "t4",
+     "label": "lines after END are ignored",
+     "input": "A,1\nEND\nB,2\n",
+     "output": "A = 1\nRejected: 0"
+    },
+    {
+     "id": "t5",
+     "label": "every line rejected",
+     "input": "hello\nx,y\nEND\n",
+     "output": "Rejected: 2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import re\nimport sys\n\nrejected = 0\nfor row in sys.stdin.read().splitlines():\n    if row.strip() == \"END\":\n        break\n    parts = [p.strip() for p in row.split(\",\")]\n    if len(parts) == 2 and parts[0] and re.fullmatch(r\"[+-]?[0-9]+\", parts[1]):\n        print(parts[0], \"=\", int(parts[1]))\n    else:\n        rejected += 1\nprint(\"Rejected:\", rejected)"
+   },
+   "commonBugs": [
+    {
+     "id": "u1.challenge.counts-end",
+     "invariantId": "u1.order",
+     "misconception": "The END line may be counted as a rejected line.",
+     "repair": "Decide whether you check for END before or after you check that a line is valid.",
+     "source": "import re\nimport sys\n\nrejected = 0\nfor row in sys.stdin.read().splitlines():\n    parts = [p.strip() for p in row.split(\",\")]\n    if len(parts) == 2 and parts[0] and re.fullmatch(r\"[+-]?[0-9]+\", parts[1]):\n        print(parts[0], \"=\", int(parts[1]))\n    else:\n        rejected += 1\n    if row.strip() == \"END\":\n        break\nprint(\"Rejected:\", rejected)",
+     "outputs": {
+      "e1": "Ada = 90\nCy = 7\nRejected: 2",
+      "t1": "Rejected: 1",
+      "t2": "Bo = 3\nRejected: 2",
+      "t3": "D = -4\nRejected: 3",
+      "t4": "A = 1\nRejected: 1",
+      "t5": "Rejected: 3"
+     }
+    },
+    {
+     "id": "u1.challenge.decimal",
+     "invariantId": "u1.convert",
+     "misconception": "A decimal score may be accepted and shortened to a whole number.",
+     "repair": "Check which texts your conversion accepts, not only what it returns.",
+     "source": "import sys\n\nrejected = 0\nfor row in sys.stdin.read().splitlines():\n    if row.strip() == \"END\":\n        break\n    parts = [p.strip() for p in row.split(\",\")]\n    try:\n        if len(parts) != 2 or not parts[0]:\n            raise ValueError\n        print(parts[0], \"=\", int(float(parts[1])))\n    except ValueError:\n        rejected += 1\nprint(\"Rejected:\", rejected)",
+     "outputs": {
+      "e1": "Ada = 90\nCy = 7\nRejected: 1",
+      "t1": "Rejected: 0",
+      "t2": "Ada = 9\nBo = 3\nRejected: 0",
+      "t3": "D = -4\nRejected: 2",
+      "t4": "A = 1\nRejected: 0",
+      "t5": "Rejected: 2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What should happen to a line with two commas, and to END itself?",
+    "concept": "Checking and converting are separate steps. Decide that a line is valid first, then convert and print it. The stop marker is neither valid nor rejected.",
+    "repair": "List the checks in the order your program performs them. Run the example through the list and note which check handles each line."
+   },
+   "restrictions": []
+  }
+ ]
+}

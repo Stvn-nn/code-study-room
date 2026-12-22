@@ -1,0 +1,388 @@
+{
+ "schemaVersion": 1,
+ "id": "u9",
+ "slug": "nested-collections",
+ "course": "Programming Fundamentals",
+ "title": "Nested collections",
+ "concept": "A matrix is a list of rows, so the first index chooses the row and the second chooses the column.",
+ "keywords": [
+  "matrix",
+  "grid",
+  "nested",
+  "two-dimensional",
+  "2d",
+  "row",
+  "column",
+  "transpose",
+  "diagonal",
+  "spiral"
+ ],
+ "invariants": [
+  {
+   "id": "u9.bounds",
+   "statement": "Row positions are limited by the number of rows, and column positions by the length of a row.",
+   "explanation": "The two limits are equal only in a square matrix. A test with different numbers of rows and columns shows a mix-up."
+  },
+  {
+   "id": "u9.fresh",
+   "statement": "A total that belongs to one row starts again for the next row.",
+   "explanation": "Where the starting value is set decides what the total covers: once per matrix or once per row."
+  },
+  {
+   "id": "u9.edges",
+   "statement": "Each side of the unvisited area moves inward once it has been walked.",
+   "explanation": "After two sides are removed, the area may be empty. Check that again before walking the other two."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u9.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Row sums",
+   "prompt": "Read a rectangular matrix and print the sum of each row on its own line.",
+   "inputDescription": "One row of integers per line.",
+   "outputDescription": "One sum per line.",
+   "fields": [
+    {
+     "name": "grid",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n4 5 6\n",
+     "output": "6\n15"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one row",
+     "input": "7 8\n",
+     "output": "15"
+    },
+    {
+     "id": "t2",
+     "label": "one column",
+     "input": "1\n2\n3\n",
+     "output": "1\n2\n3"
+    },
+    {
+     "id": "t3",
+     "label": "negative values",
+     "input": "-1 1\n-2 -3\n",
+     "output": "0\n-5"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nfor row in grid:\n    total = 0\n    for v in row:\n        total += v\n    print(total)"
+   },
+   "commonBugs": [
+    {
+     "id": "u9.foundation.running",
+     "invariantId": "u9.fresh",
+     "misconception": "The total may be carried from one row into the next.",
+     "repair": "Find the line that sets the total to 0. How often does it run?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\ntotal = 0\nfor row in grid:\n    for v in row:\n        total += v\n    print(total)",
+     "outputs": {
+      "e1": "6\n21",
+      "t1": "15",
+      "t2": "1\n3\n6",
+      "t3": "0\n-5"
+     }
+    },
+    {
+     "id": "u9.foundation.columns",
+     "invariantId": "u9.bounds",
+     "misconception": "The program may be adding columns instead of rows.",
+     "repair": "Which index stays the same while you add one row?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nfor row in zip(*grid):\n    total = 0\n    for v in row:\n        total += v\n    print(total)",
+     "outputs": {
+      "e1": "5\n7\n9",
+      "t1": "7\n8",
+      "t2": "6",
+      "t3": "-3\n-2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What is the total just before the second row begins?",
+    "concept": "Each row has its own total. It starts at zero when the row starts and is printed when the row ends.",
+    "repair": "Trace a matrix with two short rows and write the total at the start of each row."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u9.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Transpose",
+   "prompt": "Read a nonempty rectangular matrix and print its transpose, where rows become columns.",
+   "inputDescription": "One row of integers per line.",
+   "outputDescription": "The transposed matrix, one row per line, values separated by spaces.",
+   "fields": [
+    {
+     "name": "grid",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n4 5 6\n",
+     "output": "1 4\n2 5\n3 6"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one row",
+     "input": "1 2 3\n",
+     "output": "1\n2\n3"
+    },
+    {
+     "id": "t2",
+     "label": "one column",
+     "input": "1\n2\n",
+     "output": "1 2"
+    },
+    {
+     "id": "t3",
+     "label": "a square matrix",
+     "input": "1 2\n3 4\n",
+     "output": "1 3\n2 4"
+    },
+    {
+     "id": "t4",
+     "label": "one value",
+     "input": "5\n",
+     "output": "5"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nfor c in range(len(grid[0])):\n    print(*[grid[r][c] for r in range(len(grid))])"
+   },
+   "commonBugs": [
+    {
+     "id": "u9.practice.square-only",
+     "invariantId": "u9.bounds",
+     "misconception": "The number of rows may be used as the number of columns.",
+     "repair": "Try a matrix with more columns than rows.",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nfor c in range(len(grid)):\n    print(*[grid[r][c] for r in range(len(grid))])",
+     "outputs": {
+      "e1": "1 4\n2 5",
+      "t1": "1",
+      "t2": null,
+      "t3": "1 3\n2 4",
+      "t4": "5"
+     }
+    },
+    {
+     "id": "u9.practice.unchanged",
+     "invariantId": "u9.bounds",
+     "misconception": "The row and column positions may not be exchanged.",
+     "repair": "For output row 0, which index changes as you move along it?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nfor r in range(len(grid)):\n    print(*[grid[r][c] for c in range(len(grid[0]))])",
+     "outputs": {
+      "e1": "1 2 3\n4 5 6",
+      "t1": "1 2 3",
+      "t2": "1\n2",
+      "t3": "1 2\n3 4",
+      "t4": "5"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many rows does the output have, compared with the input?",
+    "concept": "Output row c is made of the value at column c from every input row. The outer loop runs over columns.",
+    "repair": "For a 2 by 3 matrix, list the input position used for each output position."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u9.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Both diagonals",
+   "prompt": "Read a square matrix. Print the sum of the main diagonal, a space, then the sum of the other diagonal. In an odd-sized matrix, the center value belongs to both.",
+   "inputDescription": "One row of integers per line.",
+   "outputDescription": "Two sums separated by a space.",
+   "fields": [
+    {
+     "name": "grid",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n4 5 6\n7 8 10\n",
+     "output": "16 15"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one value",
+     "input": "4\n",
+     "output": "4 4"
+    },
+    {
+     "id": "t2",
+     "label": "an even size",
+     "input": "1 2\n3 4\n",
+     "output": "5 5"
+    },
+    {
+     "id": "t3",
+     "label": "different diagonals",
+     "input": "1 0\n9 1\n",
+     "output": "2 9"
+    },
+    {
+     "id": "t4",
+     "label": "a 4 by 4 matrix",
+     "input": "1 0 0 2\n0 1 2 0\n0 2 1 0\n2 0 0 1\n",
+     "output": "4 8"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nn = len(grid)\nprint(sum(grid[i][i] for i in range(n)), sum(grid[i][n - 1 - i] for i in range(n)))"
+   },
+   "commonBugs": [
+    {
+     "id": "u9.application.same-diagonal",
+     "invariantId": "u9.bounds",
+     "misconception": "Both sums may follow the same diagonal.",
+     "repair": "As the row goes down by one, what should the column of the other diagonal do?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nn = len(grid)\nprint(sum(grid[i][i] for i in range(n)), sum(grid[n - 1 - i][n - 1 - i] for i in range(n)))",
+     "outputs": {
+      "e1": "16 16",
+      "t1": "4 4",
+      "t2": "5 5",
+      "t3": "2 2",
+      "t4": "4 4"
+     }
+    },
+    {
+     "id": "u9.application.center-once",
+     "invariantId": "u9.fresh",
+     "misconception": "The center may be left out of the second sum.",
+     "repair": "Read what the exercise says about the center value.",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nn = len(grid)\nprint(sum(grid[i][i] for i in range(n)), sum(grid[i][n - 1 - i] for i in range(n) if i != n - 1 - i))",
+     "outputs": {
+      "e1": "16 10",
+      "t1": "4 0",
+      "t2": "5 5",
+      "t3": "2 9",
+      "t4": "4 8"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "In row 0, which column is on the second diagonal?",
+    "concept": "On the main diagonal, row and column are equal. On the other one, they always add up to n - 1.",
+    "repair": "List the positions of both diagonals for a 3 by 3 matrix and compare them with your formula."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u9.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Spiral order",
+   "prompt": "Read a rectangular matrix. Starting at the top left, visit every value once in a clockwise spiral moving inward. Print the values on one line.",
+   "inputDescription": "One row of integers per line, possibly none.",
+   "outputDescription": "The values in spiral order.",
+   "fields": [
+    {
+     "name": "grid",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n4 5 6\n7 8 9\n",
+     "output": "1 2 3 6 9 8 7 4 5"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one row",
+     "input": "1 2 3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t2",
+     "label": "one column",
+     "input": "1\n2\n3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t3",
+     "label": "wider than tall",
+     "input": "1 2 3 4\n5 6 7 8\n9 10 11 12\n",
+     "output": "1 2 3 4 8 12 11 10 9 5 6 7"
+    },
+    {
+     "id": "t4",
+     "label": "taller than wide",
+     "input": "1 2\n3 4\n5 6\n",
+     "output": "1 2 4 6 5 3"
+    },
+    {
+     "id": "t5",
+     "label": "one value",
+     "input": "8\n",
+     "output": "8"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nout = []\ntop, bottom = 0, len(grid) - 1\nleft, right = 0, len(grid[0]) - 1 if grid else -1\nwhile top <= bottom and left <= right:\n    out += [grid[top][c] for c in range(left, right + 1)]\n    top += 1\n    out += [grid[r][right] for r in range(top, bottom + 1)]\n    right -= 1\n    if top <= bottom:\n        out += [grid[bottom][c] for c in range(right, left - 1, -1)]\n        bottom -= 1\n    if left <= right:\n        out += [grid[r][left] for r in range(bottom, top - 1, -1)]\n        left += 1\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u9.challenge.repeats-row",
+     "invariantId": "u9.edges",
+     "misconception": "A single remaining row may be walked twice.",
+     "repair": "After the top row and right column are removed, is there still a bottom row?",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nout = []\ntop, bottom = 0, len(grid) - 1\nleft, right = 0, len(grid[0]) - 1 if grid else -1\nwhile top <= bottom and left <= right:\n    out += [grid[top][c] for c in range(left, right + 1)]\n    top += 1\n    out += [grid[r][right] for r in range(top, bottom + 1)]\n    right -= 1\n    if True:\n        out += [grid[bottom][c] for c in range(right, left - 1, -1)]\n        bottom -= 1\n    if left <= right:\n        out += [grid[r][left] for r in range(bottom, top - 1, -1)]\n        left += 1\nprint(*out)",
+     "outputs": {
+      "e1": "1 2 3 6 9 8 7 4 5",
+      "t1": "1 2 3 2 1",
+      "t2": "1 2 3",
+      "t3": "1 2 3 4 8 12 11 10 9 5 6 7 6",
+      "t4": "1 2 4 6 5 3",
+      "t5": "8"
+     }
+    },
+    {
+     "id": "u9.challenge.repeats-column",
+     "invariantId": "u9.edges",
+     "misconception": "A single remaining column may be walked twice.",
+     "repair": "Check whether a left column still exists after the right one was removed.",
+     "source": "import sys\n\ngrid = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nout = []\ntop, bottom = 0, len(grid) - 1\nleft, right = 0, len(grid[0]) - 1 if grid else -1\nwhile top <= bottom and left <= right:\n    out += [grid[top][c] for c in range(left, right + 1)]\n    top += 1\n    out += [grid[r][right] for r in range(top, bottom + 1)]\n    right -= 1\n    if top <= bottom:\n        out += [grid[bottom][c] for c in range(right, left - 1, -1)]\n        bottom -= 1\n    if True:\n        out += [grid[r][left] for r in range(bottom, top - 1, -1)]\n        left += 1\nprint(*out)",
+     "outputs": {
+      "e1": "1 2 3 6 9 8 7 4 5",
+      "t1": "1 2 3",
+      "t2": "1 2 3 2",
+      "t3": "1 2 3 4 8 12 11 10 9 5 6 7",
+      "t4": "1 2 4 6 5 3",
+      "t5": "8"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After walking the top row, is there still a bottom row to walk?",
+    "concept": "Four edges mark the unvisited area. Each walk moves one edge inward, and the area can become empty halfway around.",
+    "repair": "Trace a single row of three values. Write the four edges after each side."
+   },
+   "restrictions": []
+  }
+ ]
+}

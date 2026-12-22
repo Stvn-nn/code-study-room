@@ -1,0 +1,440 @@
+{
+ "schemaVersion": 1,
+ "id": "u22",
+ "slug": "graph-representations",
+ "course": "Data Structures",
+ "title": "Graph representations",
+ "concept": "A graph can be stored as neighbor lists or as a table, and an undirected edge belongs to both of its ends.",
+ "keywords": [
+  "graph",
+  "vertex",
+  "edge",
+  "adjacency",
+  "neighbor",
+  "degree",
+  "directed",
+  "undirected",
+  "matrix"
+ ],
+ "invariants": [
+  {
+   "id": "u22.both",
+   "statement": "An undirected edge appears at both ends, and a directed edge only at its start.",
+   "explanation": "Adding up all degrees in an undirected graph gives twice the number of edges, because each edge is counted at two vertices."
+  },
+  {
+   "id": "u22.isolated",
+   "statement": "Every vertex has an entry, even when it has no edges.",
+   "explanation": "Vertices come from n, not from the edge list. A vertex that appears in no edge still exists."
+  },
+  {
+   "id": "u22.simple",
+   "statement": "In a simple graph, each pair of different vertices is connected or not, never twice.",
+   "explanation": "Adding an edge again changes nothing, and removing it once removes it completely."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u22.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Degrees",
+   "prompt": "Read an undirected graph and print the degree of each vertex, from 0 through n - 1. The first line has the number of vertices n. The vertices are 0 through n - 1. Each later line is an edge with two different vertices.",
+   "inputDescription": "n, then one edge per line.",
+   "outputDescription": "The degrees separated by spaces.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "edges",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\n0 1\n1 2\n",
+     "output": "1 2 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no edges",
+     "input": "3\n",
+     "output": "0 0 0"
+    },
+    {
+     "id": "t2",
+     "label": "an isolated vertex",
+     "input": "4\n0 1\n",
+     "output": "1 1 0 0"
+    },
+    {
+     "id": "t3",
+     "label": "every pair connected",
+     "input": "3\n0 1\n1 2\n0 2\n",
+     "output": "2 2 2"
+    },
+    {
+     "id": "t4",
+     "label": "one vertex",
+     "input": "1\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nn = int(input())\ndegree = [0] * n\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    degree[a] += 1\n    degree[b] += 1\nprint(*degree)"
+   },
+   "commonBugs": [
+    {
+     "id": "u22.foundation.one-end",
+     "invariantId": "u22.both",
+     "misconception": "Each edge may be counted at only one of its ends.",
+     "repair": "Add up your degrees. The sum should be twice the number of edges.",
+     "source": "import sys\n\nn = int(input())\ndegree = [0] * n\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    degree[a] += 1\nprint(*degree)",
+     "outputs": {
+      "e1": "1 1 0",
+      "t1": "0 0 0",
+      "t2": "1 0 0 0",
+      "t3": "2 1 0",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u22.foundation.drops-isolated",
+     "invariantId": "u22.isolated",
+     "misconception": "Vertices without edges may be missing from the output.",
+     "repair": "How many numbers should be printed for n vertices?",
+     "source": "import sys\n\nn = int(input())\ndegree = [0] * n\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    degree[a] += 1\n    degree[b] += 1\nprint(*[d for d in degree if d])",
+     "outputs": {
+      "e1": "1 2 1",
+      "t1": "",
+      "t2": "1 1",
+      "t3": "2 2 2",
+      "t4": ""
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which vertices does the edge 0 1 affect?",
+    "concept": "Every edge adds one to both of its ends. All n vertices start at 0, so isolated ones are already right.",
+    "repair": "Compare the sum of your output with twice the number of edges."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u22.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Adjacency lists",
+   "prompt": "Read a directed graph. For each vertex in order, print the vertex, a colon, and its outgoing neighbors in increasing order, each after a space. The first line has the number of vertices n. The vertices are 0 through n - 1. Each later line is an edge with two different vertices. An edge a b goes from a to b.",
+   "inputDescription": "n, then one directed edge per line, without repeats.",
+   "outputDescription": "One line per vertex.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "edges",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\n0 2\n0 1\n2 0\n",
+     "output": "0: 1 2\n1:\n2: 0"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no edges",
+     "input": "2\n",
+     "output": "0:\n1:"
+    },
+    {
+     "id": "t2",
+     "label": "edges in both directions",
+     "input": "2\n0 1\n1 0\n",
+     "output": "0: 1\n1: 0"
+    },
+    {
+     "id": "t3",
+     "label": "only incoming edges",
+     "input": "3\n0 2\n1 2\n",
+     "output": "0: 2\n1: 2\n2:"
+    },
+    {
+     "id": "t4",
+     "label": "neighbors above 9",
+     "input": "12\n0 10\n0 2\n0 9\n0 11\n",
+     "output": "0: 2 9 10 11\n1:\n2:\n3:\n4:\n5:\n6:\n7:\n8:\n9:\n10:\n11:"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nn = int(input())\nout = [[] for _ in range(n)]\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    out[a].append(b)\nfor v in range(n):\n    print(\" \".join([f\"{v}:\"] + [str(w) for w in sorted(out[v])]))"
+   },
+   "commonBugs": [
+    {
+     "id": "u22.practice.undirected",
+     "invariantId": "u22.both",
+     "misconception": "Each edge may be stored in both directions.",
+     "repair": "If there is an edge from 0 to 2, is there also one from 2 to 0?",
+     "source": "import sys\n\nn = int(input())\nout = [[] for _ in range(n)]\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    out[a].append(b)\n    out[b].append(a)\nfor v in range(n):\n    print(\" \".join([f\"{v}:\"] + [str(w) for w in sorted(out[v])]))",
+     "outputs": {
+      "e1": "0: 1 2 2\n1: 0\n2: 0 0",
+      "t1": "0:\n1:",
+      "t2": "0: 1 1\n1: 0 0",
+      "t3": "0: 2\n1: 2\n2: 0 1",
+      "t4": "0: 2 9 10 11\n1:\n2: 0\n3:\n4:\n5:\n6:\n7:\n8:\n9: 0\n10: 0\n11: 0"
+     }
+    },
+    {
+     "id": "u22.practice.unsorted",
+     "invariantId": "u22.simple",
+     "misconception": "Neighbors may be printed in input order.",
+     "repair": "Compare the first line of the example with the input.",
+     "source": "import sys\n\nn = int(input())\nout = [[] for _ in range(n)]\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    out[a].append(b)\nfor v in range(n):\n    print(\" \".join([f\"{v}:\"] + [str(w) for w in out[v]]))",
+     "outputs": {
+      "e1": "0: 2 1\n1:\n2: 0",
+      "t1": "0:\n1:",
+      "t2": "0: 1\n1: 0",
+      "t3": "0: 2\n1: 2\n2:",
+      "t4": "0: 10 2 9 11\n1:\n2:\n3:\n4:\n5:\n6:\n7:\n8:\n9:\n10:\n11:"
+     }
+    },
+    {
+     "id": "u22.practice.text-sort",
+     "invariantId": "u22.simple",
+     "misconception": "Neighbors may be sorted as text, which puts 10 before 9.",
+     "repair": "Try a graph with more than ten vertices.",
+     "source": "import sys\n\nn = int(input())\nout = [[] for _ in range(n)]\nfor row in sys.stdin.read().splitlines():\n    a, b = [int(x) for x in row.split()]\n    out[a].append(b)\nfor v in range(n):\n    print(\" \".join([f\"{v}:\"] + [str(w) for w in sorted(out[v], key=str)]))",
+     "outputs": {
+      "e1": "0: 1 2\n1:\n2: 0",
+      "t1": "0:\n1:",
+      "t2": "0: 1\n1: 0",
+      "t3": "0: 2\n1: 2\n2:",
+      "t4": "0: 10 11 2 9\n1:\n2:\n3:\n4:\n5:\n6:\n7:\n8:\n9:\n10:\n11:"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does the edge 0 2 add anything to the line for vertex 2?",
+    "concept": "Start with an empty list for every vertex. A directed edge adds its end to the list of its start, and nothing else.",
+    "repair": "Write the lists after each edge in the example, then sort each one."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u22.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Adjacency matrix queries",
+   "prompt": "Read n and m on one line, then m undirected edges, then vertex pairs to look up. Build an adjacency matrix. For each pair print yes if an edge connects the two vertices, otherwise no. Vertices are 0 through n - 1. There are no edges from a vertex to itself.",
+   "inputDescription": "n and m, then m edges, then one pair per line.",
+   "outputDescription": "yes or no per pair.",
+   "fields": [
+    {
+     "name": "shape",
+     "type": "ints"
+    },
+    {
+     "name": "rows",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 2\n0 1\n1 2\n1 0\n0 2\n",
+     "output": "yes\nno"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no pairs to look up",
+     "input": "2 1\n0 1\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "no edges",
+     "input": "2 0\n0 1\n",
+     "output": "no"
+    },
+    {
+     "id": "t3",
+     "label": "a vertex with itself",
+     "input": "2 1\n0 1\n1 1\n",
+     "output": "no"
+    },
+    {
+     "id": "t4",
+     "label": "both directions",
+     "input": "4 1\n3 0\n0 3\n3 0\n",
+     "output": "yes\nyes"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nn, m = [int(x) for x in input().split()]\nrows = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\ntable = [[False] * n for _ in range(n)]\nfor a, b in rows[:m]:\n    table[a][b] = True\n    table[b][a] = True\nfor a, b in rows[m:]:\n    print(\"yes\" if table[a][b] else \"no\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u22.application.one-direction",
+     "invariantId": "u22.both",
+     "misconception": "The table may be filled for only one direction.",
+     "repair": "After reading 0 1, look up 1 0.",
+     "source": "import sys\n\nn, m = [int(x) for x in input().split()]\nrows = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\ntable = [[False] * n for _ in range(n)]\nfor a, b in rows[:m]:\n    table[a][b] = True\nfor a, b in rows[m:]:\n    print(\"yes\" if table[a][b] else \"no\")",
+     "outputs": {
+      "e1": "no\nno",
+      "t1": "",
+      "t2": "no",
+      "t3": "no",
+      "t4": "no\nyes"
+     }
+    },
+    {
+     "id": "u22.application.shared-rows",
+     "invariantId": "u22.simple",
+     "misconception": "All rows of the table may be the same list.",
+     "repair": "Change one cell, then print the whole table.",
+     "source": "import sys\n\nn, m = [int(x) for x in input().split()]\nrows = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\ntable = [[False] * n] * n\nfor a, b in rows[:m]:\n    table[a][b] = True\n    table[b][a] = True\nfor a, b in rows[m:]:\n    print(\"yes\" if table[a][b] else \"no\")",
+     "outputs": {
+      "e1": "yes\nyes",
+      "t1": "",
+      "t2": "no",
+      "t3": "yes",
+      "t4": "yes\nyes"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After storing the edge 0 1, what does the table say about 1 0?",
+    "concept": "An undirected edge fills two cells, one on each side of the diagonal. Each row must be its own list.",
+    "repair": "Draw the 3 by 3 table for the example and mark the cells after each edge."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u22.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "A changing graph",
+   "prompt": "Read n, then commands, one per line, for a simple undirected graph with vertices 0 through n - 1:\nadd A B, remove A B, common A B.\nIgnore an add that repeats an edge or connects a vertex to itself, and a remove for an edge that is not there. common prints how many vertices are neighbors of both A and B.",
+   "inputDescription": "n, then one command per line.",
+   "outputDescription": "One line per common command.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\nadd 0 1\nadd 2 1\nadd 0 3\nadd 2 3\ncommon 0 2\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a repeated edge is removed once",
+     "input": "3\nadd 0 1\nadd 1 0\nadd 2 1\nremove 1 0\ncommon 0 2\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "an edge to itself",
+     "input": "3\nadd 0 0\nadd 0 1\ncommon 0 1\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "removing a missing edge",
+     "input": "3\nremove 0 1\nadd 0 1\nadd 1 2\ncommon 0 2\n",
+     "output": "1"
+    },
+    {
+     "id": "t4",
+     "label": "the same vertex twice",
+     "input": "3\nadd 0 1\nadd 0 2\ncommon 0 0\n",
+     "output": "2"
+    },
+    {
+     "id": "t5",
+     "label": "no edges",
+     "input": "2\ncommon 0 1\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nn = int(input())\nnear = [set() for _ in range(n)]\nfor op in sys.stdin.read().splitlines():\n    name, a, b = op.split()\n    a, b = int(a), int(b)\n    if name == \"common\":\n        print(len(near[a] & near[b]))\n    elif a == b:\n        continue\n    elif name == \"add\":\n        near[a].add(b)\n        near[b].add(a)\n    else:\n        near[a].discard(b)\n        near[b].discard(a)"
+   },
+   "commonBugs": [
+    {
+     "id": "u22.challenge.half-removed",
+     "invariantId": "u22.both",
+     "misconception": "An edge may be removed from only one of its ends.",
+     "repair": "After a remove, check the neighbors of both vertices.",
+     "source": "import sys\n\nn = int(input())\nnear = [set() for _ in range(n)]\nfor op in sys.stdin.read().splitlines():\n    name, a, b = op.split()\n    a, b = int(a), int(b)\n    if name == \"common\":\n        print(len(near[a] & near[b]))\n    elif a == b:\n        continue\n    elif name == \"add\":\n        near[a].add(b)\n        near[b].add(a)\n    else:\n        near[a].discard(b)",
+     "outputs": {
+      "e1": "2",
+      "t1": "1",
+      "t2": "0",
+      "t3": "1",
+      "t4": "2",
+      "t5": "0"
+     }
+    },
+    {
+     "id": "u22.challenge.either",
+     "invariantId": "u22.simple",
+     "misconception": "Vertices next to either one may be counted, not only those next to both.",
+     "repair": "Which vertices are neighbors of 0 and also of 2?",
+     "source": "import sys\n\nn = int(input())\nnear = [set() for _ in range(n)]\nfor op in sys.stdin.read().splitlines():\n    name, a, b = op.split()\n    a, b = int(a), int(b)\n    if name == \"common\":\n        print(len(near[a] | near[b]))\n    elif a == b:\n        continue\n    elif name == \"add\":\n        near[a].add(b)\n        near[b].add(a)\n    else:\n        near[a].discard(b)\n        near[b].discard(a)",
+     "outputs": {
+      "e1": "2",
+      "t1": "1",
+      "t2": "2",
+      "t3": "1",
+      "t4": "2",
+      "t5": "0"
+     }
+    },
+    {
+     "id": "u22.challenge.self-edge",
+     "invariantId": "u22.simple",
+     "misconception": "A vertex may be stored as its own neighbor.",
+     "repair": "What should add 0 0 change?",
+     "source": "import sys\n\nn = int(input())\nnear = [set() for _ in range(n)]\nfor op in sys.stdin.read().splitlines():\n    name, a, b = op.split()\n    a, b = int(a), int(b)\n    if name == \"common\":\n        print(len(near[a] & near[b]))\n    elif a != a:\n        continue\n    elif name == \"add\":\n        near[a].add(b)\n        near[b].add(a)\n    else:\n        near[a].discard(b)\n        near[b].discard(a)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "1",
+      "t3": "1",
+      "t4": "2",
+      "t5": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which two sets change when an edge is added or removed?",
+    "concept": "Store each neighborhood as a set. Repeats then disappear on their own, and the common neighbors are the overlap of two sets.",
+    "repair": "Write the neighbor sets after each command, then compare the two sets named by common."
+   },
+   "restrictions": []
+  }
+ ]
+}

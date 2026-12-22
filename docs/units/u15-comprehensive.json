@@ -1,0 +1,433 @@
+{
+ "schemaVersion": 1,
+ "id": "u15",
+ "slug": "comprehensive-programming",
+ "course": "Programming Fundamentals",
+ "title": "Comprehensive programming",
+ "concept": "A larger program separates reading, storing and reporting, so each part can be checked alone.",
+ "keywords": [
+  "gradebook",
+  "project",
+  "menu",
+  "record",
+  "average",
+  "undo",
+  "history",
+  "comprehensive"
+ ],
+ "invariants": [
+  {
+   "id": "u15.separate",
+   "statement": "Reading a line, changing the data and printing a report are separate steps.",
+   "explanation": "If the parsed values are right, look at the update. If the stored data is right, look at the report."
+  },
+  {
+   "id": "u15.history",
+   "statement": "The stored records always equal the accepted changes, applied in order.",
+   "explanation": "A refused change leaves no trace, and undo removes exactly the most recent accepted change."
+  },
+  {
+   "id": "u15.empty",
+   "statement": "A report has to say what it does when there is nothing to report.",
+   "explanation": "An average divides by the number of scores, so a count of zero needs its own answer."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u15.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Quiz total",
+   "prompt": "Read quiz results, one integer per line, and print their total.",
+   "inputDescription": "One integer per line, possibly none.",
+   "outputDescription": "The total.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "8\n9\n7\n",
+     "output": "24"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no results",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one result",
+     "input": "10\n",
+     "output": "10"
+    },
+    {
+     "id": "t3",
+     "label": "a penalty",
+     "input": "5\n-2\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nprint(sum(int(row) for row in sys.stdin.read().splitlines()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u15.foundation.skips-first",
+     "invariantId": "u15.separate",
+     "misconception": "The first result may be read and then not used.",
+     "repair": "Is the first line a result or a count?",
+     "source": "import sys\n\nprint(sum(int(row) for row in sys.stdin.read().splitlines()[1:]))",
+     "outputs": {
+      "e1": "16",
+      "t1": "0",
+      "t2": "0",
+      "t3": "-2"
+     }
+    },
+    {
+     "id": "u15.foundation.counts",
+     "invariantId": "u15.separate",
+     "misconception": "The number of results may be printed instead of their total.",
+     "repair": "What does each line add to your running value?",
+     "source": "import sys\n\nprint(sum(1 for row in sys.stdin.read().splitlines()))",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "1",
+      "t3": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does your program use every line, including the first?",
+    "concept": "Read each line, convert it, and add it to a total that begins at 0.",
+    "repair": "Trace the example and write the total after each line."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u15.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Best quiz score",
+   "prompt": "Read lines with a student and an integer score. Print each student with their best score, ordered by name.",
+   "inputDescription": "One student and score per line.",
+   "outputDescription": "One line per student.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "mia 7\nlee 9\nmia 8\n",
+     "output": "lee 9\nmia 8"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no records",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "a lower score later",
+     "input": "a 10\na 3\n",
+     "output": "a 10"
+    },
+    {
+     "id": "t3",
+     "label": "negative scores",
+     "input": "b -2\nb -8\n",
+     "output": "b -2"
+    },
+    {
+     "id": "t4",
+     "label": "several students",
+     "input": "c 3\nb 2\na 1\n",
+     "output": "a 1\nb 2\nc 3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    student, score = row.split()\n    best[student] = max(int(score), best.get(student, int(score)))\nfor student in sorted(best):\n    print(student, best[student])"
+   },
+   "commonBugs": [
+    {
+     "id": "u15.practice.latest",
+     "invariantId": "u15.history",
+     "misconception": "The most recent score may replace a better one.",
+     "repair": "What should happen when the new score is lower?",
+     "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    student, score = row.split()\n    best[student] = int(score)\nfor student in sorted(best):\n    print(student, best[student])",
+     "outputs": {
+      "e1": "lee 9\nmia 8",
+      "t1": "",
+      "t2": "a 3",
+      "t3": "b -8",
+      "t4": "a 1\nb 2\nc 3"
+     }
+    },
+    {
+     "id": "u15.practice.by-score",
+     "invariantId": "u15.separate",
+     "misconception": "The report may be ordered by score instead of by name.",
+     "repair": "Compare the first line of your report with the example.",
+     "source": "import sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    student, score = row.split()\n    best[student] = max(int(score), best.get(student, int(score)))\nfor student in sorted(best, key=lambda s: -best[s]):\n    print(student, best[student])",
+     "outputs": {
+      "e1": "lee 9\nmia 8",
+      "t1": "",
+      "t2": "a 10",
+      "t3": "b -2",
+      "t4": "c 3\nb 2\na 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What is stored for a student after a lower second score?",
+    "concept": "Store one best value for each student while reading. Order the names only when you print the report.",
+    "repair": "Check the stored values first, then the order of the report."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u15.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Gradebook",
+   "prompt": "Support these commands, one per line:\nadd ID SCORE stores a score.\nremove ID SCORE removes one matching score, and does nothing if there is none.\naverage ID prints the average rounded down to a whole number, or NONE if the student is unknown or has no scores. Scores are not negative.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "One line per average command.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "add s1 80\nadd s1 91\naverage s1\naverage s2\n",
+     "output": "85\nNONE"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "every score removed",
+     "input": "add a 5\nremove a 5\naverage a\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t2",
+     "label": "only one copy is removed",
+     "input": "add a 6\nadd a 6\nadd a 0\nremove a 6\naverage a\n",
+     "output": "3"
+    },
+    {
+     "id": "t3",
+     "label": "removing a missing score",
+     "input": "add a 4\nremove a 9\nremove b 1\naverage a\n",
+     "output": "4"
+    },
+    {
+     "id": "t4",
+     "label": "no average commands",
+     "input": "add a 1\n",
+     "output": ""
+    },
+    {
+     "id": "t5",
+     "label": "a zero score counts",
+     "input": "add a 0\naverage a\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nscores = {}\nfor op in sys.stdin.read().splitlines():\n    name, student, *rest = op.split()\n    held = scores.setdefault(student, [])\n    if name == \"add\":\n        held.append(int(rest[0]))\n    elif name == \"remove\":\n        if int(rest[0]) in held:\n            held.remove(int(rest[0]))\n    else:\n        print(sum(held) // len(held) if held else \"NONE\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u15.application.removes-all",
+     "invariantId": "u15.history",
+     "misconception": "Every matching score may be removed at once.",
+     "repair": "How many scores should one remove command take away?",
+     "source": "import sys\n\nscores = {}\nfor op in sys.stdin.read().splitlines():\n    name, student, *rest = op.split()\n    held = scores.setdefault(student, [])\n    if name == \"add\":\n        held.append(int(rest[0]))\n    elif name == \"remove\":\n        if int(rest[0]) in held:\n            scores[student] = [v for v in held if v != int(rest[0])]\n    else:\n        print(sum(held) // len(held) if held else \"NONE\")",
+     "outputs": {
+      "e1": "85\nNONE",
+      "t1": "NONE",
+      "t2": "0",
+      "t3": "4",
+      "t4": "",
+      "t5": "0"
+     }
+    },
+    {
+     "id": "u15.application.zero-none",
+     "invariantId": "u15.empty",
+     "misconception": "An average of 0 may be reported as NONE.",
+     "repair": "Does your check ask about the number of scores or about the average?",
+     "source": "import sys\n\nscores = {}\nfor op in sys.stdin.read().splitlines():\n    name, student, *rest = op.split()\n    held = scores.setdefault(student, [])\n    if name == \"add\":\n        held.append(int(rest[0]))\n    elif name == \"remove\":\n        if int(rest[0]) in held:\n            held.remove(int(rest[0]))\n    else:\n        print(sum(held) // len(held) if sum(held) else \"NONE\")",
+     "outputs": {
+      "e1": "85\nNONE",
+      "t1": "NONE",
+      "t2": "3",
+      "t3": "4",
+      "t4": "",
+      "t5": "NONE"
+     }
+    },
+    {
+     "id": "u15.application.no-empty",
+     "invariantId": "u15.empty",
+     "misconception": "A student without scores may cause a division by zero.",
+     "repair": "What is divided when every score has been removed?",
+     "source": "import sys\n\nscores = {}\nfor op in sys.stdin.read().splitlines():\n    name, student, *rest = op.split()\n    held = scores.setdefault(student, [])\n    if name == \"add\":\n        held.append(int(rest[0]))\n    elif name == \"remove\":\n        if int(rest[0]) in held:\n            held.remove(int(rest[0]))\n    else:\n        print(sum(held) // len(held))",
+     "outputs": {
+      "e1": null,
+      "t1": null,
+      "t2": "3",
+      "t3": "4",
+      "t4": "",
+      "t5": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does the average divide by when no scores are left?",
+    "concept": "Keep a list of scores for each student. Commands change the list, and the average only reads it.",
+    "repair": "After each command, write the list for that student. Then work out the average from the list alone."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u15.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Gradebook with undo",
+   "prompt": "Support these commands, one per line:\nappend ID SCORE stores a score from 0 to 100.\nundo removes the most recent score that was stored and not yet undone.\nsummary prints, for each student with scores, in order of ID: ID, best score and average rounded down. If nobody has scores it prints EMPTY.\nPrint REJECTED and change nothing for an append without exactly two values, a score that is not an integer from 0 to 100, or an undo with nothing left to undo.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "The rejections and summaries in order.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "append b 70\nappend a 90\nappend a 81\nsummary\nundo\nsummary\n",
+     "output": "a 90 85\nb 70 70\na 90 90\nb 70 70"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "undo with no history",
+     "input": "undo\nsummary\n",
+     "output": "REJECTED\nEMPTY"
+    },
+    {
+     "id": "t2",
+     "label": "a rejected append is not in the history",
+     "input": "append a 50\nappend a 101\nundo\nsummary\n",
+     "output": "REJECTED\nEMPTY"
+    },
+    {
+     "id": "t3",
+     "label": "a malformed append",
+     "input": "append a\nappend a x\n",
+     "output": "REJECTED\nREJECTED"
+    },
+    {
+     "id": "t4",
+     "label": "undo twice across students",
+     "input": "append a 1\nappend b 2\nundo\nundo\nsummary\n",
+     "output": "EMPTY"
+    },
+    {
+     "id": "t5",
+     "label": "edge scores",
+     "input": "append a 0\nappend a 100\nsummary\n",
+     "output": "a 100 50"
+    },
+    {
+     "id": "t6",
+     "label": "append after undo",
+     "input": "append a 10\nundo\nappend a 30\nsummary\n",
+     "output": "a 30 30"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import re\nimport sys\n\nhistory = []\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"append\":\n        if len(rest) == 2 and re.fullmatch(r\"[0-9]+\", rest[1]) and int(rest[1]) <= 100:\n            history.append((rest[0], int(rest[1])))\n        else:\n            print(\"REJECTED\")\n    elif name == \"undo\":\n        if history:\n            history.pop()\n        else:\n            print(\"REJECTED\")\n    else:\n        for student in sorted({s for s, _ in history}):\n            held = [v for s, v in history if s == student]\n            print(student, max(held), sum(held) // len(held))\n        if not history:\n            print(\"EMPTY\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u15.challenge.undo-first",
+     "invariantId": "u15.history",
+     "misconception": "Undo may remove the oldest score instead of the newest.",
+     "repair": "Which end of the history holds the latest change?",
+     "source": "import re\nimport sys\n\nhistory = []\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"append\":\n        if len(rest) == 2 and re.fullmatch(r\"[0-9]+\", rest[1]) and int(rest[1]) <= 100:\n            history.append((rest[0], int(rest[1])))\n        else:\n            print(\"REJECTED\")\n    elif name == \"undo\":\n        if history:\n            history.pop(0)\n        else:\n            print(\"REJECTED\")\n    else:\n        for student in sorted({s for s, _ in history}):\n            held = [v for s, v in history if s == student]\n            print(student, max(held), sum(held) // len(held))\n        if not history:\n            print(\"EMPTY\")",
+     "outputs": {
+      "e1": "a 90 85\nb 70 70\na 90 85",
+      "t1": "REJECTED\nEMPTY",
+      "t2": "REJECTED\nEMPTY",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "EMPTY",
+      "t5": "a 100 50",
+      "t6": "a 30 30"
+     }
+    },
+    {
+     "id": "u15.challenge.no-limit",
+     "invariantId": "u15.history",
+     "misconception": "Scores above 100 may be stored.",
+     "repair": "Check both ends of the allowed range.",
+     "source": "import re\nimport sys\n\nhistory = []\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"append\":\n        if len(rest) == 2 and re.fullmatch(r\"[0-9]+\", rest[1]):\n            history.append((rest[0], int(rest[1])))\n        else:\n            print(\"REJECTED\")\n    elif name == \"undo\":\n        if history:\n            history.pop()\n        else:\n            print(\"REJECTED\")\n    else:\n        for student in sorted({s for s, _ in history}):\n            held = [v for s, v in history if s == student]\n            print(student, max(held), sum(held) // len(held))\n        if not history:\n            print(\"EMPTY\")",
+     "outputs": {
+      "e1": "a 90 85\nb 70 70\na 90 90\nb 70 70",
+      "t1": "REJECTED\nEMPTY",
+      "t2": "a 50 50",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "EMPTY",
+      "t5": "a 100 50",
+      "t6": "a 30 30"
+     }
+    },
+    {
+     "id": "u15.challenge.undo-clears",
+     "invariantId": "u15.history",
+     "misconception": "Undo may remove more than one change.",
+     "repair": "After two appends and one undo, how many scores remain?",
+     "source": "import re\nimport sys\n\nhistory = []\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"append\":\n        if len(rest) == 2 and re.fullmatch(r\"[0-9]+\", rest[1]) and int(rest[1]) <= 100:\n            history.append((rest[0], int(rest[1])))\n        else:\n            print(\"REJECTED\")\n    elif name == \"undo\":\n        if history:\n            history.clear()\n        else:\n            print(\"REJECTED\")\n    else:\n        for student in sorted({s for s, _ in history}):\n            held = [v for s, v in history if s == student]\n            print(student, max(held), sum(held) // len(held))\n        if not history:\n            print(\"EMPTY\")",
+     "outputs": {
+      "e1": "a 90 85\nb 70 70\nEMPTY",
+      "t1": "REJECTED\nEMPTY",
+      "t2": "REJECTED\nEMPTY",
+      "t3": "REJECTED\nREJECTED",
+      "t4": "REJECTED\nEMPTY",
+      "t5": "a 100 50",
+      "t6": "a 30 30"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After a rejected append, what should undo remove?",
+    "concept": "If the history holds only accepted changes in order, undo removes its last entry and every report can be worked out from what remains.",
+    "repair": "Write the history after each command in the example. Then derive the summary from it by hand."
+   },
+   "restrictions": []
+  }
+ ]
+}
