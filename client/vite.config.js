@@ -10,7 +10,7 @@ const src = path.join(here, 'src');
 const fixtures = path.resolve(here, '../tests/fixtures/modules');
 
 // Which sibling directories each scoped build replaces with documented fixtures.
-// A full build replaces nothing, and tests/contract/build-output.test.js asserts that.
+// A full build replaces nothing, and tests/contract/verify.test.js asserts that.
 const FIXTURED = { full: [], foundation: ['core', 'features', 'styles'], core: ['features', 'styles'], features: ['core'] };
 
 export function scopeFixtures(scope) {

@@ -196,13 +196,24 @@ export default function App({ createClient = createRoomClient, createMaterials =
                   connection={connection}
                   busy={busy}
                   unitPicker={(
-                    <UnitPicker
-                      catalog={catalog}
-                      value={{ unitId: session.unitId, level: session.level, language: picked.language }}
-                      onChange={({ unitId }) => unitId !== session.unitId && perform('session', () => client.select({ unitId }))}
-                      fields={['unit']}
-                      disabled={connection.status !== 'live'}
-                    />
+                    <div className="flex flex-col gap-3">
+                      <UnitPicker
+                        catalog={catalog}
+                        value={{ unitId: session.unitId, level: session.level, language: picked.language }}
+                        onChange={({ unitId }) => unitId !== session.unitId && perform('session', () => client.select({ unitId }))}
+                        fields={['unit']}
+                        disabled={connection.status !== 'live'}
+                      />
+                      {session.setId && (
+                        // The picker already shows this unit as selected, so it cannot lead back by itself.
+                        <button
+                          type="button" className="csr-btn csr-btn-secondary" disabled={connection.status !== 'live'}
+                          onClick={() => perform('session', () => client.select({ unitId: session.unitId }))}
+                        >
+                          Use the built-in questions
+                        </button>
+                      )}
+                    </div>
                   )}
                   onSetLevel={(level) => perform('session', () => client.setDifficulty(level))}
                   onNext={() => perform('session', () => client.next())}
