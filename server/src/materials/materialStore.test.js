@@ -190,6 +190,13 @@ describe('reviewing a question', () => {
     if (!blank) { expect(scan.items.some((i) => i.method === 'ocr')).toBe(true); return; }
     expect(await host.patch(blank.id, { working: 'Sum two integers. You must read one line.' })).toMatchObject({ status: 'ready', restrictions: 'You must read one line.', startPage: 2 });
   });
+  test('a rule of the source stays when the host rewrites the question without it', async () => {
+    const [host] = await room();
+    const item = await host.question('Print the total of a list. Do not use sum().', { working: 'Read numbers and print their total.', decision: undefined });
+    expect(item).toMatchObject({ status: 'ready', restrictions: 'Do not use sum().' });
+    expect((await host.prepare(item.id)).restrictions).toBe('Do not use sum().');
+    expect((await host.patch(item.id, { restrictions: '' })).restrictions).toBe('');
+  });
   test('one question can be read again from its page, both ways', async () => {
     const [host] = await room();
     const { items } = await host.read('table.pdf', documents['table.pdf']);
