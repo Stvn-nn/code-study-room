@@ -73,8 +73,11 @@ const LINE_PATTERNS = {
   'C++': { pattern: /^[^\n]*?\.(?:cpp|cc|cxx):(\d+):\d+: (?:fatal )?error/gm },
   C: { pattern: /^[^\n]*?\.c:(\d+):\d+: (?:fatal )?error/gm },
   'C#': { pattern: /\.cs(?:\((\d+),\d+\): error|:(?:line )?(\d+))/g },
-  JavaScript: { pattern: /(?<!internal\/[\w/]*)(?:\[eval\]|[\w-]+\.js):(\d+)/g },
+  JavaScript: { pattern: /(?<![\w-])(?<!internal\/[\w/]*)(?:\[eval\]|[\w-]+\.js):(\d+)/g },
 };
+// Patterns only ever see a bounded piece, so a program cannot slow the server with huge error text.
+const CLIP = 4000;
+export const clip = (text) => (text.length <= CLIP * 2 ? text : `${text.slice(0, CLIP)}\n${text.slice(-CLIP)}`);
 
 /** The first line of the learner's program that the message points to, or null. */
 export function relevantLine(language, text, source) {
@@ -103,8 +106,8 @@ export function normalizeOutcome(language, source, reply) {
   const id = reply?.status?.id;
   if (!Number.isInteger(id)) throw new Error('Malformed status.');
   const stdout = decode(reply.stdout);
-  const rawError = decode(reply.stderr);
-  const compile = decode(reply.compile_output);
+  const rawError = clip(decode(reply.stderr));
+  const compile = clip(decode(reply.compile_output));
   const outcome = { status: 'completed', stdout, stderr: cleanMessage(rawError), compilerOutput: '', line: null, signal: null };
   if (id === 3 || id === 4) return outcome;
   if (id === 5) return { ...outcome, status: 'timeout' };
