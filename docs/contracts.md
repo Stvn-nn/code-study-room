@@ -63,7 +63,7 @@ A report counts once, only from the participant who started that run, and only w
 
 Consequences, accepted by the project owner: a learner who inspects the traffic can read the inputs of private cases, and could send a made-up report about their own program. There are no grades, and neither affects anyone else.
 
-**Isolation in the browser.** Programs run only in workers built from `client/src/core/pythonRunner.js` and `javascriptRunner.js`, which the build puts in `/assets/runner/`. The server gives that folder its own policy: evaluation is allowed, every network request is refused (`connect-src 'none'`). The page itself keeps the strict policy, so a program copied from a classmate cannot act for the learner or send anything away. The page fetches the Python files and hands them to the worker.
+**Isolation in the browser.** Programs run only in workers built from `client/src/core/pythonRunner.js` and `javascriptRunner.js`, which the build puts in `/assets/runner/`. The server gives that folder its own policy: evaluation is allowed, and requests are refused (`connect-src 'none'`). One exception remains: `import()` can ask this app's own server for an address, but the program cannot read the reply, and no such address changes anything. The page itself keeps the strict policy, so a program copied from a classmate cannot act for the learner or send anything away. The page fetches the Python files and hands them to the worker.
 
 **Feedback.** Levels open in order: hint, concept, repair. Skipping ahead is `PAYLOAD_INVALID`. Repeating an open level returns the same text. When hints are off the reply is `HINTS_DISABLED`. If the evidence fits no single known bug, `confident` is false and the text asks a question.
 
