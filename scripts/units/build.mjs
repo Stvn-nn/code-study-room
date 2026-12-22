@@ -71,6 +71,7 @@ for (const { file, unit } of units) {
         if (bug.outputs[c.id] !== c.output) differs += 1;
       }
       if (!differs) problems.push(`${bug.id}: no case tells this bug apart from a working program`);
+      if (Object.values(bug.outputs).every((o) => o === null)) problems.push(`${bug.id}: only crashes, so it would match any runtime error`);
       const signature = JSON.stringify(bug.outputs);
       if (signatures.has(signature)) problems.push(`${bug.id}: same evidence as ${signatures.get(signature)}`);
       signatures.set(signature, bug.id);
