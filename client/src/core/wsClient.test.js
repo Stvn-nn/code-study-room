@@ -804,6 +804,313 @@ describe('running and feedback', () => {
   });
 });
 
+describe('runs in the learner\'s browser', () => {
+  const outcome = { status: 'ok', cases: [{ exit: 'ok', stdout: '6\n', stderr: '' }] };
+
+  /** A runner that loads at once unless `hold` is set, and finishes a program when the test says. */
+  function fakeRunner({ hold = false } = {}) {
+    const runner = {
+      loads: [], jobs: [],
+      prepare: vi.fn(() => (hold ? new Promise((resolve, reject) => { runner.loads.push({ resolve, reject }); }) : Promise.resolve())),
+      execute: vi.fn((job) => new Promise((finish) => { runner.jobs.push({ ...job, finish }); })),
+      close: vi.fn(),
+    };
+    return runner;
+  }
+  async function setup(options, overrides = {}) {
+    const browserRunner = fakeRunner(options);
+    const client = await inRoom(overrides, { browserRunner });
+    client.setBrowserLanguages(['Python', 'JavaScript']);
+    return { client, browserRunner };
+  }
+  const code = { language: 'Python', source: 'print(6)' };
+  // For runs a test does not wait for: closing the client afterwards refuses them.
+  const start = (client, job = code) => {
+    const done = client.run(job);
+    done.catch(() => {});
+    return done;
+  };
+  const ofRun = (client, roundId = 'round-1') => client.getState().runs[roundId];
+  const sent = (type) => FakeSocket.all.flatMap((each) => each.of(type));
+  const reports = () => sent('execution.report').map((m) => m.payload);
+  const acceptRun = (inputs = ['3\n']) => {
+    const { runId } = socket().last('execution.run').payload;
+    socket().ack('execution.run', { runId, status: 'queued', inputs });
+    return runId;
+  };
+  const result = (runId, roundId = 'round-1') => passedRun({ runId, roundId });
+  const notice = (client) => client.getState().notice?.code;
+  /** Let time pass with the room still answering, so the connection is not taken for dead. */
+  async function quietly(ms) {
+    for (let passed = 0; passed < ms; passed += 5000) {
+      await wait(Math.min(5000, ms - passed));
+      socket().emit('presence.ping', { nonce: 'n', serverTime: Date.now() });
+    }
+  }
+
+  async function started(options) {
+    const all = await setup(options);
+    const done = all.client.run(code);
+    await flush();
+    const runId = acceptRun();
+    await done;
+    return { ...all, runId };
+  }
+
+  test('loads the language before asking the server, and says so meanwhile', async () => {
+    const { client, browserRunner } = await setup({ hold: true });
+    start(client);
+    await flush();
+    expect(ofRun(client)).toEqual({ status: 'running', result: null, stale: false, preparing: true });
+    expect(browserRunner.prepare).toHaveBeenCalledWith('Python');
+    expect(sent('execution.run')).toEqual([]);
+    client.markEdited();
+    browserRunner.loads[0].resolve();
+    await flush();
+    expect(ofRun(client)).toEqual({ status: 'running', result: null, stale: true });
+    expect(socket().last('execution.run').payload).toMatchObject(code);
+  });
+
+  test('runs the inputs from the answer, reports the facts, and only then waits for the result', async () => {
+    const { client, browserRunner, runId } = await started();
+    expect(browserRunner.jobs[0]).toMatchObject({ ...code, inputs: ['3\n'] });
+    // However long the program takes, no timer is running against it.
+    await quietly(RUN_WAIT_MS + 1000);
+    expect(ofRun(client).status).toBe('running');
+    expect(notice(client)).toBeUndefined();
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    expect(socket().last('execution.report')).toMatchObject({ roomId: 'room-1', roundId: 'round-1', payload: { runId, outcome } });
+    socket().ack('execution.report');
+    await quietly(1000);
+    socket().emit('execution.result', result(runId));
+    expect(ofRun(client)).toMatchObject({ status: 'done', result: { runId }, stale: false });
+  });
+
+  test('a result that never follows the report stops the running state', async () => {
+    const { client, browserRunner } = await started();
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    socket().ack('execution.report');
+    await quietly(RUN_WAIT_MS);
+    expect(ofRun(client).status).toBe('idle');
+    expect(notice(client)).toBe('RUNNER_UNAVAILABLE');
+  });
+
+  test('a custom input is sent with the run', async () => {
+    const { client } = await setup();
+    start(client, { ...code, stdin: '21' });
+    await flush();
+    expect(socket().last('execution.run').payload.stdin).toBe('21');
+  });
+
+  test('a language that needs the sandbox never touches the browser', async () => {
+    const { client, browserRunner } = await setup();
+    const done = start(client, { language: 'Java', source: 'x' });
+    expect(ofRun(client)).not.toHaveProperty('preparing');
+    socket().ack('execution.run', { runId: socket().last('execution.run').payload.runId, status: 'queued' });
+    await done;
+    expect(browserRunner.prepare).not.toHaveBeenCalled();
+    await quietly(RUN_WAIT_MS);
+    expect(notice(client)).toBe('RUNNER_UNAVAILABLE');
+  });
+
+  test('an answer without inputs means the server is running it', async () => {
+    const { client, browserRunner } = await setup();
+    start(client);
+    await flush();
+    const { runId } = socket().last('execution.run').payload;
+    socket().ack('execution.run', { runId, status: 'queued' });
+    await quietly(RUN_WAIT_MS);
+    expect(browserRunner.execute).not.toHaveBeenCalled();
+    expect(notice(client)).toBe('RUNNER_UNAVAILABLE');
+  });
+
+  test('a language that cannot load is refused, and nothing is sent', async () => {
+    const { client, browserRunner } = await setup({ hold: true });
+    socket().emit('execution.result', result('earlier'));
+    const done = client.run(code);
+    const refused = expect(done).rejects.toMatchObject({ code: 'RUNNER_UNAVAILABLE', message: expect.stringContaining('Python could not start') });
+    await flush();
+    browserRunner.loads[0].reject(new Error('offline'));
+    await refused;
+    expect(sent('execution.run')).toEqual([]);
+    expect(ofRun(client)).toEqual({ status: 'done', result: result('earlier'), stale: false });
+  });
+
+  test('loading ahead of time never rejects, and only for browser languages', async () => {
+    const { client, browserRunner } = await setup();
+    browserRunner.prepare.mockRejectedValueOnce(new Error('offline'));
+    await expect(client.prepareLanguage('Python')).resolves.toBeUndefined();
+    browserRunner.prepare.mockImplementationOnce(() => { throw new Error('no workers'); });
+    await expect(client.prepareLanguage('JavaScript')).resolves.toBeUndefined();
+    await client.prepareLanguage('Java');
+    expect(browserRunner.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  test('a newer run ends the one before and tells the server', async () => {
+    const { client, browserRunner, runId } = await started();
+    start(client, { ...code, source: 'print(7)' });
+    expect(browserRunner.jobs[0].signal.aborted).toBe(true);
+    expect(reports()).toEqual([{ runId, outcome: { status: 'unavailable' } }]);
+    await flush();
+    const second = acceptRun();
+    // The stopped program's outcome, and the server's word on it, both arrive too late to matter.
+    browserRunner.jobs[0].finish(outcome);
+    socket().emit('execution.result', result(runId));
+    await flush();
+    expect(reports()).toHaveLength(1);
+    expect(ofRun(client).status).toBe('running');
+    socket().emit('execution.result', result(second));
+    expect(ofRun(client).result.runId).toBe(second);
+  });
+
+  test('a run replaced while loading is never sent', async () => {
+    const { client, browserRunner } = await setup({ hold: true });
+    const first = start(client);
+    await flush();
+    start(client, { ...code, source: 'print(7)' });
+    await flush();
+    for (const load of browserRunner.loads) load.resolve();
+    await expect(first).resolves.toEqual({});
+    await flush();
+    expect(sent('execution.run').map((m) => m.payload.source)).toEqual(['print(7)']);
+    expect(reports()).toEqual([]);
+  });
+
+  test('a run the server accepts after it was replaced is reported, not run', async () => {
+    const { client, browserRunner } = await setup();
+    start(client);
+    await flush();
+    const first = socket().last('execution.run');
+    start(client, { ...code, source: 'print(7)' });
+    socket().receive(ack(first.requestId, { runId: first.payload.runId, status: 'queued', inputs: ['1'] }));
+    await flush();
+    expect(browserRunner.execute).not.toHaveBeenCalled();
+    expect(reports()).toEqual([{ runId: first.payload.runId, outcome: { status: 'unavailable' } }]);
+  });
+
+  test('a new question while loading leaves nothing running', async () => {
+    const { client, browserRunner } = await setup({ hold: true });
+    const done = client.run(code);
+    await flush();
+    socket().emit('round.changed', { session: secondRound() });
+    browserRunner.loads[0].resolve();
+    await expect(done).resolves.toEqual({});
+    expect(sent('execution.run')).toEqual([]);
+    expect(ofRun(client)).toEqual({ status: 'idle', result: null, stale: false });
+    expect(client.getState().runs['round-2']).toBeUndefined();
+  });
+
+  test('a new question while the program runs does not stop it', async () => {
+    const { client, browserRunner, runId } = await started();
+    socket().emit('round.changed', { session: secondRound() });
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    expect(socket().last('execution.report')).toMatchObject({ roundId: 'round-1', payload: { runId, outcome } });
+    socket().ack('execution.report');
+    socket().emit('execution.result', result(runId));
+    expect(ofRun(client).status).toBe('done');
+  });
+
+  test('leaving ends the program and frees the run before leaving', async () => {
+    const { client, browserRunner, runId } = await started();
+    client.leave().catch(() => {});
+    expect(browserRunner.jobs[0].signal.aborted).toBe(true);
+    const order = socket().sent.map((m) => m.type).filter((type) => type === 'execution.report' || type === 'room.leave');
+    expect(order).toEqual(['execution.report', 'room.leave']);
+    expect(reports()).toEqual([{ runId, outcome: { status: 'unavailable' } }]);
+  });
+
+  test.each([
+    ['closing', (client) => client.close()],
+    ['reloading the page', () => globalThis.dispatchEvent(new Event('pagehide'))],
+  ])('%s ends the program and says so while it still can', async (_name, end) => {
+    const { client, browserRunner, runId } = await started();
+    end(client);
+    expect(browserRunner.jobs[0].signal.aborted).toBe(true);
+    expect(reports()).toEqual([{ runId, outcome: { status: 'unavailable' } }]);
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    expect(reports()).toHaveLength(1);
+    expect(ofRun(client).status).toBe('idle');
+  });
+
+  test('closing also closes the runner', async () => {
+    const { client, browserRunner } = await setup();
+    client.close();
+    expect(browserRunner.close).toHaveBeenCalledOnce();
+  });
+
+  test('a room that ends stops the program without a report', async () => {
+    const { browserRunner } = await started();
+    socket().emit('room.closed', { reason: 'expired' });
+    expect(browserRunner.jobs[0].signal.aborted).toBe(true);
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    expect(reports()).toEqual([]);
+  });
+
+  test('if the server stops waiting first, the program is ended', async () => {
+    const { client, browserRunner, runId } = await started();
+    socket().emit('execution.result', result(runId));
+    expect(browserRunner.jobs[0].signal.aborted).toBe(true);
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    expect(reports()).toEqual([]);
+    expect(ofRun(client).status).toBe('done');
+  });
+
+  test('a runner that breaks is reported as unable to run', async () => {
+    const browserRunner = fakeRunner();
+    browserRunner.execute.mockRejectedValue(new Error('broken'));
+    const client = await inRoom({}, { browserRunner });
+    client.setBrowserLanguages(['Python']);
+    start(client);
+    await flush();
+    acceptRun();
+    await flush();
+    expect(reports()[0].outcome).toEqual({ status: 'unavailable' });
+  });
+
+  test('a report made while offline is sent after the reconnect', async () => {
+    const { client, browserRunner, runId } = await started();
+    socket().drop();
+    browserRunner.jobs[0].finish(outcome);
+    // Longer than any single send waits, so it has to be tried again.
+    await wait(20_000);
+    socket().open();
+    socket().ack('room.resume', { snapshot: snapshot() });
+    await flush();
+    expect(socket().last('execution.report').payload).toEqual({ runId, outcome });
+    socket().ack('execution.report');
+    await flush();
+    socket().emit('execution.result', result(runId));
+    expect(ofRun(client).status).toBe('done');
+    expect(notice(client)).toBeUndefined();
+  });
+
+  test('it stops trying once the server has stopped waiting', async () => {
+    const { client, browserRunner } = await started();
+    socket().drop();
+    browserRunner.jobs[0].finish(outcome);
+    await wait(100_000);
+    expect(ofRun(client).status).toBe('idle');
+    expect(notice(client)).toBe('RUNNER_UNAVAILABLE');
+  });
+
+  test('a report the server refuses ends the running state', async () => {
+    const { client, browserRunner } = await started();
+    browserRunner.jobs[0].finish(outcome);
+    await flush();
+    socket().nack('execution.report', 'NOT_FOUND');
+    await flush();
+    expect(ofRun(client).status).toBe('idle');
+    expect(notice(client)).toBe('RUNNER_UNAVAILABLE');
+    expect(sent('execution.report')).toHaveLength(1);
+  });
+});
+
 describe('peers', () => {
   test('list, incremental arrivals and opened source are kept per round', async () => {
     const client = await inRoom();

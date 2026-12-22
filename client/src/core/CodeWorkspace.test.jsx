@@ -373,6 +373,18 @@ describe('running', () => {
     expect(onRun).toHaveBeenCalledWith({ language: 'Python', source: PYTHON_STARTER, stdin: '5' });
   });
 
+  test('says which language is loading, even if the learner switches meanwhile', async () => {
+    const { user, update } = await setup();
+    await user.click(button('Run'));
+    update({ run: { status: 'running', result: null, stale: false, preparing: true } });
+    expect(runStatus()).toHaveTextContent('Getting Python ready. The first time can take a moment.');
+    expect(button('Run')).toBeDisabled();
+    update({ language: 'JavaScript' });
+    expect(runStatus()).toHaveTextContent('Getting Python ready.');
+    update({ run: { status: 'running', result: null, stale: false } });
+    expect(runStatus()).toHaveTextContent('Running your code…');
+  });
+
   // FeedbackPanel shows the evidence, so showing it here too would print everything twice.
   test.each(['custom', 'unchecked'])('a %s run shows only its status line, never the evidence', async (kind) => {
     const { update } = await setup();
