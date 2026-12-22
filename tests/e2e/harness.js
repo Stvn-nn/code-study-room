@@ -135,11 +135,14 @@ export const runStatus = (page) => page.getByRole('status', { name: 'Run status'
 export const mySubmission = (page) => page.getByRole('status', { name: 'Submission status' });
 export const setLevel = (page, level) => host(page).getByRole('group', { name: 'Difficulty' }).getByRole('button', { name: level }).click();
 
-/** Replace the editor's text the way a person pasting would, then check the saved draft is exact. */
+/** Paste over the editor's text, then check that the saved draft is exact. */
 export async function writeCode(page, source) {
   await page.getByRole('textbox', { name: 'Code', exact: true }).focus();
   await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText(source);
+  // A real paste. Typed text would be re-indented by the editor's language rules, as it should be.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), source);
+  await page.keyboard.press('ControlOrMeta+V');
   await expect.poll(() => page.evaluate(
     (text) => Object.values(window.localStorage).some((v) => v.includes(JSON.stringify(text).slice(1, -1))), source,
   ), { message: 'the draft is saved exactly as written' }).toBe(true);

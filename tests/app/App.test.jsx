@@ -1,5 +1,5 @@
 // The real modules from all three owners composed by App.jsx. Only the two clients and the network are fake.
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { RoomError } from '@codestudy/shared';
@@ -64,6 +64,18 @@ test('the lobby sends the chosen unit and level, and shows a refusal beside the 
   await user.type(screen.getByRole('textbox', { name: 'Room code' }), 'zzzzzz');
   await user.click(screen.getByRole('button', { name: 'Join room' }));
   expect(await screen.findByText(/No open room uses that code/)).toBeVisible();
+});
+
+test('the chosen language is still there after a reload', async () => {
+  const first = setup(inRoom());
+  await first.user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'JavaScript');
+  cleanup();
+  setup(inRoom());
+  expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('JavaScript');
+  cleanup();
+  window.localStorage.setItem('csr:language', 'nonsense');
+  setup(inRoom());
+  expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('Python');
 });
 
 test('the host gets controls and private material access, and a guest gets neither', async () => {

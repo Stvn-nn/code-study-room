@@ -109,7 +109,8 @@ test('buttons respond to hover and press, and stay still with reduced motion', a
   const { page } = await person();
   const solo = page.getByRole('button', { name: 'Practice solo' });
   await expect(solo).toBeEnabled();
-  expect((await style(solo)).background).toBe('rgb(0, 191, 255)');
+  // Enabling the button fades its color in, so wait for the settled value.
+  await expect.poll(async () => (await style(solo)).background).toBe('rgb(0, 191, 255)');
   await solo.hover();
   await expect.poll(async () => (await style(solo)).background).toBe('rgb(0, 177, 237)');
   expect((await style(solo)).shadow).not.toBe('none');
