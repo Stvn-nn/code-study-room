@@ -220,7 +220,7 @@ export function createRoomClient(options = {}) {
     setConnection({ status });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timings.ackTimeoutMs);
-    let allowed = false;
+    let allowed;
     try {
       const response = await fetchImpl('/api/session', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
