@@ -5,11 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { CatalogSchema, ConfigSchema, LANGUAGES } from '@codestudy/shared';
+import { BROWSER_LIMITS, CatalogSchema, ConfigSchema, LANGUAGES } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
 import { createApp } from './index.js';
-import { originAllowed, readServerConfig } from './config.js';
+import { originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
 import { createLogger } from './logger.js';
+import { AI_ENV } from './testing/ai.js';
 import { units, unitsDir } from './testing/content.js';
 import { Client, startServer, stopTimers, until } from './testing/harness.js';
 
@@ -50,11 +51,23 @@ describe('public information', () => {
     const live = await start({ env: { ...fake.env, ANTHROPIC_API_KEY: 'sk-secret-value' } });
     const text = await (await live.fetch('/api/config')).text();
     const config = ConfigSchema.parse(JSON.parse(text));
-    expect(config.runner).toEqual({ configured: true, languages: LANGUAGES });
+    expect(config.runner).toEqual({ configured: true, languages: LANGUAGES, browser: [] });
     expect(config.loopbackOnly).toBe(true);
     expect(text).not.toMatch(/sk-secret|judge0|127\.0\.0\.1/i);
-    expect(ConfigSchema.parse(await (await server.fetch('/api/config')).json()).runner).toEqual({ configured: false, languages: [] });
+    const off = await start({ env: { BROWSER_RUN: 'off' } });
+    expect(ConfigSchema.parse(await (await off.fetch('/api/config')).json()).runner).toEqual({ configured: false, languages: [], browser: [] });
     await fake.close();
+  });
+  test('the browser runs the languages that the sandbox does not', async () => {
+    const config = async (env) => ConfigSchema.parse(await (await (await start({ env })).fetch('/api/config')).json());
+    const both = ['Python', 'JavaScript'];
+    for (const env of [{}, { BROWSER_RUN: '' }, { BROWSER_RUN: 'on' }]) expect((await config(env)).runner).toEqual({ configured: true, languages: both, browser: both });
+    const sandbox = { JUDGE0_URL: 'http://127.0.0.1:1', JUDGE0_LANGUAGE_IDS: '{"JavaScript":63,"C":50}' };
+    expect((await config(sandbox)).runner).toEqual({ configured: true, languages: LANGUAGES.filter((l) => ['Python', 'C', 'JavaScript'].includes(l)), browser: ['Python'] });
+    expect((await config({ ...sandbox, BROWSER_RUN: 'off' })).runner).toEqual({ configured: true, languages: LANGUAGES.filter((l) => ['C', 'JavaScript'].includes(l)), browser: [] });
+    // Questions written by a service are checked in the sandbox, which no browser replaces.
+    expect((await config(AI_ENV)).ai).toEqual({ review: true, generate: false });
+    expect((await config({ ...AI_ENV, ...sandbox })).ai).toEqual({ review: true, generate: true });
   });
   test('the catalog lists every unit and level, and nothing private', async () => {
     const text = await (await server.fetch('/api/catalog')).text();
@@ -223,6 +236,12 @@ describe('configuration', () => {
     [{ PUBLIC_ORIGIN: 'https://user@study.example' }, 'PUBLIC_ORIGIN'], [{ PUBLIC_ORIGIN: 'javascript:alert(1)' }, 'PUBLIC_ORIGIN'],
   ])('%j stops the server before it listens', (env, message) => {
     expect(() => createApp({ env, unitsDir, logger: { info() {}, warn() {}, error() {} } })).toThrow(message);
+  });
+  test.each(['OFF', 'false', '0', 'no', ' off', 'true', 'secret-value'])('BROWSER_RUN=%j stops the server with a message that does not repeat it', (value) => {
+    expect(() => createApp({ env: { BROWSER_RUN: value }, unitsDir, logger: { info() {}, warn() {}, error() {} } })).toThrow(/^BROWSER_RUN must be "on" or "off"\.$/);
+  });
+  test('a browser has the agreed time for its report', () => {
+    expect(SERVER_TIMINGS.browserJobMs).toBe(BROWSER_LIMITS.jobMs);
   });
   test('production may use plain HTTP on this computer only', () => {
     expect(read({ NODE_ENV: 'production', PUBLIC_ORIGIN: 'http://localhost:4180' })).toMatchObject({ production: true, loopbackOnly: true });
