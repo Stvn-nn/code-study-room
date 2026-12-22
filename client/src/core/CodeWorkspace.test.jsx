@@ -363,24 +363,28 @@ describe('running', () => {
     expect(runStatus()).toHaveTextContent('Your code has changed since this run.');
   });
 
-  test('custom input opens, runs with that input and shows the output as text', async () => {
-    const { user, onRun, update } = await setup();
+  test('custom input opens and runs with that input', async () => {
+    const { user, onRun } = await setup();
     expect(screen.queryByRole('textbox', { name: 'Input for your program' })).not.toBeInTheDocument();
     await user.click(button('Custom input'));
     expect(button('Custom input')).toHaveAttribute('aria-expanded', 'true');
     await user.type(screen.getByRole('textbox', { name: 'Input for your program' }), '5');
     await user.click(button('Run with this input'));
     expect(onRun).toHaveBeenCalledWith({ language: 'Python', source: PYTHON_STARTER, stdin: '5' });
+  });
+
+  // FeedbackPanel shows the evidence, so showing it here too would print everything twice.
+  test.each(['custom', 'unchecked'])('a %s run shows only its status line, never the evidence', async (kind) => {
+    const { update } = await setup();
     const result = passedRun({
-      kind: 'custom', status: 'completed', attemptId: null, message: 'Your program finished.',
-      evidence: { cases: [], stdout: '<b>1</b>\n  2', stderr: 'warning' },
+      kind, status: 'completed', attemptId: null, message: 'Your program finished.',
+      evidence: { cases: [], stdout: 'printed text', stderr: 'error text', compilerOutput: 'compiler text' },
     });
     update({ run: { status: 'done', result, stale: false } });
-    expect(screen.getByRole('heading', { name: 'Program output' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Program output' }).textContent).toBe('<b>1</b>\n  2');
-    expect(document.querySelector('[aria-label="Errors"] code').textContent).toBe('warning');
+    expect(runStatus()).toHaveTextContent('Your program finished.');
+    expect(document.body).not.toHaveTextContent(/printed text|error text|compiler text/);
     update({ run: { status: 'done', result: { ...result, evidence: { cases: [] } }, stale: false } });
-    expect(screen.getByText('Your program printed nothing.')).toBeInTheDocument();
+    expect(screen.queryByText('Your program printed nothing.')).not.toBeInTheDocument();
   });
 });
 

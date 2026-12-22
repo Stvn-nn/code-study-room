@@ -3,7 +3,7 @@ import { LANGUAGES, LIMITS, TRACE_LANGUAGE } from '@codestudy/shared';
 import { createDraftArchive, DRAFT_UNREADABLE } from './draftArchive.js';
 import { MONACO_LANGUAGE, useMonaco } from './monacoLoader.js';
 import { applyMonacoTheme, baseEditorOptions } from './monacoTheme.js';
-import QuestionPanel, { Block } from './QuestionPanel.jsx';
+import QuestionPanel from './QuestionPanel.jsx';
 
 const LF = 1; // EndOfLinePreference.LF, so a stored draft never depends on the computer it was typed on
 const TOO_LONG = `Your code is longer than ${LIMITS.sourceLength.toLocaleString('en-US')} characters. Shorten it to run or submit.`;
@@ -28,20 +28,6 @@ const submissionText = (submission, participantId) => {
   if (submission?.collection?.status === 'collecting') return 'The host is collecting work. Your current code is being sent.';
   return 'Not submitted yet.';
 };
-
-function Output({ result }) {
-  const { evidence } = result;
-  const parts = [
-    ['Program output', evidence.stdout], ['Compiler output', evidence.compilerOutput], ['Errors', evidence.stderr],
-  ].filter(([, text]) => text);
-  if (!parts.length) return result.status === 'completed' ? <p className="type-caption">Your program printed nothing.</p> : null;
-  return parts.map(([label, text]) => (
-    <div key={label} className="flex flex-col gap-1">
-      <h3 className="type-label">{label}</h3>
-      <Block label={label}>{text}</Block>
-    </div>
-  ));
-}
 
 export default function CodeWorkspace({
   roomId, participantId, session, language, onLanguageChange, connection, holdsEditor, onClaimEditor,
@@ -439,9 +425,6 @@ export default function CodeWorkspace({
           )}
 
           <p role="status" aria-label="Run status" className="type-body">{runStatus}</p>
-          {!running && run.result && (run.result.kind === 'custom' || run.result.kind === 'unchecked') && (
-            <Output result={run.result} />
-          )}
         </section>
       </div>
 
