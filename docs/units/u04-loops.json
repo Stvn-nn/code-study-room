@@ -1,0 +1,452 @@
+{
+ "schemaVersion": 1,
+ "id": "u4",
+ "slug": "loops",
+ "course": "Programming Fundamentals",
+ "title": "Loops",
+ "concept": "A loop repeats steps while keeping one statement about its variables true.",
+ "keywords": [
+  "loop",
+  "while",
+  "for",
+  "repeat",
+  "iteration",
+  "counter",
+  "sentinel",
+  "accumulator"
+ ],
+ "invariants": [
+  {
+   "id": "u4.bounds",
+   "statement": "The loop body runs once for each value from the first to the last included value, and for no others.",
+   "explanation": "Two choices decide the count: where the counter starts and whether the end value is included. Many range commands stop just before their end value."
+  },
+  {
+   "id": "u4.accumulator",
+   "statement": "Before each iteration, the accumulator holds the result for every value already processed.",
+   "explanation": "That includes the time before the first iteration, when nothing has been processed. The starting value has to be the result for no values at all."
+  },
+  {
+   "id": "u4.reset",
+   "statement": "A run counter describes only the run that is still in progress.",
+   "explanation": "When a run ends, the counter goes back to its starting value. The best run seen so far is a separate variable and is updated as the run grows."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u4.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Count up",
+   "prompt": "Read n and print the integers from 1 through n, one per line. If n is less than 1, print nothing.",
+   "inputDescription": "One integer n.",
+   "outputDescription": "n lines with the integers from 1 through n.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\n",
+     "output": "1\n2\n3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one value",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t2",
+     "label": "n is zero",
+     "input": "0\n",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "a longer range",
+     "input": "6\n",
+     "output": "1\n2\n3\n4\n5\n6"
+    },
+    {
+     "id": "t4",
+     "label": "a negative n",
+     "input": "-2\n",
+     "output": ""
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\nfor i in range(1, n + 1):\n    print(i)"
+   },
+   "commonBugs": [
+    {
+     "id": "u4.foundation.stops-early",
+     "invariantId": "u4.bounds",
+     "misconception": "The loop may stop just before n.",
+     "repair": "Check whether the end of your range is included. Try n equal to 1 by hand.",
+     "source": "n = int(input())\nfor i in range(1, n):\n    print(i)",
+     "outputs": {
+      "e1": "1\n2",
+      "t1": "",
+      "t2": "",
+      "t3": "1\n2\n3\n4\n5",
+      "t4": ""
+     }
+    },
+    {
+     "id": "u4.foundation.starts-zero",
+     "invariantId": "u4.bounds",
+     "misconception": "The counter may start at 0.",
+     "repair": "Look at the value your counter has the first time the body runs.",
+     "source": "n = int(input())\nfor i in range(n):\n    print(i)",
+     "outputs": {
+      "e1": "0\n1\n2",
+      "t1": "0",
+      "t2": "",
+      "t3": "0\n1\n2\n3\n4\n5",
+      "t4": ""
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What is the counter before the first iteration, and what is it in the last one?",
+    "concept": "A loop range has a start and an end. Some range commands leave out the end value, so the last value printed is one less than the end you wrote.",
+    "repair": "Trace n = 1. Write the first value, the check that ends the loop, and how many lines are printed. Then adjust one end of the range."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u4.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Sum of evens",
+   "prompt": "Read n and use a loop to print the sum of the even integers from 1 through n. If there are none, print 0.",
+   "inputDescription": "One integer n.",
+   "outputDescription": "The sum.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "6\n",
+     "output": "12",
+     "note": "2 + 4 + 6 = 12"
+    },
+    {
+     "input": "5\n",
+     "output": "6"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "nothing to add",
+     "input": "1\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "the smallest even value",
+     "input": "2\n",
+     "output": "2"
+    },
+    {
+     "id": "t3",
+     "label": "a larger even n",
+     "input": "100\n",
+     "output": "2550"
+    },
+    {
+     "id": "t4",
+     "label": "n is zero",
+     "input": "0\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\ntotal = 0\nfor i in range(1, n + 1):\n    if i % 2 == 0:\n        total += i\nprint(total)"
+   },
+   "commonBugs": [
+    {
+     "id": "u4.practice.excludes-n",
+     "invariantId": "u4.bounds",
+     "misconception": "The last value, n, may be left out when it is even.",
+     "repair": "Compare an even n with the odd n just below it. Should the two sums match?",
+     "source": "n = int(input())\ntotal = 0\nfor i in range(1, n):\n    if i % 2 == 0:\n        total += i\nprint(total)",
+     "outputs": {
+      "e1": "6",
+      "e2": "6",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2450",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u4.practice.overwrites",
+     "invariantId": "u4.accumulator",
+     "misconception": "The total may be replaced on each pass instead of increased.",
+     "repair": "Look at the line that changes the total. Does the new value depend on the old one?",
+     "source": "n = int(input())\ntotal = 0\nfor i in range(1, n + 1):\n    if i % 2 == 0:\n        total = i\nprint(total)",
+     "outputs": {
+      "e1": "6",
+      "e2": "4",
+      "t1": "0",
+      "t2": "2",
+      "t3": "100",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u4.practice.odds",
+     "invariantId": "u4.accumulator",
+     "misconception": "The condition may be choosing the odd values.",
+     "repair": "Test your condition on 1 and on 2 by hand.",
+     "source": "n = int(input())\ntotal = 0\nfor i in range(1, n + 1):\n    if i % 2 == 1:\n        total += i\nprint(total)",
+     "outputs": {
+      "e1": "9",
+      "e2": "9",
+      "t1": "1",
+      "t2": "1",
+      "t3": "2500",
+      "t4": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What should the total be before the loop has added anything?",
+    "concept": "The total stands for the sum of the even values already visited. Each pass either leaves it alone or adds one more value to it.",
+    "repair": "Make a table with the counter, whether it is even, and the total. Fill it in for n = 6 and find the first row that does not match your program."
+   },
+   "restrictions": [
+    "Use a loop"
+   ]
+  },
+  {
+   "id": "u4.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Longest positive run",
+   "prompt": "Read integers, one per line, until the value -1. Print the length of the longest run of consecutive positive values before the -1. Zero and other negative values end a run.",
+   "inputDescription": "One integer per line, ending with -1.",
+   "outputDescription": "The length of the longest run, or 0.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n2\n0\n5\n-1\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "only the sentinel",
+     "input": "-1\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "the longest run is last",
+     "input": "1\n0\n3\n4\n5\n-1\n",
+     "output": "3"
+    },
+    {
+     "id": "t3",
+     "label": "a negative value splits a run",
+     "input": "1\n2\n-7\n3\n-1\n",
+     "output": "2"
+    },
+    {
+     "id": "t4",
+     "label": "no positive values",
+     "input": "0\n-4\n0\n-1\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "values after the sentinel",
+     "input": "1\n-1\n2\n3\n4\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nbest = run = 0\nfor row in sys.stdin.read().splitlines():\n    value = int(row)\n    if value == -1:\n        break\n    run = run + 1 if value > 0 else 0\n    best = max(best, run)\nprint(best)"
+   },
+   "commonBugs": [
+    {
+     "id": "u4.application.no-reset",
+     "invariantId": "u4.reset",
+     "misconception": "The program may be counting all positive values, not one unbroken run.",
+     "repair": "Decide what should happen to the current run when a zero appears.",
+     "source": "import sys\n\ncount = 0\nfor row in sys.stdin.read().splitlines():\n    value = int(row)\n    if value == -1:\n        break\n    if value > 0:\n        count += 1\nprint(count)",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "4",
+      "t3": "3",
+      "t4": "0",
+      "t5": "1"
+     }
+    },
+    {
+     "id": "u4.application.last-run-lost",
+     "invariantId": "u4.reset",
+     "misconception": "A run that reaches the sentinel may never be compared with the best run.",
+     "repair": "Check when the best value is updated. Is it updated if no zero follows the run?",
+     "source": "import sys\n\nbest = run = 0\nfor row in sys.stdin.read().splitlines():\n    value = int(row)\n    if value == -1:\n        break\n    if value > 0:\n        run += 1\n    else:\n        best = max(best, run)\n        run = 0\nprint(best)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "1",
+      "t3": "2",
+      "t4": "0",
+      "t5": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does your run counter mean right after a zero is read?",
+    "concept": "Two ideas need two variables. One describes the run in progress and goes back to 0 when it is broken. The other remembers the best length so far.",
+    "repair": "Trace 1, 0, 3, 4, 5, -1 with both variables. Check the best value at the moment the loop stops."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u4.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Longest increasing run",
+   "prompt": "Read integers, one per line, until a line that says END. In one pass, find the longest contiguous run in which every value is strictly greater than the one before it.\nPrint its length, a space, then the zero-based position where it starts. If several runs tie, choose the first. If there are no integers, print 0 -1.",
+   "inputDescription": "One integer per line, ending with END.",
+   "outputDescription": "The length and the start position.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n1\n2\n3\n2\nEND\n",
+     "output": "3 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no integers",
+     "input": "END\n",
+     "output": "0 -1"
+    },
+    {
+     "id": "t2",
+     "label": "one integer",
+     "input": "9\nEND\n",
+     "output": "1 0"
+    },
+    {
+     "id": "t3",
+     "label": "a tie keeps the first run",
+     "input": "1\n2\n0\n5\nEND\n",
+     "output": "2 0"
+    },
+    {
+     "id": "t4",
+     "label": "equal neighbors break a run",
+     "input": "3\n3\n4\n4\nEND\n",
+     "output": "2 1"
+    },
+    {
+     "id": "t5",
+     "label": "the best run is last",
+     "input": "9\n1\n2\n3\n4\nEND\n",
+     "output": "4 1"
+    },
+    {
+     "id": "t6",
+     "label": "always decreasing",
+     "input": "3\n2\n1\nEND\n",
+     "output": "1 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nbest, best_start = 0, -1\nrun = start = 0\nprevious = None\nfor i, row in enumerate(sys.stdin.read().splitlines()):\n    if row.strip() == \"END\":\n        break\n    value = int(row)\n    if previous is not None and value > previous:\n        run += 1\n    else:\n        run, start = 1, i\n    if run > best:\n        best, best_start = run, start\n    previous = value\nprint(best, best_start)"
+   },
+   "commonBugs": [
+    {
+     "id": "u4.challenge.last-tie",
+     "invariantId": "u4.reset",
+     "misconception": "A later run of the same length may be replacing the first one.",
+     "repair": "Look at the comparison that updates the best run. What does it do when the lengths are equal?",
+     "source": "import sys\n\nbest, best_start = 0, -1\nrun = start = 0\nprevious = None\nfor i, row in enumerate(sys.stdin.read().splitlines()):\n    if row.strip() == \"END\":\n        break\n    value = int(row)\n    if previous is not None and value > previous:\n        run += 1\n    else:\n        run, start = 1, i\n    if run >= best:\n        best, best_start = run, start\n    previous = value\nprint(best, best_start)",
+     "outputs": {
+      "e1": "3 1",
+      "t1": "0 -1",
+      "t2": "1 0",
+      "t3": "2 2",
+      "t4": "2 1",
+      "t5": "4 1",
+      "t6": "1 2"
+     }
+    },
+    {
+     "id": "u4.challenge.not-strict",
+     "invariantId": "u4.reset",
+     "misconception": "Equal neighbors may be continuing the run.",
+     "repair": "Read the word strictly again, then test two equal values.",
+     "source": "import sys\n\nbest, best_start = 0, -1\nrun = start = 0\nprevious = None\nfor i, row in enumerate(sys.stdin.read().splitlines()):\n    if row.strip() == \"END\":\n        break\n    value = int(row)\n    if previous is not None and value >= previous:\n        run += 1\n    else:\n        run, start = 1, i\n    if run > best:\n        best, best_start = run, start\n    previous = value\nprint(best, best_start)",
+     "outputs": {
+      "e1": "3 1",
+      "t1": "0 -1",
+      "t2": "1 0",
+      "t3": "2 0",
+      "t4": "4 0",
+      "t5": "4 1",
+      "t6": "1 0"
+     }
+    },
+    {
+     "id": "u4.challenge.reset-zero",
+     "invariantId": "u4.reset",
+     "misconception": "A new run may be starting with a length of 0, before its first value is counted.",
+     "repair": "When a value breaks a run, it also begins the next one. How long is that new run already?",
+     "source": "import sys\n\nbest, best_start = 0, -1\nrun = start = 0\nprevious = None\nfor i, row in enumerate(sys.stdin.read().splitlines()):\n    if row.strip() == \"END\":\n        break\n    value = int(row)\n    if previous is not None and value > previous:\n        run += 1\n    else:\n        run, start = 0, i\n    if run > best:\n        best, best_start = run, start\n    previous = value\nprint(best, best_start)",
+     "outputs": {
+      "e1": "2 1",
+      "t1": "0 -1",
+      "t2": "0 -1",
+      "t3": "1 0",
+      "t4": "1 1",
+      "t5": "3 1",
+      "t6": "0 -1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When a value does not continue the run, how long is the run that starts there?",
+    "concept": "After each value, the current run ends exactly at that value. The best run changes only when the current one is strictly longer, which also keeps the first of any tie.",
+    "repair": "Trace 1, 2, 0, 5 with the run length, its start and the best pair. Check the row where the second run reaches length 2."
+   },
+   "restrictions": [
+    "Read the values in one pass"
+   ]
+  }
+ ]
+}
