@@ -105,6 +105,7 @@ export function createFakeKit() {
   return {
     monaco,
     record,
+    ready: Promise.resolve(),
     tabMovesFocus: () => record.tabFocus,
     setTabMovesFocus,
     onTabMovesFocus(listener) {
