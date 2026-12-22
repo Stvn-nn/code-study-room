@@ -134,6 +134,16 @@ test('limits are enforced before anything is sent', async () => {
   expect(client.getState().uploads).toHaveLength(1);
 });
 
+test('a batch with nothing to send does not block later uploads', async () => {
+  const client = await open();
+  await client.addFiles([file('empty.txt', 0)]);
+  await client.addFiles([]);
+  routes.POST = () => reply(material({ id: 'mat-2' }), 202);
+  await client.addFiles([file('good.txt')]);
+  expect(count('POST')).toBe(1);
+  expect(client.getState().materials.map((m) => m.id)).toEqual(['mat-2']);
+});
+
 test('a full room refuses another source', async () => {
   const client = await open(Array.from({ length: LIMITS.materialsPerRoom }, (_, i) => material({ id: `mat-${i}`, items: [] })));
   await client.addFiles([file('one-more.txt')]);

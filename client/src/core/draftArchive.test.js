@@ -97,6 +97,36 @@ describe('storage trouble', () => {
     expect(localStorage.length).toBe(0);
   });
 
+  test('listing or reading never moves a corrupt entry, so opening it still reports it', () => {
+    archive.save(id(), { ...meta, source: 'good' });
+    const key = localStorage.key(0);
+    localStorage.setItem(key, '{broken');
+    expect(archive.list(who)).toEqual([]);
+    expect(archive.read(id())).toBeNull();
+    expect(archive.latestForRound({ ...who, roundId: 'round-1' })).toBeNull();
+    archive.cleanup();
+    expect(localStorage.getItem(key)).toBe('{broken');
+    expect(archive.open(id(), meta, { readOnly: true })).toEqual({ source: meta.starter, message: DRAFT_UNREADABLE });
+    expect(localStorage.getItem(key)).toBe('{broken');
+    expect(archive.open(id(), meta).message).toBe(DRAFT_UNREADABLE);
+  });
+
+  test('a corrupt entry that cannot be copied aside is left untouched', () => {
+    const data = new Map();
+    const stuck = {
+      get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null, getItem: (k) => data.get(k) ?? null,
+      removeItem: (k) => data.delete(k), setItem() { throw new DOMException('full', 'QuotaExceededError'); },
+    };
+    const limited = createDraftArchive({ storage: stuck, now: () => clock });
+    const other = createDraftArchive({ storage: localStorage, now: () => clock });
+    other.save(id(), { ...meta, source: 'x' });
+    const key = localStorage.key(0);
+    data.set(key, '{broken');
+    expect(limited.open(id(), meta)).toEqual({ source: meta.starter, message: DRAFT_UNREADABLE });
+    expect(data.get(key)).toBe('{broken');
+    expect(limited.read(id()).source).toBe(meta.starter);
+  });
+
   test('a full storage is reported and the draft stays available in this tab', () => {
     const full = {
       length: 0, key: () => null, getItem: () => null, removeItem() {},

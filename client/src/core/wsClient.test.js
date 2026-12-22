@@ -685,6 +685,21 @@ describe('running and feedback', () => {
     }
     expect(client.getState().runs['round-1'].status).toBe('idle');
     expect(client.getState().notice.code).toBe('RUNNER_UNAVAILABLE');
+    client.run({ language: 'Python', source: 'a' }).catch(() => {});
+    expect(client.getState().notice).toBeNull();
+  });
+
+  test('when a later result is lost, the earlier one returns marked out of date', async () => {
+    const client = await inRoom();
+    client.run({ language: 'Python', source: 'a' });
+    const first = socket().last('execution.run').payload.runId;
+    socket().ack('execution.run', { runId: first, status: 'queued' });
+    socket().emit('execution.result', passedRun({ runId: first }));
+    client.run({ language: 'Python', source: 'b' });
+    socket().ack('execution.run', { runId: socket().last('execution.run').payload.runId, status: 'queued' });
+    await flush();
+    client.close();
+    expect(client.getState().runs['round-1']).toMatchObject({ status: 'done', stale: true, result: { runId: first } });
   });
 
   test('feedback is kept in level order, once per level', async () => {

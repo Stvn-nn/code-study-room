@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LANGUAGES, LIMITS, TRACE_LANGUAGE } from '@codestudy/shared';
-import { createDraftArchive } from './draftArchive.js';
+import { createDraftArchive, DRAFT_UNREADABLE } from './draftArchive.js';
 import { MONACO_LANGUAGE, useMonaco } from './monacoLoader.js';
 import { applyMonacoTheme, baseEditorOptions } from './monacoTheme.js';
 import QuestionPanel, { Block } from './QuestionPanel.jsx';
@@ -32,7 +32,7 @@ const submissionText = (submission, participantId) => {
 function Output({ result }) {
   const { evidence } = result;
   const parts = [
-    ['Output', evidence.stdout], ['Compiler output', evidence.compilerOutput], ['Errors', evidence.stderr],
+    ['Program output', evidence.stdout], ['Compiler output', evidence.compilerOutput], ['Errors', evidence.stderr],
   ].filter(([, text]) => text);
   if (!parts.length) return result.status === 'completed' ? <p className="type-caption">Your program printed nothing.</p> : null;
   return parts.map(([label, text]) => (
@@ -68,6 +68,7 @@ export default function CodeWorkspace({
 
   const [draft, setDraft] = useState({ key: null, source: '' });
   const [storageMessage, setStorageMessage] = useState(null);
+  const [unreadableKey, setUnreadableKey] = useState(null);
   const [editorFailed, setEditorFailed] = useState(false);
   const [tabMoves, setTabMoves] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -115,7 +116,9 @@ export default function CodeWorkspace({
     // A tab without the editor only reads.
     const opened = archive.open(target.id, target.meta, { readOnly: !holdsEditor });
     setDraft({ key: target.key, source: opened.source });
-    setStorageMessage(opened.message);
+    // A lost draft stays announced for as long as that question is on screen, even while typing.
+    if (opened.message === DRAFT_UNREADABLE) setUnreadableKey(target.key);
+    else setStorageMessage(opened.message);
   }, [archive, target, holdsEditor]);
 
   // A collection captures what is on screen now, or the saved draft of an earlier question.
@@ -140,6 +143,8 @@ export default function CodeWorkspace({
       const font = applyMonacoTheme(kit.monaco);
       editor = kit.monaco.editor.create(hostRef.current, {
         ...baseEditorOptions(), ...font, model: null, ariaLabel: 'Code', tabSize: 4, insertSpaces: true,
+        // A real textarea in every browser, so "Code" is an ordinary text box to assistive technology and tests.
+        editContext: false,
       });
     } catch {
       setEditorFailed(true);
@@ -351,6 +356,7 @@ export default function CodeWorkspace({
             </div>
           )}
 
+          {unreadableKey === target.key && <p role="alert" className="csr-notice">{DRAFT_UNREADABLE}</p>}
           {storageMessage && <p role="alert" className="csr-notice">{storageMessage}</p>}
 
           {failed ? (
