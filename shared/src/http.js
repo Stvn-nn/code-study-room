@@ -1,11 +1,16 @@
 import { z } from 'zod';
-import { ACTIVITIES, COURSES, LANGUAGES, LEVELS, LIMITS, PACK_KINDS, PROVENANCE } from './constants.js';
+import { ACTIVITIES, BROWSER_LANGUAGES, COURSES, LANGUAGES, LEVELS, LIMITS, PACK_KINDS, PROVENANCE } from './constants.js';
 
 const id = z.string().min(1).max(100);
 
 /** GET /api/config */
 export const ConfigSchema = z.strictObject({
-  runner: z.strictObject({ configured: z.boolean(), languages: z.array(z.enum(LANGUAGES)) }),
+  runner: z.strictObject({
+    // languages: everything that can run, in any way. configured: that list is not empty.
+    configured: z.boolean(), languages: z.array(z.enum(LANGUAGES)),
+    // The part of languages that runs in the learner's own browser.
+    browser: z.array(z.enum(BROWSER_LANGUAGES)),
+  }),
   ai: z.strictObject({ review: z.boolean(), generate: z.boolean() }),
   uploads: z.strictObject({ enabled: z.boolean(), ocr: z.boolean() }),
   // True when the public address only works on this computer, so a QR code cannot help a phone.

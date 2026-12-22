@@ -4,6 +4,8 @@ export const PROTOCOL_VERSION = 1;
 export const COURSES = ['Programming Fundamentals', 'Data Structures', 'Algorithms'];
 export const LEVELS = ['Foundation', 'Practice', 'Application', 'Challenge'];
 export const LANGUAGES = ['Python', 'Java', 'C++', 'C', 'JavaScript', 'C#'];
+// Languages the learner's own browser can run. The others need a hosted sandbox.
+export const BROWSER_LANGUAGES = ['Python', 'JavaScript'];
 // The editor language used only for code tracing answers. It never reaches the sandbox.
 export const TRACE_LANGUAGE = 'Plain text';
 export const ACTIVITIES = [
@@ -68,6 +70,20 @@ export const LIMITS = Object.freeze({
   // A topic signal is shown to the host only at or above both values, and never as a number.
   signalMinActive: 4,
   signalMinRequests: 3,
+});
+
+// Limits for programs that run in the learner's own browser.
+export const BROWSER_LIMITS = Object.freeze({
+  // A case is stopped after caseMs. If it does not react within graceMs, its worker is ended.
+  caseMs: 3_000,
+  graceMs: 2_000,
+  // How long the server waits for the report after it accepted a run. Loading happens before that.
+  jobMs: 75_000,
+  // Printing more than this ends a case with output_limit.
+  printedBytes: 262_144,
+  // All output in one report, as encoded JSON, so the message stays below messageBytes.
+  reportBytes: 60_000,
+  stderrLength: 8_000,
 });
 
 // Sandbox limits sent with every submission. Memory is in kilobytes, time in seconds.
