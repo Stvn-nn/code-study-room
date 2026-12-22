@@ -48,10 +48,38 @@ export function levelOf(text) {
 
 const RULE = /\b(?:must(?: not)?|only use|use only|do not|don['’]t|may not|cannot|without(?: using)?|forbidden|not allowed|no built-?in)\b/i;
 
-/** The sentences that limit how the question may be solved, joined by line breaks. */
+const RULE_START = /^(?:you\s+(?:must|may|can)|must|do not|don['’]t|only|use only|never|without|no)\b/i;
+const MARKER = /^\s*(?:\d{1,3}[.)]|\(?[a-z][.)]|[-*•])\s+/i;
+const CODE_LINE = new RegExp([
+  /[{};]\s*$/, /^\s*(?:\/\/|\/\*|\*\/|>>>|#\s*(?:include|define)\b)/, /^\s*(?:def|class|function|import|from|elif|except|using|public|private|static)\s+[\w.<]+/,
+  /^\s*(?:if|for|while|with|else|try|finally)\b.*:\s*$/, /^\s*return\b(?!.*[.!?]\s*$)/, /^\s*[\w.[\]]+(?:\s+\w+)?\s*[-+*/%]?=\s*\S/, /^\s*[\w.]+\(.*\)\s*:?\s*$/,
+].map((r) => r.source).join('|'));
+const UNFINISHED = /(?:,|\b(?:a|an|the|and|or|not|no|of|to|in|on|by|for|with|without|use|using|only|must|may|any|is|are|be|than|that))\s*$/i;
+
+/** Prose passages of a text. Wrapped lines are joined again. Code is left out and never joined to prose. */
+function passages(text) {
+  const rows = text.replace(/```[\s\S]*?(?:```|$)/g, '\n\n').split('\n');
+  const code = rows.map((row) => CODE_LINE.test(row));
+  // A line that starts with # is a comment next to code, and a heading elsewhere.
+  const isCode = (i) => code[i] || (/^\s*#/.test(rows[i]) && Boolean(code[i - 1] || code[i + 1]));
+  const found = [];
+  let open = false;
+  rows.forEach((row, i) => {
+    const line = row.replace(/^\s*#+\s+/, '').replace(MARKER, '').replace(/\s+/g, ' ').trim();
+    if (!line || isCode(i)) { open = false; return; }
+    const before = found.at(-1);
+    const wrapped = open && !MARKER.test(row) && !/^\s*#/.test(row) && !/[.!?:]$/.test(before)
+      && (UNFINISHED.test(before) || (!RULE_START.test(line) && (!/^\p{Lu}/u.test(line) || before.length >= 60)));
+    if (wrapped) found[found.length - 1] = `${before} ${line}`;
+    else found.push(line);
+    open = true;
+  });
+  return found;
+}
+
+/** The sentences that limit how the question may be solved, joined by line breaks. Nothing around them is included. */
 export function restrictionsOf(text) {
-  const prose = text.replace(/```[\s\S]*?```/g, '\n');
-  const sentences = prose.split(/\n\s*\n|(?<=[.!?])\s+/).map((s) => s.replace(/\s+/g, ' ').replace(/^\s*(?:\d{1,3}[.)]|[-*•])\s*/, '').trim());
+  const sentences = passages(text).flatMap((passage) => passage.split(/(?<=[.!?])\s+/));
   const found = [];
   let size = 0;
   for (const sentence of [...new Set(sentences.filter((s) => s.length > 5 && RULE.test(s)))]) {
