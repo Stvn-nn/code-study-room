@@ -2,12 +2,13 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { commandOnPath } from '../config.js';
 import { createDocuments } from '../testing/documents.js';
-import { until, wait } from '../testing/harness.js';
+import { PROGRAM_TEST_MS, until } from '../testing/harness.js';
 import { cleanEnvironment, createMaterialParser, ParseError, pythonPath } from './materialParser.js';
 
+vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 let documents;
 let folder;
 let parser;
@@ -184,9 +185,8 @@ describe('isolation', () => {
     expect(slow.active()).toEqual([]);
   });
   test('only a few files are read at once, and the queue is bounded', async () => {
-    const busy = make({ concurrency: 2, queueLimit: 1, wallMs: 1500, script: await script('wait.py', 'import time\ntime.sleep(60)') });
+    const busy = make({ concurrency: 2, queueLimit: 1, script: await script('wait.py', 'import time\ntime.sleep(60)') });
     const jobs = [1, 2, 3].map(() => busy.parse({ extension: '.txt', bytes: Buffer.from('x') }).catch((e) => e.message));
-    await wait(50);
     expect(busy.active()).toHaveLength(2);
     await expect(busy.parse({ extension: '.txt', bytes: Buffer.from('x') })).rejects.toMatchObject({ code: 'RATE_LIMITED' });
     busy.close();
