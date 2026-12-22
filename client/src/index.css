@@ -1,0 +1,93 @@
+/* Tailwind wiring and page layout. Token values live only in styles/theme.css. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+
+@theme {
+  --*: initial;
+  /* Media queries cannot read variables, so the two structural breakpoints are literal. */
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 72rem;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-selected: var(--surface-selected);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-control-line: var(--control-line);
+  --color-capri: var(--capri);
+  --color-capri-hover: var(--capri-hover);
+  --color-capri-pressed: var(--capri-pressed);
+  --color-on-capri: var(--on-capri);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-presence: var(--presence);
+  --color-success: var(--success);
+  --color-issue: var(--issue);
+  --color-diff-add: var(--diff-add);
+  --color-diff-remove: var(--diff-remove);
+  --color-scrim: var(--scrim);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --spacing-0: var(--s0);
+  --spacing-1: var(--s1);
+  --spacing-2: var(--s2);
+  --spacing-3: var(--s3);
+  --spacing-4: var(--s4);
+  --spacing-5: var(--s5);
+  --spacing-6: var(--s6);
+  --spacing-8: var(--s8);
+  --spacing-10: var(--s10);
+  --spacing-12: var(--s12);
+  --spacing-16: var(--s16);
+  --spacing-hit: var(--hit);
+  --spacing-rail: var(--rail);
+  --container-measure: var(--measure);
+  --radius-field: var(--radius-field);
+  --radius-panel: var(--radius-panel);
+  --radius-pill: var(--radius-pill);
+  --shadow-lift: var(--lift);
+  --ease-settle: var(--ease);
+  --default-transition-duration: var(--quick);
+  --default-transition-timing-function: var(--ease);
+  --default-font-family: var(--sans);
+  --default-mono-font-family: var(--mono);
+}
+
+/* Type tokens are complete font shorthands, so they are utilities and not theme keys. */
+@utility type-caption { font: var(--caption); }
+@utility type-body { font: var(--body); }
+@utility type-label { font: var(--label); }
+@utility type-section { font: var(--section); }
+@utility type-title { font: var(--title); }
+@utility type-code { font: var(--code); }
+@utility duration-quick { transition-duration: var(--quick); }
+@utility duration-settle { transition-duration: var(--settle); }
+
+@layer base {
+  body { background: var(--surface); color: var(--ink); font: var(--body); }
+  h1 { font: var(--title); }
+  h2 { font: var(--section); }
+}
+
+@layer components {
+  .csr-page { min-height: 100dvh; display: flex; flex-direction: column; }
+  .csr-header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3);
+    padding: var(--s3) var(--s5); border-bottom: var(--hairline) solid var(--line);
+  }
+  .csr-main { flex: 1; min-width: 0; width: 100%; padding: var(--s5); }
+  .csr-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); align-items: start; }
+  .csr-room > * { min-width: 0; }
+  @media (min-width: 72rem) {
+    .csr-room { grid-template-columns: minmax(0, 1fr) var(--rail); }
+    .csr-rail { border-left: var(--hairline) solid var(--line); padding-left: var(--s6); }
+  }
+}
