@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { LANGUAGES } from '@codestudy/shared';
 import { createRoomClient } from './core/wsClient.js';
 import { createMaterialsClient } from './core/materialsClient.js';
 import RoomLobby from './core/RoomLobby.jsx';
@@ -39,13 +40,22 @@ function initialJoinCode() {
   return (new URLSearchParams(window.location.search).get('join') ?? '').trim().toUpperCase();
 }
 
+// Each learner's language is theirs alone, so it is remembered in this browser and never sent as a setting.
+const LANGUAGE_KEY = 'csr:language';
+function savedLanguage() {
+  try {
+    const saved = window.localStorage.getItem(LANGUAGE_KEY);
+    return LANGUAGES.includes(saved) ? saved : 'Python';
+  } catch { return 'Python'; }
+}
+
 export default function App({ createClient = createRoomClient, createMaterials = createMaterialsClient }) {
   const [client] = useState(() => createClient());
   const [materials] = useState(() => createMaterials());
   const state = useStore(client);
   const study = useStore(materials);
   const server = useServerInfo();
-  const [choice, setChoice] = useState({ unitId: null, level: 'Foundation', language: 'Python' });
+  const [choice, setChoice] = useState(() => ({ unitId: null, level: 'Foundation', language: savedLanguage() }));
   // The code from a join link, until it is used or turned down.
   const [invite, setInvite] = useState(initialJoinCode);
   const [dialog, setDialog] = useState(null);
@@ -59,6 +69,9 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const roundId = session?.round.id ?? null;
   const catalog = server.catalog;
 
+  useEffect(() => {
+    try { window.localStorage.setItem(LANGUAGE_KEY, choice.language); } catch { /* Storage is blocked: it lasts until a reload. */ }
+  }, [choice.language]);
   useEffect(() => { client.connect(); return () => client.close(); }, [client]);
   useEffect(() => { materials.setRoom(isOwner ? roomId : null); }, [materials, isOwner, roomId]);
 
