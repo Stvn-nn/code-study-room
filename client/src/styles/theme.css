@@ -113,6 +113,14 @@
     animation: csr-spin calc(var(--settle) * 5) linear infinite;
   }
 
+  /* A button that is a row in a list of choices. */
+  .csr-btn-row {
+    justify-content: flex-start; inline-size: 100%; padding: var(--s2) var(--s4);
+    border-radius: var(--radius-field); text-align: start;
+  }
+  .csr-btn-row > :last-child { flex: 1; min-width: 0; }
+  .csr-scroll { max-height: calc(var(--rail) * 1.25); overflow: auto; padding: var(--s1); }
+
   /* Fields. */
   .csr-label { display: block; min-width: 0; color: var(--ink); font: var(--label); }
   .csr-label > .csr-field { margin-top: var(--s1); }
