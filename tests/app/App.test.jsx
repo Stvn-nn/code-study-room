@@ -102,6 +102,20 @@ test('running shows evidence, and help opens for that attempt only', async () =>
   expect(panel.getByRole('button', { name: 'Explain the concept' })).toBeVisible();
 });
 
+test('a join link opened while still in another room is offered, not dropped', async () => {
+  window.history.replaceState(null, '', '/?join=abcdef');
+  const { client, user } = setup(inRoom());
+  expect(window.location.search).toBe('');
+  await user.click(screen.getByRole('button', { name: 'Leave and join ABCDEF' }));
+  expect(client.leave).toHaveBeenCalled();
+  client.set({ room: null, self: null, session: null, roster: null, submission: null });
+  expect(await screen.findByRole('textbox', { name: 'Room code' })).toHaveValue('ABCDEF');
+  // Once it has been used, a later code change must not bring the offer back.
+  client.set({ ...inRoom(), room: { ...inRoom().room, code: 'ABCDEF' } });
+  client.set({ room: { ...inRoom().room, code: 'NEWCDE' } });
+  expect(screen.queryByRole('group', { name: 'Another room' })).toBeNull();
+});
+
 test('a dropped connection marks the roster stale and pauses submitting', async () => {
   const { client } = setup(inRoom());
   const people = within(screen.getByRole('region', { name: 'Participants' }));
