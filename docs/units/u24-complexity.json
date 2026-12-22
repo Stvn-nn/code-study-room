@@ -1,0 +1,394 @@
+{
+ "schemaVersion": 1,
+ "id": "u24",
+ "slug": "complexity",
+ "course": "Algorithms",
+ "title": "Time and space complexity",
+ "concept": "Count how often the main step runs, and see how that count grows with the input.",
+ "keywords": [
+  "complexity",
+  "big o",
+  "time",
+  "space",
+  "growth",
+  "operations",
+  "logarithm",
+  "quadratic",
+  "efficient"
+ ],
+ "invariants": [
+  {
+   "id": "u24.steps",
+   "statement": "The number of passes depends on the start, the end and the step of the loop.",
+   "explanation": "A step of two gives about half as many passes. Whether it is rounded up depends on whether the first position is always visited."
+  },
+  {
+   "id": "u24.doubling",
+   "statement": "Doubling reaches n after about log2(n) steps.",
+   "explanation": "Each step multiplies the value by two, so large targets need surprisingly few steps. A value already at the target needs none."
+  },
+  {
+   "id": "u24.closed",
+   "statement": "A regular count can be replaced by a formula that gives the same total.",
+   "explanation": "For pairs, each of n items meets n - 1 others and each pair is seen twice, so the total is n(n - 1) / 2."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u24.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Every second index",
+   "prompt": "A loop starts at index 0 and moves up by 2 while the index is less than n. Read n and print how many times its body runs.",
+   "inputDescription": "One nonnegative integer.",
+   "outputDescription": "The number of passes.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n",
+     "output": "3",
+     "note": "Indices 0, 2 and 4."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "an even n",
+     "input": "6\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "a large n",
+     "input": "1000000000\n",
+     "output": "500000000"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\nprint((n + 1) // 2)"
+   },
+   "commonBugs": [
+    {
+     "id": "u24.foundation.rounds-down",
+     "invariantId": "u24.steps",
+     "misconception": "The count may be rounded down for odd n.",
+     "repair": "List the visited indices for n = 1.",
+     "source": "n = int(input())\nprint(n // 2)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "0",
+      "t3": "3",
+      "t4": "500000000"
+     }
+    },
+    {
+     "id": "u24.foundation.includes-n",
+     "invariantId": "u24.steps",
+     "misconception": "Index n may be counted.",
+     "repair": "For an even n, is index n visited?",
+     "source": "n = int(input())\nprint(n // 2 + 1)",
+     "outputs": {
+      "e1": "3",
+      "t1": "1",
+      "t2": "1",
+      "t3": "4",
+      "t4": "500000001"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which indices are visited when n is 1?",
+    "concept": "Index 0 is visited whenever n is positive, and then every second one. That is half of n, rounded up.",
+    "repair": "Write the visited indices for n from 0 to 6 and count them."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u24.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Doublings to reach n",
+   "prompt": "Start with 1 and double it until it is at least n. Read n, which is at least 1, and print how many doublings are needed.",
+   "inputDescription": "One positive integer.",
+   "outputDescription": "The number of doublings.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n",
+     "output": "3",
+     "note": "1, 2, 4, 8"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "already there",
+     "input": "1\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "a power of two",
+     "input": "8\n",
+     "output": "3"
+    },
+    {
+     "id": "t3",
+     "label": "just past a power of two",
+     "input": "9\n",
+     "output": "4"
+    },
+    {
+     "id": "t4",
+     "label": "a large n",
+     "input": "1000000000\n",
+     "output": "30"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\nvalue = 1\nsteps = 0\nwhile value < n:\n    value *= 2\n    steps += 1\nprint(steps)"
+   },
+   "commonBugs": [
+    {
+     "id": "u24.practice.past-n",
+     "invariantId": "u24.doubling",
+     "misconception": "The loop may continue when the value already equals n.",
+     "repair": "What should happen when the value is exactly n?",
+     "source": "n = int(input())\nvalue = 1\nsteps = 0\nwhile value <= n:\n    value *= 2\n    steps += 1\nprint(steps)",
+     "outputs": {
+      "e1": "3",
+      "t1": "1",
+      "t2": "4",
+      "t3": "4",
+      "t4": "30"
+     }
+    },
+    {
+     "id": "u24.practice.counts-values",
+     "invariantId": "u24.doubling",
+     "misconception": "The values may be counted instead of the doublings.",
+     "repair": "How many doublings does n = 1 need?",
+     "source": "n = int(input())\nvalue = 1\nsteps = 1\nwhile value < n:\n    value *= 2\n    steps += 1\nprint(steps)",
+     "outputs": {
+      "e1": "4",
+      "t1": "1",
+      "t2": "4",
+      "t3": "5",
+      "t4": "31"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many doublings are needed when n is 1?",
+    "concept": "Count a step only when a doubling happens. The loop stops as soon as the value is at least n.",
+    "repair": "Write the value and the count for n = 8 and for n = 9."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u24.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Count index pairs",
+   "prompt": "Read n and print how many pairs of positions i and j in a list of length n have i less than j. Do not go through the pairs one by one.",
+   "inputDescription": "One nonnegative integer.",
+   "outputDescription": "The number of pairs.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n",
+     "output": "6"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no items",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one item",
+     "input": "1\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "two items",
+     "input": "2\n",
+     "output": "1"
+    },
+    {
+     "id": "t4",
+     "label": "a large n",
+     "input": "1000000000\n",
+     "output": "499999999500000000"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\nprint(n * (n - 1) // 2)"
+   },
+   "commonBugs": [
+    {
+     "id": "u24.application.ordered",
+     "invariantId": "u24.closed",
+     "misconception": "Each pair may be counted in both orders.",
+     "repair": "Are 0, 1 and 1, 0 two pairs here?",
+     "source": "n = int(input())\nprint(n * (n - 1))",
+     "outputs": {
+      "e1": "12",
+      "t1": "0",
+      "t2": "0",
+      "t3": "2",
+      "t4": "999999999000000000"
+     }
+    },
+    {
+     "id": "u24.application.with-self",
+     "invariantId": "u24.closed",
+     "misconception": "A position may be paired with itself.",
+     "repair": "How many pairs does a single item have?",
+     "source": "n = int(input())\nprint(n * (n + 1) // 2)",
+     "outputs": {
+      "e1": "10",
+      "t1": "0",
+      "t2": "1",
+      "t3": "3",
+      "t4": "500000000500000000"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many later positions can follow position 0?",
+    "concept": "The first position has n - 1 partners, the next has n - 2, and so on down to 0. That sum has a short formula.",
+    "repair": "List the pairs for n = 3 and compare the count with your formula."
+   },
+   "restrictions": [
+    "Do not go through the pairs one by one"
+   ]
+  },
+  {
+   "id": "u24.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Sum of quotients",
+   "prompt": "Read n and print the sum of n divided by i, rounded down, for every i from 1 through n. n can be as large as 1000000000, so going through every i is too slow. Many neighboring values of i give the same quotient.",
+   "inputDescription": "One positive integer.",
+   "outputDescription": "The sum.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n",
+     "output": "10",
+     "note": "5 + 2 + 1 + 1 + 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t2",
+     "label": "a perfect square",
+     "input": "16\n",
+     "output": "50"
+    },
+    {
+     "id": "t3",
+     "label": "just below a square",
+     "input": "15\n",
+     "output": "45"
+    },
+    {
+     "id": "t4",
+     "label": "a larger n",
+     "input": "1000000\n",
+     "output": "13970034"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n = int(input())\ntotal = 0\ni = 1\nwhile i <= n:\n    q = n // i\n    last = n // q\n    total += q * (last - i + 1)\n    i = last + 1\nprint(total)"
+   },
+   "commonBugs": [
+    {
+     "id": "u24.challenge.short-group",
+     "invariantId": "u24.closed",
+     "misconception": "Each group may be counted with one value too few.",
+     "repair": "How many values lie from i through last, including both ends?",
+     "source": "n = int(input())\ntotal = 0\ni = 1\nwhile i <= n:\n    q = n // i\n    last = n // q\n    total += q * max(1, last - i)\n    i = last + 1\nprint(total)",
+     "outputs": {
+      "e1": "9",
+      "t1": "1",
+      "t2": "47",
+      "t3": "39",
+      "t4": "13624312"
+     }
+    },
+    {
+     "id": "u24.challenge.stops-half",
+     "invariantId": "u24.steps",
+     "misconception": "The last group, where the quotient is 1, may be left out.",
+     "repair": "Which values of i give a quotient of 1, and does your loop reach them?",
+     "source": "n = int(input())\ntotal = 0\ni = 1\nwhile i * 2 <= n:\n    q = n // i\n    last = n // q\n    total += q * (last - i + 1)\n    i = last + 1\nprint(total)",
+     "outputs": {
+      "e1": "7",
+      "t1": "0",
+      "t2": "42",
+      "t3": "37",
+      "t4": "13470034"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "For n = 16, which values of i give a quotient of 1?",
+    "concept": "If the quotient is q, the last i with that quotient is n divided by q, rounded down. One step can handle the whole group.",
+    "repair": "List every quotient for n = 16, circle the equal neighbors, and compare the group ends with n divided by q."
+   },
+   "restrictions": [
+    "Do not go through every i"
+   ]
+  }
+ ]
+}

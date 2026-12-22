@@ -1,0 +1,453 @@
+{
+ "schemaVersion": 1,
+ "id": "u21",
+ "slug": "heaps",
+ "course": "Data Structures",
+ "title": "Heaps and priority queues",
+ "concept": "A min-heap keeps every parent no larger than its children, so the smallest item is always at the top.",
+ "keywords": [
+  "heap",
+  "priority queue",
+  "heapify",
+  "min-heap",
+  "sift",
+  "extract",
+  "parent",
+  "child"
+ ],
+ "invariants": [
+  {
+   "id": "u21.index",
+   "statement": "The children of position i are 2i + 1 and 2i + 2, when those positions exist.",
+   "explanation": "Counting from 0 gives these formulas. Check each child against the length on its own, because a node can have a left child only."
+  },
+  {
+   "id": "u21.order",
+   "statement": "Each parent is no larger than its children, but siblings can be in any order.",
+   "explanation": "The array does not have to be sorted. Only pairs of parent and child are compared."
+  },
+  {
+   "id": "u21.restore",
+   "statement": "After an insert or a removal, at most one path between the top and a leaf is out of order.",
+   "explanation": "Move the item up after an insert or down after a removal. On the way down, swap with the smaller child, or the other child would be out of order."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u21.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Children of a position",
+   "prompt": "A heap is stored in an array of length n, with positions from 0. Read n and a position i, and print the positions of the children of i that exist, in increasing order. If there are none, print NONE.",
+   "inputDescription": "n and i on one line, with 0 at most i and i less than n.",
+   "outputDescription": "One or two positions, or NONE.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "6 2\n",
+     "output": "5",
+     "note": "Position 6 is outside the array."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "two children",
+     "input": "10 1\n",
+     "output": "3 4"
+    },
+    {
+     "id": "t2",
+     "label": "a leaf",
+     "input": "7 3\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t3",
+     "label": "the root of a single item",
+     "input": "1 0\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t4",
+     "label": "the root",
+     "input": "3 0\n",
+     "output": "1 2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "n, i = [int(x) for x in input().split()]\nchildren = [c for c in (2 * i + 1, 2 * i + 2) if c < n]\nprint(*children or [\"NONE\"])"
+   },
+   "commonBugs": [
+    {
+     "id": "u21.foundation.from-one",
+     "invariantId": "u21.index",
+     "misconception": "The formula may be the one for arrays that count from 1.",
+     "repair": "Use your formula on position 0. Are its children 1 and 2?",
+     "source": "n, i = [int(x) for x in input().split()]\nchildren = [c for c in (2 * i, 2 * i + 1) if c < n]\nprint(*children or [\"NONE\"])",
+     "outputs": {
+      "e1": "4 5",
+      "t1": "2 3",
+      "t2": "6",
+      "t3": "0",
+      "t4": "0 1"
+     }
+    },
+    {
+     "id": "u21.foundation.past-end",
+     "invariantId": "u21.index",
+     "misconception": "A position just past the end may be accepted.",
+     "repair": "What is the last legal position in an array of length n?",
+     "source": "n, i = [int(x) for x in input().split()]\nchildren = [c for c in (2 * i + 1, 2 * i + 2) if c <= n]\nprint(*children or [\"NONE\"])",
+     "outputs": {
+      "e1": "5 6",
+      "t1": "3 4",
+      "t2": "7",
+      "t3": "1",
+      "t4": "1 2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What are the children of position 0?",
+    "concept": "The two children sit next to each other, at 2i + 1 and 2i + 2. Each must be smaller than n to exist.",
+    "repair": "Draw a tree with 6 nodes numbered from 0 and read the children of each one."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u21.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Is it a min-heap?",
+   "prompt": "Read an array and print true if it is a min-heap stored from position 0, otherwise false. Equal values are allowed.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "true or false.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 3 2 7\n",
+     "output": "true"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty array",
+     "input": "\n",
+     "output": "true"
+    },
+    {
+     "id": "t2",
+     "label": "a right child is too small",
+     "input": "2 3 1\n",
+     "output": "false"
+    },
+    {
+     "id": "t3",
+     "label": "equal values",
+     "input": "4 4 4\n",
+     "output": "true"
+    },
+    {
+     "id": "t4",
+     "label": "a deep left child is too small",
+     "input": "1 5 2 4\n",
+     "output": "false"
+    },
+    {
+     "id": "t5",
+     "label": "the last item is too small",
+     "input": "1 2 3 4 1\n",
+     "output": "false"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nprint(\"true\" if all(vals[(i - 1) // 2] <= vals[i] for i in range(1, len(vals))) else \"false\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u21.practice.sorted-only",
+     "invariantId": "u21.order",
+     "misconception": "The array may be expected to be fully sorted.",
+     "repair": "Is 1 3 2 a heap? Compare only parents with children.",
+     "source": "vals = [int(x) for x in input().split()]\nprint(\"true\" if all(vals[i - 1] <= vals[i] for i in range(1, len(vals))) else \"false\")",
+     "outputs": {
+      "e1": "false",
+      "t1": "true",
+      "t2": "false",
+      "t3": "true",
+      "t4": "false",
+      "t5": "false"
+     }
+    },
+    {
+     "id": "u21.practice.no-equal",
+     "invariantId": "u21.order",
+     "misconception": "Equal parents and children may be rejected.",
+     "repair": "Read what the exercise says about equal values.",
+     "source": "vals = [int(x) for x in input().split()]\nprint(\"true\" if all(vals[(i - 1) // 2] < vals[i] for i in range(1, len(vals))) else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "true",
+      "t2": "false",
+      "t3": "false",
+      "t4": "false",
+      "t5": "false"
+     }
+    },
+    {
+     "id": "u21.practice.left-only",
+     "invariantId": "u21.index",
+     "misconception": "Only left children may be checked.",
+     "repair": "Which positions hold right children, and are they compared?",
+     "source": "vals = [int(x) for x in input().split()]\nprint(\"true\" if all(vals[(i - 1) // 2] <= vals[i] for i in range(1, len(vals), 2)) else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "true",
+      "t2": "true",
+      "t3": "true",
+      "t4": "false",
+      "t5": "true"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which pairs of positions have to be compared?",
+    "concept": "Every position after the first has one parent, at (i - 1) divided by 2 and rounded down. Checking each item against its parent covers everything.",
+    "repair": "List each position with its parent for five items, then compare the values."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u21.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Binary heap",
+   "prompt": "Implement a min-heap in an array. Commands, one per line: insert V, or extract, which removes and prints the smallest value, or prints EMPTY. After all commands, print the values left, in the order extract would give them, on one line.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "One line per extract, then the remaining values.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "insert 5\ninsert 2\ninsert 8\nextract\ninsert 1\nextract\n",
+     "output": "2\n1\n5 8"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "extract when empty",
+     "input": "extract\n",
+     "output": "EMPTY"
+    },
+    {
+     "id": "t2",
+     "label": "repeated values",
+     "input": "insert 3\ninsert 3\ninsert 1\nextract\nextract\n",
+     "output": "1\n3\n3"
+    },
+    {
+     "id": "t3",
+     "label": "inserted in descending order",
+     "input": "insert 9\ninsert 7\ninsert 5\ninsert 3\ninsert 1\nextract\nextract\n",
+     "output": "1\n3\n5 7 9"
+    },
+    {
+     "id": "t4",
+     "label": "nothing left",
+     "input": "insert -4\nextract\n",
+     "output": "-4"
+    },
+    {
+     "id": "t5",
+     "label": "the smaller child is on the right",
+     "input": "insert 1\ninsert 6\ninsert 2\ninsert 7\ninsert 8\ninsert 3\nextract\nextract\nextract\n",
+     "output": "1\n2\n3\n6 7 8"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nheap = []\n\n\ndef insert(v):\n    heap.append(v)\n    i = len(heap) - 1\n    while i > 0 and heap[i] < heap[(i - 1) // 2]:\n        parent = (i - 1) // 2\n        heap[i], heap[parent] = heap[parent], heap[i]\n        i = parent\n\n\ndef extract():\n    top = heap[0]\n    last = heap.pop()\n    if heap:\n        heap[0] = last\n        i = 0\n        while True:\n            small = i\n            for c in (2 * i + 1, 2 * i + 2):\n                if c < len(heap) and heap[c] < heap[small]:\n                    small = c\n            if small == i:\n                break\n            heap[i], heap[small] = heap[small], heap[i]\n            i = small\n    return top\n\n\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"insert\"):\n        insert(int(op.split()[1]))\n    else:\n        print(extract() if heap else \"EMPTY\")\nprint(*[extract() for _ in range(len(heap))])"
+   },
+   "commonBugs": [
+    {
+     "id": "u21.application.left-child",
+     "invariantId": "u21.restore",
+     "misconception": "The moving item may always be swapped with its left child.",
+     "repair": "When both children are smaller, which one can become their parent?",
+     "source": "import sys\n\nheap = []\n\n\ndef insert(v):\n    heap.append(v)\n    i = len(heap) - 1\n    while i > 0 and heap[i] < heap[(i - 1) // 2]:\n        parent = (i - 1) // 2\n        heap[i], heap[parent] = heap[parent], heap[i]\n        i = parent\n\n\ndef extract():\n    top = heap[0]\n    last = heap.pop()\n    if heap:\n        heap[0] = last\n        i = 0\n        while True:\n            small = i\n            for c in (2 * i + 1,):\n                if c < len(heap) and heap[c] < heap[small]:\n                    small = c\n            if small == i:\n                break\n            heap[i], heap[small] = heap[small], heap[i]\n            i = small\n    return top\n\n\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"insert\"):\n        insert(int(op.split()[1]))\n    else:\n        print(extract() if heap else \"EMPTY\")\nprint(*[extract() for _ in range(len(heap))])",
+     "outputs": {
+      "e1": "2\n1\n5 8",
+      "t1": "EMPTY",
+      "t2": "1\n3\n3",
+      "t3": "1\n3\n5 7 9",
+      "t4": "-4",
+      "t5": "1\n3\n6\n7 2 8"
+     }
+    },
+    {
+     "id": "u21.application.no-sift-up",
+     "invariantId": "u21.restore",
+     "misconception": "A new item may stay at the end of the array.",
+     "repair": "After adding a small value, compare it with its parent.",
+     "source": "import sys\n\nheap = []\n\n\ndef insert(v):\n    heap.append(v)\n    i = len(heap) - 1\n    while i > len(heap) and heap[i] < heap[(i - 1) // 2]:\n        parent = (i - 1) // 2\n        heap[i], heap[parent] = heap[parent], heap[i]\n        i = parent\n\n\ndef extract():\n    top = heap[0]\n    last = heap.pop()\n    if heap:\n        heap[0] = last\n        i = 0\n        while True:\n            small = i\n            for c in (2 * i + 1, 2 * i + 2):\n                if c < len(heap) and heap[c] < heap[small]:\n                    small = c\n            if small == i:\n                break\n            heap[i], heap[small] = heap[small], heap[i]\n            i = small\n    return top\n\n\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"insert\"):\n        insert(int(op.split()[1]))\n    else:\n        print(extract() if heap else \"EMPTY\")\nprint(*[extract() for _ in range(len(heap))])",
+     "outputs": {
+      "e1": "5\n2\n1 8",
+      "t1": "EMPTY",
+      "t2": "3\n1\n3",
+      "t3": "9\n1\n3 5 7",
+      "t4": "-4",
+      "t5": "1\n2\n3\n6 7 8"
+     }
+    },
+    {
+     "id": "u21.application.one-step",
+     "invariantId": "u21.restore",
+     "misconception": "A new item may move up only once.",
+     "repair": "After one swap, is the item in order with its new parent?",
+     "source": "import sys\n\nheap = []\n\n\ndef insert(v):\n    heap.append(v)\n    i = len(heap) - 1\n    while i > 0 and heap[i] < heap[(i - 1) // 2]:\n        parent = (i - 1) // 2\n        heap[i], heap[parent] = heap[parent], heap[i]\n        break\n\n\ndef extract():\n    top = heap[0]\n    last = heap.pop()\n    if heap:\n        heap[0] = last\n        i = 0\n        while True:\n            small = i\n            for c in (2 * i + 1, 2 * i + 2):\n                if c < len(heap) and heap[c] < heap[small]:\n                    small = c\n            if small == i:\n                break\n            heap[i], heap[small] = heap[small], heap[i]\n            i = small\n    return top\n\n\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"insert\"):\n        insert(int(op.split()[1]))\n    else:\n        print(extract() if heap else \"EMPTY\")\nprint(*[extract() for _ in range(len(heap))])",
+     "outputs": {
+      "e1": "2\n1\n5 8",
+      "t1": "EMPTY",
+      "t2": "1\n3\n3",
+      "t3": "5\n1\n3 7 9",
+      "t4": "-4",
+      "t5": "1\n2\n3\n6 7 8"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After the top is removed, which child may take its place?",
+    "concept": "Move the last item to the top, then keep swapping it with its smaller child until neither child is smaller. Inserting does the same in the other direction.",
+    "repair": "Draw the tree after each command. Mark the one pair that is out of order and follow it."
+   },
+   "restrictions": [
+    "Build the heap yourself instead of using a library"
+   ]
+  },
+  {
+   "id": "u21.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Merge k streams",
+   "prompt": "Read k sorted lists, one per line. Merge them into one sorted list, keeping repeats. When values are equal, take the one from the earlier list first. Print each value as value:list, where list is the zero-based number of the list it came from. Hold at most one pending item per list in your heap.",
+   "inputDescription": "One sorted list per line. A list can be blank.",
+   "outputDescription": "The merged items on one line.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "rows"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 4\n1 3\n2\n",
+     "output": "1:0 1:1 2:2 3:1 4:0"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no lists",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "a blank list",
+     "input": "\n5\n",
+     "output": "5:1"
+    },
+    {
+     "id": "t3",
+     "label": "one list",
+     "input": "1 1 2\n",
+     "output": "1:0 1:0 2:0"
+    },
+    {
+     "id": "t4",
+     "label": "all equal",
+     "input": "7\n7\n7\n",
+     "output": "7:0 7:1 7:2"
+    },
+    {
+     "id": "t5",
+     "label": "repeats within the first list",
+     "input": "2 2\n2\n",
+     "output": "2:0 2:0 2:1"
+    },
+    {
+     "id": "t6",
+     "label": "negative values",
+     "input": "-1 3\n-5 9\n",
+     "output": "-5:1 -1:0 3:0 9:1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import heapq\nimport sys\n\nlists = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nheap = [(vals[0], k, 0) for k, vals in enumerate(lists) if vals]\nheapq.heapify(heap)\nout = []\nwhile heap:\n    value, k, i = heapq.heappop(heap)\n    out.append(f\"{value}:{k}\")\n    if i + 1 < len(lists[k]):\n        heapq.heappush(heap, (lists[k][i + 1], k, i + 1))\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u21.challenge.tie-later",
+     "invariantId": "u21.order",
+     "misconception": "Equal values may come out with the later list first.",
+     "repair": "What does your heap compare after the values?",
+     "source": "import heapq\nimport sys\n\nlists = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nheap = [(vals[0], -k, 0) for k, vals in enumerate(lists) if vals]\nheapq.heapify(heap)\nout = []\nwhile heap:\n    value, k, i = heapq.heappop(heap)\n    k = -k\n    out.append(f\"{value}:{k}\")\n    if i + 1 < len(lists[k]):\n        heapq.heappush(heap, (lists[k][i + 1], -k, i + 1))\nprint(*out)",
+     "outputs": {
+      "e1": "1:1 1:0 2:2 3:1 4:0",
+      "t1": "",
+      "t2": "5:1",
+      "t3": "1:0 1:0 2:0",
+      "t4": "7:2 7:1 7:0",
+      "t5": "2:1 2:0 2:0",
+      "t6": "-5:1 -1:0 3:0 9:1"
+     }
+    },
+    {
+     "id": "u21.challenge.first-only",
+     "invariantId": "u21.restore",
+     "misconception": "Only the first item of each list may be used.",
+     "repair": "After an item is taken, what replaces it in the heap?",
+     "source": "import heapq\nimport sys\n\nlists = [[int(x) for x in row.split()] for row in sys.stdin.read().splitlines()]\nheap = [(vals[0], k, 0) for k, vals in enumerate(lists) if vals]\nheapq.heapify(heap)\nout = []\nwhile heap:\n    value, k, i = heapq.heappop(heap)\n    out.append(f\"{value}:{k}\")\nprint(*out)",
+     "outputs": {
+      "e1": "1:0 1:1 2:2",
+      "t1": "",
+      "t2": "5:1",
+      "t3": "1:0",
+      "t4": "7:0 7:1 7:2",
+      "t5": "2:0 2:1",
+      "t6": "-5:1 -1:0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After taking an item, which list does the next pending item come from?",
+    "concept": "The smallest unread item is at the front of some list. Keep those fronts in a heap, and replace each one you take with the next from the same list.",
+    "repair": "Trace the example. Write the heap contents before each removal, including the list numbers."
+   },
+   "restrictions": [
+    "Hold at most one pending item per list in the heap"
+   ]
+  }
+ ]
+}

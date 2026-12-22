@@ -1,0 +1,421 @@
+{
+ "schemaVersion": 1,
+ "id": "u12",
+ "slug": "classes-objects",
+ "course": "Programming Fundamentals",
+ "title": "Classes and objects",
+ "concept": "An object keeps its own data, and its methods protect the rules that data must follow.",
+ "keywords": [
+  "class",
+  "object",
+  "instance",
+  "constructor",
+  "method",
+  "field",
+  "attribute",
+  "encapsulation",
+  "self",
+  "this"
+ ],
+ "invariants": [
+  {
+   "id": "u12.own",
+   "statement": "Each instance has its own copy of its fields.",
+   "explanation": "Changing one object leaves the others alone. A value shared by the whole class behaves differently, because every object sees the change."
+  },
+  {
+   "id": "u12.valid",
+   "statement": "Every method leaves the object in a valid state.",
+   "explanation": "If a request would break a rule, the method limits or refuses it. Code outside the class then never has to repair the object."
+  },
+  {
+   "id": "u12.construct",
+   "statement": "The constructor gives every field its first value.",
+   "explanation": "A field that was not set there does not hold the argument, even if the names look alike."
+  }
+ ],
+ "adaptations": {
+  "C": "C has no classes. Use a struct for the data and functions that take a pointer to it.",
+  "JavaScript": "JavaScript numbers and objects work here without type declarations. Use class and constructor."
+ },
+ "exercises": [
+  {
+   "id": "u12.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "A book",
+   "prompt": "Create a class Book whose constructor takes a title and a page count. Read both, create a Book and print its title, a space, then the page count in parentheses. Read the values from the object.",
+   "inputDescription": "Line 1 is the title. Line 2 is the page count.",
+   "outputDescription": "TITLE (PAGES)",
+   "fields": [
+    {
+     "name": "title",
+     "type": "line"
+    },
+    {
+     "name": "pages",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "Dune\n412\n",
+     "output": "Dune (412)"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a title with spaces",
+     "input": "The Hobbit\n310\n",
+     "output": "The Hobbit (310)"
+    },
+    {
+     "id": "t2",
+     "label": "one page",
+     "input": "Note\n1\n",
+     "output": "Note (1)"
+    },
+    {
+     "id": "t3",
+     "label": "a title that is a number",
+     "input": "1984\n328\n",
+     "output": "1984 (328)"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "class Book:\n    def __init__(self, title, pages):\n        self.title = title\n        self.pages = pages\n\n\nbook = Book(input(), int(input()))\nprint(f\"{book.title} ({book.pages})\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u12.foundation.swapped",
+     "invariantId": "u12.construct",
+     "misconception": "The two constructor arguments may be stored in each other’s field.",
+     "repair": "Match each argument with the field it is assigned to.",
+     "source": "class Book:\n    def __init__(self, title, pages):\n        self.title = pages\n        self.pages = title\n\n\nbook = Book(input(), int(input()))\nprint(f\"{book.title} ({book.pages})\")",
+     "outputs": {
+      "e1": "412 (Dune)",
+      "t1": "310 (The Hobbit)",
+      "t2": "1 (Note)",
+      "t3": "328 (1984)"
+     }
+    },
+    {
+     "id": "u12.foundation.format",
+     "invariantId": "u12.construct",
+     "misconception": "The parentheses may be missing.",
+     "repair": "Compare your output with the example one character at a time.",
+     "source": "class Book:\n    def __init__(self, title, pages):\n        self.title = title\n        self.pages = pages\n\n\nbook = Book(input(), int(input()))\nprint(f\"{book.title} {book.pages}\")",
+     "outputs": {
+      "e1": "Dune 412",
+      "t1": "The Hobbit 310",
+      "t2": "Note 1",
+      "t3": "1984 328"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which line stores the title inside the new object?",
+    "concept": "The constructor receives values and saves them in fields. Later code reads the fields from the object.",
+    "repair": "After creating the book, print each field on its own and compare it with the input."
+   },
+   "restrictions": [
+    "Use a class, or a struct in C"
+   ]
+  },
+  {
+   "id": "u12.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Independent counters",
+   "prompt": "Build a class Counter that starts at 0 and has increment and reset. Create two counters, A and B. Read commands, one per line: inc A, inc B, reset A or reset B. Print the final values of A and B.",
+   "inputDescription": "One command per line, possibly none.",
+   "outputDescription": "Two integers separated by a space.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "inc A\ninc A\ninc B\n",
+     "output": "2 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no commands",
+     "input": "",
+     "output": "0 0"
+    },
+    {
+     "id": "t2",
+     "label": "reset affects one counter",
+     "input": "inc A\ninc B\nreset A\n",
+     "output": "0 1"
+    },
+    {
+     "id": "t3",
+     "label": "increment after a reset",
+     "input": "inc A\ninc A\nreset A\ninc A\n",
+     "output": "1 0"
+    },
+    {
+     "id": "t4",
+     "label": "reset at zero",
+     "input": "reset B\n",
+     "output": "0 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\nclass Counter:\n    def __init__(self):\n        self.value = 0\n\n    def increment(self):\n        self.value += 1\n\n    def reset(self):\n        self.value = 0\n\n\ncounters = {\"A\": Counter(), \"B\": Counter()}\nfor row in sys.stdin.read().splitlines():\n    action, name = row.split()\n    if action == \"inc\":\n        counters[name].increment()\n    else:\n        counters[name].reset()\nprint(counters[\"A\"].value, counters[\"B\"].value)"
+   },
+   "commonBugs": [
+    {
+     "id": "u12.practice.shared",
+     "invariantId": "u12.own",
+     "misconception": "Both names may refer to the same counter.",
+     "repair": "Count how many counters your program creates.",
+     "source": "import sys\n\n\nclass Counter:\n    def __init__(self):\n        self.value = 0\n\n    def increment(self):\n        self.value += 1\n\n    def reset(self):\n        self.value = 0\n\n\ncounters = dict.fromkeys(\"AB\", Counter())\nfor row in sys.stdin.read().splitlines():\n    action, name = row.split()\n    if action == \"inc\":\n        counters[name].increment()\n    else:\n        counters[name].reset()\nprint(counters[\"A\"].value, counters[\"B\"].value)",
+     "outputs": {
+      "e1": "3 3",
+      "t1": "0 0",
+      "t2": "0 0",
+      "t3": "1 1",
+      "t4": "0 0"
+     }
+    },
+    {
+     "id": "u12.practice.reset-all",
+     "invariantId": "u12.own",
+     "misconception": "A reset may be clearing both counters.",
+     "repair": "Which object should a reset change?",
+     "source": "import sys\n\n\nclass Counter:\n    def __init__(self):\n        self.value = 0\n\n    def increment(self):\n        self.value += 1\n\n    def reset(self):\n        self.value = 0\n\n\ncounters = {\"A\": Counter(), \"B\": Counter()}\nfor row in sys.stdin.read().splitlines():\n    action, name = row.split()\n    if action == \"inc\":\n        counters[name].increment()\n    else:\n        counters[\"A\"].reset()\n        counters[\"B\"].reset()\nprint(counters[\"A\"].value, counters[\"B\"].value)",
+     "outputs": {
+      "e1": "2 1",
+      "t1": "0 0",
+      "t2": "0 0",
+      "t3": "1 0",
+      "t4": "0 0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After inc A, should B change?",
+    "concept": "Creating an object twice gives two separate sets of fields. Giving one object two names does not.",
+    "repair": "Trace inc A, inc B, reset A and write both values after each command."
+   },
+   "restrictions": [
+    "Use a class, or a struct in C"
+   ]
+  },
+  {
+   "id": "u12.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Water tank",
+   "prompt": "Build a class Tank with a capacity. It starts empty. fill V adds up to V units without passing the capacity. drain V removes up to V units without going below 0. Both return how much was actually moved. Read the capacity, then commands. After each command print the amount moved, a space, then the level.",
+   "inputDescription": "Line 1 is the capacity. Each later line is fill V or drain V with V at least 0.",
+   "outputDescription": "One line per command.",
+   "fields": [
+    {
+     "name": "capacity",
+     "type": "int"
+    },
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "10\nfill 7\nfill 7\ndrain 4\n",
+     "output": "7 7\n3 10\n4 6"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "draining an empty tank",
+     "input": "5\ndrain 3\n",
+     "output": "0 0"
+    },
+    {
+     "id": "t2",
+     "label": "filling exactly to the top",
+     "input": "5\nfill 5\nfill 1\n",
+     "output": "5 5\n0 5"
+    },
+    {
+     "id": "t3",
+     "label": "draining more than the level",
+     "input": "9\nfill 2\ndrain 8\n",
+     "output": "2 2\n2 0"
+    },
+    {
+     "id": "t4",
+     "label": "a tank with no room",
+     "input": "0\nfill 4\n",
+     "output": "0 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\nclass Tank:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.level = 0\n\n    def fill(self, amount):\n        moved = min(amount, self.capacity - self.level)\n        self.level += moved\n        return moved\n\n    def drain(self, amount):\n        moved = min(amount, self.level)\n        self.level -= moved\n        return moved\n\n\ntank = Tank(int(input()))\nfor op in sys.stdin.read().splitlines():\n    name, amount = op.split()\n    moved = tank.fill(int(amount)) if name == \"fill\" else tank.drain(int(amount))\n    print(moved, tank.level)"
+   },
+   "commonBugs": [
+    {
+     "id": "u12.application.requested",
+     "invariantId": "u12.valid",
+     "misconception": "The method may return the amount requested, not the amount moved.",
+     "repair": "When only 3 units fit, what should fill return?",
+     "source": "import sys\n\n\nclass Tank:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.level = 0\n\n    def fill(self, amount):\n        moved = min(amount, self.capacity - self.level)\n        self.level += moved\n        return amount\n\n    def drain(self, amount):\n        moved = min(amount, self.level)\n        self.level -= moved\n        return moved\n\n\ntank = Tank(int(input()))\nfor op in sys.stdin.read().splitlines():\n    name, amount = op.split()\n    moved = tank.fill(int(amount)) if name == \"fill\" else tank.drain(int(amount))\n    print(moved, tank.level)",
+     "outputs": {
+      "e1": "7 7\n7 10\n4 6",
+      "t1": "0 0",
+      "t2": "5 5\n1 5",
+      "t3": "2 2\n2 0",
+      "t4": "4 0"
+     }
+    },
+    {
+     "id": "u12.application.capacity-only",
+     "invariantId": "u12.valid",
+     "misconception": "The remaining room may be measured from an empty tank every time.",
+     "repair": "How much room is left when the tank is not empty?",
+     "source": "import sys\n\n\nclass Tank:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.level = 0\n\n    def fill(self, amount):\n        moved = min(amount, self.capacity)\n        self.level += moved\n        return moved\n\n    def drain(self, amount):\n        moved = min(amount, self.level)\n        self.level -= moved\n        return moved\n\n\ntank = Tank(int(input()))\nfor op in sys.stdin.read().splitlines():\n    name, amount = op.split()\n    moved = tank.fill(int(amount)) if name == \"fill\" else tank.drain(int(amount))\n    print(moved, tank.level)",
+     "outputs": {
+      "e1": "7 7\n7 14\n4 10",
+      "t1": "0 0",
+      "t2": "5 5\n1 6",
+      "t3": "2 2\n2 0",
+      "t4": "0 0"
+     }
+    },
+    {
+     "id": "u12.application.below-zero",
+     "invariantId": "u12.valid",
+     "misconception": "The level may drop below zero.",
+     "repair": "Drain an empty tank and look at its level.",
+     "source": "import sys\n\n\nclass Tank:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.level = 0\n\n    def fill(self, amount):\n        moved = min(amount, self.capacity - self.level)\n        self.level += moved\n        return moved\n\n    def drain(self, amount):\n        moved = amount\n        self.level -= moved\n        return moved\n\n\ntank = Tank(int(input()))\nfor op in sys.stdin.read().splitlines():\n    name, amount = op.split()\n    moved = tank.fill(int(amount)) if name == \"fill\" else tank.drain(int(amount))\n    print(moved, tank.level)",
+     "outputs": {
+      "e1": "7 7\n3 10\n4 6",
+      "t1": "3 -3",
+      "t2": "5 5\n0 5",
+      "t3": "2 2\n8 -6",
+      "t4": "0 0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How much room is left before the second fill?",
+    "concept": "Both methods move the smaller of two amounts: what was asked for and what is possible. They change the level by exactly that amount.",
+    "repair": "For each command write the request, the possible amount, the amount moved and the new level."
+   },
+   "restrictions": [
+    "Use a class, or a struct in C"
+   ]
+  },
+  {
+   "id": "u12.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Library catalog",
+   "prompt": "Build a catalog of books with unique IDs. Commands, one per line:\nadd ID, checkout ID, return ID.\nPrint OK if the command succeeds. Print REJECTED, and change nothing, if add repeats an ID, if checkout names an unknown or checked-out book, or if return names an unknown book or one that is not checked out. After all commands, print how many books are available.",
+   "inputDescription": "One command per line, possibly none.",
+   "outputDescription": "One line per command, then the number available.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "add b1\ncheckout b1\ncheckout b1\nreturn b1\n",
+     "output": "OK\nOK\nREJECTED\nOK\n1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no commands",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "a repeated ID",
+     "input": "add x\nadd x\n",
+     "output": "OK\nREJECTED\n1"
+    },
+    {
+     "id": "t3",
+     "label": "adding a checked-out ID again",
+     "input": "add x\ncheckout x\nadd x\ncheckout x\n",
+     "output": "OK\nOK\nREJECTED\nREJECTED\n0"
+    },
+    {
+     "id": "t4",
+     "label": "returning a book on the shelf",
+     "input": "add x\nreturn x\n",
+     "output": "OK\nREJECTED\n1"
+    },
+    {
+     "id": "t5",
+     "label": "an unknown book",
+     "input": "checkout z\nreturn z\n",
+     "output": "REJECTED\nREJECTED\n0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\nclass Catalog:\n    def __init__(self):\n        self.available = {}\n\n    def add(self, book):\n        if book in self.available:\n            return False\n        self.available[book] = True\n        return True\n\n    def checkout(self, book):\n        if not self.available.get(book, False):\n            return False\n        self.available[book] = False\n        return True\n\n    def give_back(self, book):\n        if self.available.get(book, True):\n            return False\n        self.available[book] = True\n        return True\n\n\ncatalog = Catalog()\nactions = {\"add\": catalog.add, \"checkout\": catalog.checkout, \"return\": catalog.give_back}\nfor op in sys.stdin.read().splitlines():\n    name, book = op.split()\n    print(\"OK\" if actions[name](book) else \"REJECTED\")\nprint(sum(catalog.available.values()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u12.challenge.re-add",
+     "invariantId": "u12.valid",
+     "misconception": "Adding an ID again may put a checked-out book back on the shelf.",
+     "repair": "What does add do when the ID is known but the book is out?",
+     "source": "import sys\n\n\nclass Catalog:\n    def __init__(self):\n        self.available = {}\n\n    def add(self, book):\n        if self.available.get(book, False):\n            return False\n        self.available[book] = True\n        return True\n\n    def checkout(self, book):\n        if not self.available.get(book, False):\n            return False\n        self.available[book] = False\n        return True\n\n    def give_back(self, book):\n        if self.available.get(book, True):\n            return False\n        self.available[book] = True\n        return True\n\n\ncatalog = Catalog()\nactions = {\"add\": catalog.add, \"checkout\": catalog.checkout, \"return\": catalog.give_back}\nfor op in sys.stdin.read().splitlines():\n    name, book = op.split()\n    print(\"OK\" if actions[name](book) else \"REJECTED\")\nprint(sum(catalog.available.values()))",
+     "outputs": {
+      "e1": "OK\nOK\nREJECTED\nOK\n1",
+      "t1": "0",
+      "t2": "OK\nREJECTED\n1",
+      "t3": "OK\nOK\nOK\nOK\n0",
+      "t4": "OK\nREJECTED\n1",
+      "t5": "REJECTED\nREJECTED\n0"
+     }
+    },
+    {
+     "id": "u12.challenge.stray-return",
+     "invariantId": "u12.valid",
+     "misconception": "A return may be accepted for a book that is not checked out.",
+     "repair": "Which two situations should make a return fail?",
+     "source": "import sys\n\n\nclass Catalog:\n    def __init__(self):\n        self.available = {}\n\n    def add(self, book):\n        if book in self.available:\n            return False\n        self.available[book] = True\n        return True\n\n    def checkout(self, book):\n        if not self.available.get(book, False):\n            return False\n        self.available[book] = False\n        return True\n\n    def give_back(self, book):\n        if book not in self.available:\n            return False\n        self.available[book] = True\n        return True\n\n\ncatalog = Catalog()\nactions = {\"add\": catalog.add, \"checkout\": catalog.checkout, \"return\": catalog.give_back}\nfor op in sys.stdin.read().splitlines():\n    name, book = op.split()\n    print(\"OK\" if actions[name](book) else \"REJECTED\")\nprint(sum(catalog.available.values()))",
+     "outputs": {
+      "e1": "OK\nOK\nREJECTED\nOK\n1",
+      "t1": "0",
+      "t2": "OK\nREJECTED\n1",
+      "t3": "OK\nOK\nREJECTED\nREJECTED\n0",
+      "t4": "OK\nOK\n1",
+      "t5": "REJECTED\nREJECTED\n0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which states can a book be in, and which command is allowed in each?",
+    "concept": "Each ID is unknown, on the shelf or checked out. Every command is allowed in exactly one of those states and moves the book to another.",
+    "repair": "Draw the three states with arrows for the commands. Any arrow you did not draw is a rejection."
+   },
+   "restrictions": [
+    "Use a class, or a struct in C"
+   ]
+  }
+ ]
+}

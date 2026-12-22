@@ -1,0 +1,463 @@
+{
+ "schemaVersion": 1,
+ "id": "u29",
+ "slug": "binary-search",
+ "course": "Algorithms",
+ "title": "Binary search",
+ "concept": "Each comparison removes the half that cannot hold the answer.",
+ "keywords": [
+  "binary search",
+  "sorted",
+  "lower bound",
+  "midpoint",
+  "logarithmic",
+  "interval",
+  "first position"
+ ],
+ "invariants": [
+  {
+   "id": "u29.inside",
+   "statement": "If the answer exists, it lies inside the remaining interval.",
+   "explanation": "Decide whether both ends are included, and keep that meaning in the loop condition and in every update."
+  },
+  {
+   "id": "u29.shrink",
+   "statement": "Every step makes the interval smaller.",
+   "explanation": "If an update can leave both ends unchanged, the loop never finishes. Moving past the middle avoids this when the middle has been ruled out."
+  },
+  {
+   "id": "u29.border",
+   "statement": "For a yes or no question that changes once along the line, the search finds the place where it changes.",
+   "explanation": "This finds the first position that qualifies, and also the smallest limit that works, even when there is no list to search."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u29.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Find a value",
+   "prompt": "Read a target and a sorted list of different integers. Print the position of the target, or -1. Use binary search.",
+   "inputDescription": "Line 1 is the target. Line 2 has the sorted list, possibly empty.",
+   "outputDescription": "A position or -1.",
+   "fields": [
+    {
+     "name": "target",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "7\n1 4 7 9\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "1\n\n",
+     "output": "-1"
+    },
+    {
+     "id": "t2",
+     "label": "the first item",
+     "input": "1\n1 4 7\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "the last item",
+     "input": "9\n1 4 7 9\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "one item",
+     "input": "5\n5\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "between two items",
+     "input": "5\n1 4 7\n",
+     "output": "-1"
+    },
+    {
+     "id": "t6",
+     "label": "larger than all",
+     "input": "99\n1 2\n",
+     "output": "-1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nlow, high = 0, len(vals) - 1\nanswer = -1\nwhile low <= high:\n    mid = (low + high) // 2\n    if vals[mid] == target:\n        answer = mid\n        break\n    if vals[mid] < target:\n        low = mid + 1\n    else:\n        high = mid - 1\nprint(answer)"
+   },
+   "commonBugs": [
+    {
+     "id": "u29.foundation.stops-early",
+     "invariantId": "u29.inside",
+     "misconception": "The search may stop while one item is still unchecked.",
+     "repair": "What does your loop do when both ends point to the same item?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nlow, high = 0, len(vals) - 1\nanswer = -1\nwhile low < high:\n    mid = (low + high) // 2\n    if vals[mid] == target:\n        answer = mid\n        break\n    if vals[mid] < target:\n        low = mid + 1\n    else:\n        high = mid - 1\nprint(answer)",
+     "outputs": {
+      "e1": "2",
+      "t1": "-1",
+      "t2": "-1",
+      "t3": "-1",
+      "t4": "-1",
+      "t5": "-1",
+      "t6": "-1"
+     }
+    },
+    {
+     "id": "u29.foundation.other-half",
+     "invariantId": "u29.inside",
+     "misconception": "The half that holds the target may be thrown away.",
+     "repair": "If the middle value is too small, on which side is the target?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\nlow, high = 0, len(vals) - 1\nanswer = -1\nwhile low <= high:\n    mid = (low + high) // 2\n    if vals[mid] == target:\n        answer = mid\n        break\n    if vals[mid] > target:\n        low = mid + 1\n    else:\n        high = mid - 1\nprint(answer)",
+     "outputs": {
+      "e1": "-1",
+      "t1": "-1",
+      "t2": "-1",
+      "t3": "-1",
+      "t4": "0",
+      "t5": "-1",
+      "t6": "-1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When the interval has one item left, does your loop still check it?",
+    "concept": "With both ends included, the interval is empty only when low is greater than high. After each comparison the middle is ruled out too.",
+    "repair": "Trace a list with one item. Write low, high and the middle, then the reason the loop ends."
+   },
+   "restrictions": [
+    "Use binary search"
+   ]
+  },
+  {
+   "id": "u29.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "First value at least x",
+   "prompt": "Read x and a sorted list that may repeat values. Print the first position whose value is at least x. If there is none, print the length of the list. Use binary search.",
+   "inputDescription": "Line 1 is x. Line 2 has the sorted list, possibly empty.",
+   "outputDescription": "A position.",
+   "fields": [
+    {
+     "name": "x",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n1 4 4 8\n",
+     "output": "1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "larger than all",
+     "input": "9\n1 2 3\n",
+     "output": "3"
+    },
+    {
+     "id": "t2",
+     "label": "smaller than all",
+     "input": "0\n1 2 3\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "an empty list",
+     "input": "5\n\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "between values",
+     "input": "5\n1 4 8 9\n",
+     "output": "2"
+    },
+    {
+     "id": "t5",
+     "label": "all equal",
+     "input": "3\n3 3 3 3\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "x = int(input())\nvals = [int(v) for v in input().split()]\nlow, high = 0, len(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if vals[mid] < x:\n        low = mid + 1\n    else:\n        high = mid\nprint(low)"
+   },
+   "commonBugs": [
+    {
+     "id": "u29.practice.after-equal",
+     "invariantId": "u29.border",
+     "misconception": "Values equal to x may be skipped.",
+     "repair": "Does an equal value qualify as at least x?",
+     "source": "x = int(input())\nvals = [int(v) for v in input().split()]\nlow, high = 0, len(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if vals[mid] <= x:\n        low = mid + 1\n    else:\n        high = mid\nprint(low)",
+     "outputs": {
+      "e1": "3",
+      "t1": "3",
+      "t2": "0",
+      "t3": "0",
+      "t4": "2",
+      "t5": "4"
+     }
+    },
+    {
+     "id": "u29.practice.short-interval",
+     "invariantId": "u29.inside",
+     "misconception": "The position after the last item may never be an answer.",
+     "repair": "What should be printed when every value is too small?",
+     "source": "x = int(input())\nvals = [int(v) for v in input().split()]\nlow, high = 0, max(0, len(vals) - 1)\nwhile low < high:\n    mid = (low + high) // 2\n    if vals[mid] < x:\n        low = mid + 1\n    else:\n        high = mid\nprint(low)",
+     "outputs": {
+      "e1": "1",
+      "t1": "2",
+      "t2": "0",
+      "t3": "0",
+      "t4": "2",
+      "t5": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When the middle value equals x, can the answer be further left?",
+    "concept": "Everything before low is too small and everything from high on qualifies. When they meet, that is the border.",
+    "repair": "Trace x = 4 with 1 4 4 8. After each step, mark the positions known to be too small and those known to qualify."
+   },
+   "restrictions": [
+    "Use binary search"
+   ]
+  },
+  {
+   "id": "u29.application",
+   "version": 1,
+   "level": "Application",
+   "title": "First and last position",
+   "prompt": "Read a target and a sorted list that may repeat values. Print the first and last positions of the target, or -1 -1 if it is missing. Use logarithmic time.",
+   "inputDescription": "Line 1 is the target. Line 2 has the sorted list, possibly empty.",
+   "outputDescription": "Two positions.",
+   "fields": [
+    {
+     "name": "target",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n1 4 4 4 9\n",
+     "output": "1 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "missing",
+     "input": "5\n1 4 9\n",
+     "output": "-1 -1"
+    },
+    {
+     "id": "t2",
+     "label": "an empty list",
+     "input": "5\n\n",
+     "output": "-1 -1"
+    },
+    {
+     "id": "t3",
+     "label": "appears once",
+     "input": "9\n1 4 9\n",
+     "output": "2 2"
+    },
+    {
+     "id": "t4",
+     "label": "the whole list",
+     "input": "2\n2 2\n",
+     "output": "0 1"
+    },
+    {
+     "id": "t5",
+     "label": "larger than all",
+     "input": "10\n1 2\n",
+     "output": "-1 -1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "target = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef border(x):\n    low, high = 0, len(vals)\n    while low < high:\n        mid = (low + high) // 2\n        if vals[mid] < x:\n            low = mid + 1\n        else:\n            high = mid\n    return low\n\n\nfirst = border(target)\nlast = border(target + 1) - 1\nprint(first, last) if first <= last else print(-1, -1)"
+   },
+   "commonBugs": [
+    {
+     "id": "u29.application.one-past",
+     "invariantId": "u29.border",
+     "misconception": "The last position may be one too far.",
+     "repair": "What does the border after the target point to?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef border(x):\n    low, high = 0, len(vals)\n    while low < high:\n        mid = (low + high) // 2\n        if vals[mid] < x:\n            low = mid + 1\n        else:\n            high = mid\n    return low\n\n\nfirst = border(target)\nlast = min(border(target + 1), len(vals) - 1)\nprint(first, last) if first <= last else print(-1, -1)",
+     "outputs": {
+      "e1": "1 4",
+      "t1": "2 2",
+      "t2": "-1 -1",
+      "t3": "2 2",
+      "t4": "0 1",
+      "t5": "-1 -1"
+     }
+    },
+    {
+     "id": "u29.application.no-missing",
+     "invariantId": "u29.inside",
+     "misconception": "A missing target may still give positions.",
+     "repair": "How can you tell from the two borders that the target is not there?",
+     "source": "target = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef border(x):\n    low, high = 0, len(vals)\n    while low < high:\n        mid = (low + high) // 2\n        if vals[mid] < x:\n            low = mid + 1\n        else:\n            high = mid\n    return low\n\n\nfirst = border(target)\nlast = border(target + 1) - 1\nprint(first, last)",
+     "outputs": {
+      "e1": "1 3",
+      "t1": "2 1",
+      "t2": "0 -1",
+      "t3": "2 2",
+      "t4": "0 1",
+      "t5": "2 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which question finds the end of the block of equal values?",
+    "concept": "The block begins at the first value that is at least the target. It ends just before the first value that is greater.",
+    "repair": "For 1 4 4 4 9, write the answer to both border questions, then turn them into two positions."
+   },
+   "restrictions": [
+    "Use logarithmic time"
+   ]
+  },
+  {
+   "id": "u29.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Balance the parts",
+   "prompt": "Read k and a list of positive integers, with k from 1 through the length. Split the list into exactly k contiguous nonempty parts so that the largest part sum is as small as possible. Print that sum.",
+   "inputDescription": "Line 1 is k. Line 2 has the list.",
+   "outputDescription": "The smallest possible largest sum.",
+   "fields": [
+    {
+     "name": "k",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n7 2 5 10 8\n",
+     "output": "18",
+     "note": "7 + 2 + 5 and 10 + 8."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one part",
+     "input": "1\n1 2 3\n",
+     "output": "6"
+    },
+    {
+     "id": "t2",
+     "label": "every item alone",
+     "input": "3\n4 9 2\n",
+     "output": "9"
+    },
+    {
+     "id": "t3",
+     "label": "one large item",
+     "input": "2\n1 1 50 1\n",
+     "output": "51"
+    },
+    {
+     "id": "t4",
+     "label": "equal items",
+     "input": "3\n2 2 2 2\n",
+     "output": "4"
+    },
+    {
+     "id": "t5",
+     "label": "more parts than needed",
+     "input": "4\n10 1 1 1 1\n",
+     "output": "10"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "k = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef parts(limit):\n    used, room = 1, limit\n    for v in vals:\n        if v > room:\n            used += 1\n            room = limit\n        room -= v\n    return used\n\n\nlow, high = max(vals), sum(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if parts(mid) <= k:\n        high = mid\n    else:\n        low = mid + 1\nprint(low)"
+   },
+   "commonBugs": [
+    {
+     "id": "u29.challenge.average",
+     "invariantId": "u29.border",
+     "misconception": "The total may simply be divided by k.",
+     "repair": "Can the list always be cut into parts with equal sums?",
+     "source": "k = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef parts(limit):\n    used, room = 1, limit\n    for v in vals:\n        if v > room:\n            used += 1\n            room = limit\n        room -= v\n    return used\n\n\nlow, high = max(vals), sum(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if parts(mid) <= k:\n        high = mid\n    else:\n        low = mid + 1\nprint(-(-sum(vals) // k))",
+     "outputs": {
+      "e1": "16",
+      "t1": "6",
+      "t2": "5",
+      "t3": "27",
+      "t4": "3",
+      "t5": "4"
+     }
+    },
+    {
+     "id": "u29.challenge.exact-only",
+     "invariantId": "u29.border",
+     "misconception": "A limit that needs fewer than k parts may be rejected.",
+     "repair": "If a limit works with fewer parts, can you split one of them further?",
+     "source": "k = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef parts(limit):\n    used, room = 1, limit\n    for v in vals:\n        if v > room:\n            used += 1\n            room = limit\n        room -= v\n    return used\n\n\nlow, high = max(vals), sum(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if parts(mid) < k:\n        high = mid\n    else:\n        low = mid + 1\nprint(low)",
+     "outputs": {
+      "e1": "32",
+      "t1": "6",
+      "t2": "11",
+      "t3": "53",
+      "t4": "4",
+      "t5": "10"
+     }
+    },
+    {
+     "id": "u29.challenge.from-one",
+     "invariantId": "u29.inside",
+     "misconception": "Limits smaller than the largest item may be tried.",
+     "repair": "Can an item be cut into pieces?",
+     "source": "k = int(input())\nvals = [int(x) for x in input().split()]\n\n\ndef parts(limit):\n    used, room = 1, limit\n    for v in vals:\n        if v > room:\n            used += 1\n            room = limit\n        room -= v\n    return used\n\n\nlow, high = 1, sum(vals)\nwhile low < high:\n    mid = (low + high) // 2\n    if parts(mid) <= k:\n        high = mid\n    else:\n        low = mid + 1\nprint(low)",
+     "outputs": {
+      "e1": "18",
+      "t1": "6",
+      "t2": "4",
+      "t3": "51",
+      "t4": "4",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "For a given limit, how many parts do you need?",
+    "concept": "If a limit works, every larger limit works too. Search for the smallest one, between the largest item and the total, by filling parts from left to right.",
+    "repair": "Check the limits 17 and 18 on the example. Write the parts you get for each."
+   },
+   "restrictions": []
+  }
+ ]
+}

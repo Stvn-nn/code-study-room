@@ -1,0 +1,407 @@
+{
+ "schemaVersion": 1,
+ "id": "u18",
+ "slug": "stacks-queues",
+ "course": "Data Structures",
+ "title": "Stacks and queues",
+ "concept": "A stack returns the newest item first, and a queue returns the oldest first.",
+ "keywords": [
+  "stack",
+  "queue",
+  "push",
+  "pop",
+  "enqueue",
+  "dequeue",
+  "lifo",
+  "fifo",
+  "parentheses",
+  "balanced"
+ ],
+ "invariants": [
+  {
+   "id": "u18.lifo",
+   "statement": "The top of a stack is always the most recent item that has not been removed.",
+   "explanation": "The first item in is the last one out, so a stack reverses the order of whatever passes through it."
+  },
+  {
+   "id": "u18.pending",
+   "statement": "The stack holds exactly the items still waiting for a partner or an answer.",
+   "explanation": "When the partner arrives, the waiting item is on top. Anything left at the end never found a partner."
+  },
+  {
+   "id": "u18.two",
+   "statement": "With two stacks, the queue order is the outgoing stack from the top, then the incoming stack from the bottom.",
+   "explanation": "Items move across only when the outgoing stack is empty. Each item moves once, so the average cost stays constant."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u18.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Pop order",
+   "prompt": "Push the integers onto a stack in the order given. Then pop until the stack is empty and print the values in the order they come off.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The values in pop order.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3\n",
+     "output": "3 2 1"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty stack",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one value",
+     "input": "6\n",
+     "output": "6"
+    },
+    {
+     "id": "t3",
+     "label": "not sorted",
+     "input": "5 1 4\n",
+     "output": "4 1 5"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "pile = [int(x) for x in input().split()]\nout = []\nwhile pile:\n    out.append(pile.pop())\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u18.foundation.queue-order",
+     "invariantId": "u18.lifo",
+     "misconception": "Items may be removed from the bottom of the stack.",
+     "repair": "Which item was added last, and is it the first to leave?",
+     "source": "pile = [int(x) for x in input().split()]\nout = []\nwhile pile:\n    out.append(pile.pop(0))\nprint(*out)",
+     "outputs": {
+      "e1": "1 2 3",
+      "t1": "",
+      "t2": "6",
+      "t3": "5 1 4"
+     }
+    },
+    {
+     "id": "u18.foundation.leaves-one",
+     "invariantId": "u18.lifo",
+     "misconception": "One item may be left on the stack.",
+     "repair": "What is true about the stack when your loop stops?",
+     "source": "pile = [int(x) for x in input().split()]\nout = []\nwhile len(pile) > 1:\n    out.append(pile.pop())\nprint(*out)",
+     "outputs": {
+      "e1": "3 2",
+      "t1": "",
+      "t2": "",
+      "t3": "4 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which value is on top after the last push?",
+    "concept": "Pushing and popping both happen at the top, so the newest value leaves first.",
+    "repair": "Trace 5 1 4 and write the stack after each pop."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u18.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Balanced parentheses",
+   "prompt": "Read a line. Ignore every character except ( and ). Print true if each closing parenthesis matches an earlier opening one and none are left open. Otherwise print false.",
+   "inputDescription": "One line of text, possibly empty.",
+   "outputDescription": "true or false.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "f(a, (b))\n",
+     "output": "true"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "closing first",
+     "input": ")(\n",
+     "output": "false"
+    },
+    {
+     "id": "t2",
+     "label": "left open",
+     "input": "((x)\n",
+     "output": "false"
+    },
+    {
+     "id": "t3",
+     "label": "no parentheses",
+     "input": "abc\n",
+     "output": "true"
+    },
+    {
+     "id": "t4",
+     "label": "an empty line",
+     "input": "\n",
+     "output": "true"
+    },
+    {
+     "id": "t5",
+     "label": "one too many",
+     "input": "())\n",
+     "output": "false"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "open_count = 0\nok = True\nfor ch in input():\n    if ch == \"(\":\n        open_count += 1\n    elif ch == \")\":\n        open_count -= 1\n        if open_count < 0:\n            ok = False\n            break\nprint(\"true\" if ok and open_count == 0 else \"false\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u18.practice.totals-only",
+     "invariantId": "u18.pending",
+     "misconception": "Only the totals may be compared, so the order is ignored.",
+     "repair": "Try a closing parenthesis before an opening one.",
+     "source": "open_count = 0\nok = True\nfor ch in input():\n    if ch == \"(\":\n        open_count += 1\n    elif ch == \")\":\n        open_count -= 1\nprint(\"true\" if ok and open_count == 0 else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "true",
+      "t2": "false",
+      "t3": "true",
+      "t4": "true",
+      "t5": "false"
+     }
+    },
+    {
+     "id": "u18.practice.ignores-open",
+     "invariantId": "u18.pending",
+     "misconception": "Parentheses that are never closed may be accepted.",
+     "repair": "What should be left waiting at the end of the line?",
+     "source": "open_count = 0\nok = True\nfor ch in input():\n    if ch == \"(\":\n        open_count += 1\n    elif ch == \")\":\n        open_count -= 1\n        if open_count < 0:\n            ok = False\n            break\nprint(\"true\" if ok else \"false\")",
+     "outputs": {
+      "e1": "true",
+      "t1": "false",
+      "t2": "true",
+      "t3": "true",
+      "t4": "true",
+      "t5": "false"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does it mean if a closing parenthesis arrives and nothing is waiting?",
+    "concept": "Opening parentheses wait for a partner. A closing one takes the most recent, and nothing may be waiting at the end.",
+    "repair": "Trace )( and write how many are waiting after each character."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u18.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Queue from two stacks",
+   "prompt": "Implement a queue using only two stacks. Commands, one per line: enqueue V or dequeue. For each dequeue print the value removed, or EMPTY if there is none. Each operation should take constant time on average.",
+   "inputDescription": "One command per line.",
+   "outputDescription": "One line per dequeue.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "enqueue 1\nenqueue 2\ndequeue\nenqueue 3\ndequeue\ndequeue\n",
+     "output": "1\n2\n3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "dequeue when empty",
+     "input": "dequeue\nenqueue 4\ndequeue\ndequeue\n",
+     "output": "EMPTY\n4\nEMPTY"
+    },
+    {
+     "id": "t2",
+     "label": "adding while items wait",
+     "input": "enqueue 1\nenqueue 2\nenqueue 3\ndequeue\nenqueue 4\ndequeue\ndequeue\ndequeue\n",
+     "output": "1\n2\n3\n4"
+    },
+    {
+     "id": "t3",
+     "label": "no dequeues",
+     "input": "enqueue 9\n",
+     "output": ""
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nincoming = []\noutgoing = []\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"enqueue\"):\n        incoming.append(int(op.split()[1]))\n        continue\n    if not outgoing:\n        while incoming:\n            outgoing.append(incoming.pop())\n    print(outgoing.pop() if outgoing else \"EMPTY\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u18.application.stack-order",
+     "invariantId": "u18.lifo",
+     "misconception": "The newest item may be removed first.",
+     "repair": "After two enqueues, which value should leave first?",
+     "source": "import sys\n\nincoming = []\noutgoing = []\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"enqueue\"):\n        incoming.append(int(op.split()[1]))\n        continue\n    print(incoming.pop() if incoming else \"EMPTY\")",
+     "outputs": {
+      "e1": "2\n3\n1",
+      "t1": "EMPTY\n4\nEMPTY",
+      "t2": "3\n4\n2\n1",
+      "t3": ""
+     }
+    },
+    {
+     "id": "u18.application.moves-early",
+     "invariantId": "u18.two",
+     "misconception": "Items may be moved across while older ones are still waiting there.",
+     "repair": "Is the outgoing stack always empty before you move items onto it?",
+     "source": "import sys\n\nincoming = []\noutgoing = []\nfor op in sys.stdin.read().splitlines():\n    if op.startswith(\"enqueue\"):\n        incoming.append(int(op.split()[1]))\n        continue\n    if True:\n        while incoming:\n            outgoing.append(incoming.pop())\n    print(outgoing.pop() if outgoing else \"EMPTY\")",
+     "outputs": {
+      "e1": "1\n3\n2",
+      "t1": "EMPTY\n4\nEMPTY",
+      "t2": "1\n4\n2\n3",
+      "t3": ""
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When is it safe to move items from one stack to the other?",
+    "concept": "Moving a stack onto another reverses it, which turns newest first into oldest first. Move only when the outgoing stack is empty.",
+    "repair": "Trace three enqueues, a dequeue, an enqueue and a dequeue. Draw both stacks after each command."
+   },
+   "restrictions": [
+    "Use only stack operations"
+   ]
+  },
+  {
+   "id": "u18.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Next greater value",
+   "prompt": "For each integer in a list, find the first strictly greater value to its right. Print the answers in order on one line, using NONE where there is no such value. Aim for linear time.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "One answer per item, separated by spaces.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2 1 3 2\n",
+     "output": "3 3 NONE NONE"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "equal values",
+     "input": "4 4 5\n",
+     "output": "5 5 NONE"
+    },
+    {
+     "id": "t3",
+     "label": "always decreasing",
+     "input": "3 2 1\n",
+     "output": "NONE NONE NONE"
+    },
+    {
+     "id": "t4",
+     "label": "the nearest, not the largest",
+     "input": "1 2 9\n",
+     "output": "2 9 NONE"
+    },
+    {
+     "id": "t5",
+     "label": "negative values",
+     "input": "-5 -7 -6 0\n",
+     "output": "0 -6 0 NONE"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nanswer = [\"NONE\"] * len(vals)\nwaiting = []\nfor i, v in enumerate(vals):\n    while waiting and vals[waiting[-1]] < v:\n        answer[waiting.pop()] = v\n    waiting.append(i)\nprint(*answer)"
+   },
+   "commonBugs": [
+    {
+     "id": "u18.challenge.equal-counts",
+     "invariantId": "u18.pending",
+     "misconception": "An equal value may be accepted as greater.",
+     "repair": "Read the word strictly again and test 4 4 5.",
+     "source": "vals = [int(x) for x in input().split()]\nanswer = [\"NONE\"] * len(vals)\nwaiting = []\nfor i, v in enumerate(vals):\n    while waiting and vals[waiting[-1]] <= v:\n        answer[waiting.pop()] = v\n    waiting.append(i)\nprint(*answer)",
+     "outputs": {
+      "e1": "3 3 NONE NONE",
+      "t1": "",
+      "t2": "4 5 NONE",
+      "t3": "NONE NONE NONE",
+      "t4": "2 9 NONE",
+      "t5": "0 -6 0 NONE"
+     }
+    },
+    {
+     "id": "u18.challenge.one-answer",
+     "invariantId": "u18.pending",
+     "misconception": "Only one waiting item may receive an answer from each new value.",
+     "repair": "Can one large value answer several earlier items?",
+     "source": "vals = [int(x) for x in input().split()]\nanswer = [\"NONE\"] * len(vals)\nwaiting = []\nfor i, v in enumerate(vals):\n    if waiting and vals[waiting[-1]] < v:\n        answer[waiting.pop()] = v\n    waiting.append(i)\nprint(*answer)",
+     "outputs": {
+      "e1": "NONE 3 NONE NONE",
+      "t1": "",
+      "t2": "NONE 5 NONE",
+      "t3": "NONE NONE NONE",
+      "t4": "2 9 NONE",
+      "t5": "NONE -6 0 NONE"
+     }
+    },
+    {
+     "id": "u18.challenge.largest",
+     "invariantId": "u18.pending",
+     "misconception": "The largest value to the right may be used instead of the nearest greater one.",
+     "repair": "Test 1 2 9 and check the first answer.",
+     "source": "vals = [int(x) for x in input().split()]\nprint(*[max(vals[i + 1:]) if vals[i + 1:] and max(vals[i + 1:]) > v else \"NONE\" for i, v in enumerate(vals)])",
+     "outputs": {
+      "e1": "3 3 NONE NONE",
+      "t1": "",
+      "t2": "5 5 NONE",
+      "t3": "NONE NONE NONE",
+      "t4": "9 9 NONE",
+      "t5": "0 0 0 NONE"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When a large value arrives, which earlier items has it just answered?",
+    "concept": "Keep the positions that still have no answer. Their values never increase from bottom to top, so a new value answers items from the top until one is not smaller.",
+    "repair": "Trace 2 1 3 2 and write the waiting positions after each value."
+   },
+   "restrictions": [
+    "Aim for linear time"
+   ]
+  }
+ ]
+}

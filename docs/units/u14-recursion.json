@@ -1,0 +1,438 @@
+{
+ "schemaVersion": 1,
+ "id": "u14",
+ "slug": "recursion",
+ "course": "Programming Fundamentals",
+ "title": "Recursion",
+ "concept": "A recursive function answers a small case directly and builds every larger answer from a smaller one.",
+ "keywords": [
+  "recursion",
+  "recursive",
+  "base case",
+  "call stack",
+  "nested",
+  "depth",
+  "flatten"
+ ],
+ "invariants": [
+  {
+   "id": "u14.base",
+   "statement": "Every chain of calls reaches a case that is answered without another call.",
+   "explanation": "If a call can skip past the stopping case, the chain never ends. Check the smallest inputs, including zero and empty."
+  },
+  {
+   "id": "u14.smaller",
+   "statement": "Each call works on a strictly smaller problem and trusts its answer.",
+   "explanation": "You do not need to follow every level. Assume the smaller call is right and check that this level combines it properly."
+  },
+  {
+   "id": "u14.path",
+   "statement": "What a call needs to know about its position is passed down, and results are passed back up.",
+   "explanation": "Depth and path grow by one step per level. Each call works with its own values, so sibling calls do not affect each other."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u14.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Sum down to one",
+   "prompt": "Write a recursive function that returns the sum of the integers from 1 through n, for n at least 0. Print the result.",
+   "inputDescription": "One integer from 0 to 500.",
+   "outputDescription": "The sum.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n",
+     "output": "10"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "a larger n",
+     "input": "500\n",
+     "output": "125250"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def total(n):\n    if n == 0:\n        return 0\n    return n + total(n - 1)\n\n\nprint(total(int(input())))"
+   },
+   "commonBugs": [
+    {
+     "id": "u14.foundation.base-one",
+     "invariantId": "u14.base",
+     "misconception": "The stopping case may return 1 instead of the sum of nothing.",
+     "repair": "What is the sum when n is 0?",
+     "source": "def total(n):\n    if n == 0:\n        return 1\n    return n + total(n - 1)\n\n\nprint(total(int(input())))",
+     "outputs": {
+      "e1": "11",
+      "t1": "1",
+      "t2": "2",
+      "t3": "125251"
+     }
+    },
+    {
+     "id": "u14.foundation.misses-zero",
+     "invariantId": "u14.base",
+     "misconception": "An input of 0 may skip past the stopping case.",
+     "repair": "Follow the calls when n starts at 0.",
+     "source": "def total(n):\n    if n == 1:\n        return 1\n    return n + total(n - 1)\n\n\nprint(total(int(input())))",
+     "outputs": {
+      "e1": "10",
+      "t1": null,
+      "t2": "1",
+      "t3": "125250"
+     }
+    },
+    {
+     "id": "u14.foundation.no-add",
+     "invariantId": "u14.smaller",
+     "misconception": "The current value may not be added to the smaller answer.",
+     "repair": "What does this call add to the result it receives?",
+     "source": "def total(n):\n    if n == 0:\n        return 0\n    return total(n - 1)\n\n\nprint(total(int(input())))",
+     "outputs": {
+      "e1": "0",
+      "t1": "0",
+      "t2": "0",
+      "t3": "0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which value of n can be answered without another call?",
+    "concept": "The sum through n is n added to the sum through n - 1. Repeating that reaches 0, whose sum is known.",
+    "repair": "Write the calls for n = 2, then fill in the return values from the last call back to the first."
+   },
+   "restrictions": [
+    "Use recursion"
+   ]
+  },
+  {
+   "id": "u14.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Sum of digits",
+   "prompt": "Write a recursive function that adds the decimal digits of a nonnegative integer. Print the result.",
+   "inputDescription": "One nonnegative integer.",
+   "outputDescription": "The sum of its digits.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "507\n",
+     "output": "12"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one digit",
+     "input": "9\n",
+     "output": "9"
+    },
+    {
+     "id": "t3",
+     "label": "zeros at the end",
+     "input": "1000\n",
+     "output": "1"
+    },
+    {
+     "id": "t4",
+     "label": "many digits",
+     "input": "999999999\n",
+     "output": "81"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def digits(n):\n    if n < 10:\n        return n\n    return n % 10 + digits(n // 10)\n\n\nprint(digits(int(input())))"
+   },
+   "commonBugs": [
+    {
+     "id": "u14.practice.stops-early",
+     "invariantId": "u14.base",
+     "misconception": "The last remaining digit may be dropped.",
+     "repair": "What should the function return for a one-digit number?",
+     "source": "def digits(n):\n    if n < 10:\n        return 0\n    return n % 10 + digits(n // 10)\n\n\nprint(digits(int(input())))",
+     "outputs": {
+      "e1": "7",
+      "t1": "0",
+      "t2": "0",
+      "t3": "0",
+      "t4": "72"
+     }
+    },
+    {
+     "id": "u14.practice.counts",
+     "invariantId": "u14.smaller",
+     "misconception": "The function may count digits instead of adding them.",
+     "repair": "What does each call add to the smaller answer?",
+     "source": "def digits(n):\n    if n < 10:\n        return 1\n    return 1 + digits(n // 10)\n\n\nprint(digits(int(input())))",
+     "outputs": {
+      "e1": "3",
+      "t1": "1",
+      "t2": "1",
+      "t3": "4",
+      "t4": "9"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which numbers already equal the sum of their digits?",
+    "concept": "The last digit is the remainder after dividing by 10, and the rest of the number is the quotient. The quotient has one digit fewer.",
+    "repair": "Trace 507. For each call write the last digit and the number that is passed on."
+   },
+   "restrictions": [
+    "Use recursion"
+   ]
+  },
+  {
+   "id": "u14.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Flatten a nested list",
+   "prompt": "Read a list of integers that may contain lists inside lists, written with square brackets and commas, such as [1,[2,[3]],4]. Use recursion to print the integers from left to right on one line.",
+   "inputDescription": "One line with a nested list. There are no spaces.",
+   "outputDescription": "The integers separated by spaces.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "[1,[2,[3]],4]\n",
+     "output": "1 2 3 4"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "[]\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "empty lists inside",
+     "input": "[[],[5],[]]\n",
+     "output": "5"
+    },
+    {
+     "id": "t3",
+     "label": "deep nesting",
+     "input": "[[[[7]]]]\n",
+     "output": "7"
+    },
+    {
+     "id": "t4",
+     "label": "negative and long numbers",
+     "input": "[-10,[20,-3]]\n",
+     "output": "-10 20 -3"
+    },
+    {
+     "id": "t5",
+     "label": "a flat list",
+     "input": "[3,1,2]\n",
+     "output": "3 1 2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import json\n\n\ndef flatten(item):\n    if isinstance(item, int):\n        return [item]\n    out = []\n    for part in item:\n        out += flatten(part)\n    return out\n\n\nprint(*flatten(json.loads(input())))"
+   },
+   "commonBugs": [
+    {
+     "id": "u14.application.one-level",
+     "invariantId": "u14.smaller",
+     "misconception": "Only the first level of inner lists may be opened.",
+     "repair": "What happens to a list that is inside an inner list?",
+     "source": "import json\n\n\ndef flatten(item):\n    if isinstance(item, int):\n        return [item]\n    out = []\n    for part in item:\n        out += [part] if isinstance(part, int) else [p for p in part if isinstance(p, int)]\n    return out\n\n\nprint(*flatten(json.loads(input())))",
+     "outputs": {
+      "e1": "1 2 4",
+      "t1": "",
+      "t2": "5",
+      "t3": "",
+      "t4": "-10 20 -3",
+      "t5": "3 1 2"
+     }
+    },
+    {
+     "id": "u14.application.skips-lists",
+     "invariantId": "u14.smaller",
+     "misconception": "Inner lists may be skipped.",
+     "repair": "Which items does your loop handle, and which does it ignore?",
+     "source": "import json\n\n\ndef flatten(item):\n    if isinstance(item, int):\n        return [item]\n    out = []\n    for part in item:\n        out += [part] if isinstance(part, int) else []\n    return out\n\n\nprint(*flatten(json.loads(input())))",
+     "outputs": {
+      "e1": "1 4",
+      "t1": "",
+      "t2": "",
+      "t3": "",
+      "t4": "-10",
+      "t5": "3 1 2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What should your function return for a single integer?",
+    "concept": "An item is either an integer, which is already flat, or a list, whose parts are flattened and joined in order.",
+    "repair": "Trace [1,[2]] and write what each call returns to the one above it."
+   },
+   "restrictions": [
+    "Use recursion"
+   ]
+  },
+  {
+   "id": "u14.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Deepest integer",
+   "prompt": "Read a nested list of integers written with square brackets, commas and no spaces. Find the integer at the greatest depth. If several share that depth, choose the leftmost.\nPrint the integer, then its path: the zero-based positions to follow from the outer list. Print NONE if there are no integers.",
+   "inputDescription": "One line with a nested list.",
+   "outputDescription": "The integer and its path separated by spaces, or NONE.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "[4,[7,[9]],2]\n",
+     "output": "9 1 1 0"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no integers",
+     "input": "[[],[[]]]\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t2",
+     "label": "a flat list keeps the leftmost",
+     "input": "[5,6]\n",
+     "output": "5 0"
+    },
+    {
+     "id": "t3",
+     "label": "a tie between branches",
+     "input": "[[1],[2]]\n",
+     "output": "1 0 0"
+    },
+    {
+     "id": "t4",
+     "label": "an empty deep list does not count",
+     "input": "[3,[[[]]]]\n",
+     "output": "3 0"
+    },
+    {
+     "id": "t5",
+     "label": "the deepest is last",
+     "input": "[1,[2],[[8]]]\n",
+     "output": "8 2 0 0"
+    },
+    {
+     "id": "t6",
+     "label": "a larger value is not deeper",
+     "input": "[9,[1]]\n",
+     "output": "1 1 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import json\n\n\ndef deepest(item, path):\n    if isinstance(item, int):\n        return (len(path), item, path)\n    best = None\n    for i, part in enumerate(item):\n        found = deepest(part, path + [i])\n        if found and (best is None or found[0] > best[0]):\n            best = found\n    return best\n\n\nanswer = deepest(json.loads(input()), [])\nprint(answer[1], *answer[2]) if answer else print(\"NONE\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u14.challenge.rightmost",
+     "invariantId": "u14.path",
+     "misconception": "A later integer at the same depth may replace the earlier one.",
+     "repair": "Check your comparison when two depths are equal.",
+     "source": "import json\n\n\ndef deepest(item, path):\n    if isinstance(item, int):\n        return (len(path), item, path)\n    best = None\n    for i, part in enumerate(item):\n        found = deepest(part, path + [i])\n        if found and (best is None or found[0] >= best[0]):\n            best = found\n    return best\n\n\nanswer = deepest(json.loads(input()), [])\nprint(answer[1], *answer[2]) if answer else print(\"NONE\")",
+     "outputs": {
+      "e1": "9 1 1 0",
+      "t1": "NONE",
+      "t2": "6 1",
+      "t3": "2 1 0",
+      "t4": "3 0",
+      "t5": "8 2 0 0",
+      "t6": "1 1 0"
+     }
+    },
+    {
+     "id": "u14.challenge.largest",
+     "invariantId": "u14.path",
+     "misconception": "The largest integer may be chosen instead of the deepest.",
+     "repair": "Which value should be compared, the depth or the integer?",
+     "source": "import json\n\n\ndef deepest(item, path):\n    if isinstance(item, int):\n        return (len(path), item, path)\n    best = None\n    for i, part in enumerate(item):\n        found = deepest(part, path + [i])\n        if found and (best is None or found[1] > best[1]):\n            best = found\n    return best\n\n\nanswer = deepest(json.loads(input()), [])\nprint(answer[1], *answer[2]) if answer else print(\"NONE\")",
+     "outputs": {
+      "e1": "9 1 1 0",
+      "t1": "NONE",
+      "t2": "6 1",
+      "t3": "2 1 0",
+      "t4": "3 0",
+      "t5": "8 2 0 0",
+      "t6": "9 0"
+     }
+    },
+    {
+     "id": "u14.challenge.first",
+     "invariantId": "u14.smaller",
+     "misconception": "The search may stop at the first integer it finds.",
+     "repair": "Could a later part be deeper?",
+     "source": "import json\n\n\ndef deepest(item, path):\n    if isinstance(item, int):\n        return (len(path), item, path)\n    best = None\n    for i, part in enumerate(item):\n        found = deepest(part, path + [i])\n        if found and best is None:\n            best = found\n    return best\n\n\nanswer = deepest(json.loads(input()), [])\nprint(answer[1], *answer[2]) if answer else print(\"NONE\")",
+     "outputs": {
+      "e1": "4 0",
+      "t1": "NONE",
+      "t2": "5 0",
+      "t3": "1 0 0",
+      "t4": "3 0",
+      "t5": "1 0",
+      "t6": "9 0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does a call need to know about where it is?",
+    "concept": "Pass the path down and return the best result up. A list compares the results from its parts and keeps the first deepest one.",
+    "repair": "Trace [[1],[2]]. Write the path given to each call and the result it returns."
+   },
+   "restrictions": [
+    "Use recursion"
+   ]
+  }
+ ]
+}

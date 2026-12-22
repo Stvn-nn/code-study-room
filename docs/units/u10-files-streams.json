@@ -1,0 +1,425 @@
+{
+ "schemaVersion": 1,
+ "id": "u10",
+ "slug": "files-streams",
+ "course": "Programming Fundamentals",
+ "title": "Files and streams",
+ "concept": "A stream is read once from start to end, so each piece is used when it arrives.",
+ "keywords": [
+  "file",
+  "stream",
+  "read",
+  "write",
+  "lines",
+  "merge",
+  "open",
+  "close",
+  "csv",
+  "eof"
+ ],
+ "invariants": [
+  {
+   "id": "u10.once",
+   "statement": "A stream moves forward only. Text that has been read is not read again.",
+   "explanation": "If you need a line twice, keep it in a variable. Reading again gives the next line, or nothing at the end."
+  },
+  {
+   "id": "u10.malformed",
+   "statement": "Every line is either used or skipped, and skipping one does not affect the others.",
+   "explanation": "Check the shape of a line before using its parts, and continue with the next line either way."
+  },
+  {
+   "id": "u10.front",
+   "statement": "In a merge, the smallest unread value is at the front of one of the streams.",
+   "explanation": "Only the two front values need to be compared. The one that is used is replaced by the next from the same stream."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u10.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Count nonblank lines",
+   "prompt": "Read all of the input and print how many lines are not blank. A line with only spaces is blank.",
+   "inputDescription": "Any number of lines.",
+   "outputDescription": "The count.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "first\n\nsecond\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "empty input",
+     "input": "",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "a line of spaces",
+     "input": "a\n   \nb\n",
+     "output": "2"
+    },
+    {
+     "id": "t3",
+     "label": "only blank lines",
+     "input": "\n\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "no blank lines",
+     "input": "x\ny\nz\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nprint(sum(1 for row in sys.stdin.read().splitlines() if row.strip()))"
+   },
+   "commonBugs": [
+    {
+     "id": "u10.foundation.all-lines",
+     "invariantId": "u10.malformed",
+     "misconception": "Blank lines may be included in the count.",
+     "repair": "Compare the number of lines in the example with the expected answer.",
+     "source": "import sys\n\nprint(sum(1 for row in sys.stdin.read().splitlines()))",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "3",
+      "t3": "2",
+      "t4": "3"
+     }
+    },
+    {
+     "id": "u10.foundation.spaces",
+     "invariantId": "u10.malformed",
+     "misconception": "A line of spaces may be treated as text.",
+     "repair": "What is left of the line after the spaces are removed?",
+     "source": "import sys\n\nprint(sum(1 for row in sys.stdin.read().splitlines() if row))",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3",
+      "t3": "0",
+      "t4": "3"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Is a line with three spaces blank?",
+    "concept": "Read each line once, remove the surrounding spaces, and count it only if something is left.",
+    "repair": "Mark each line of your test as blank or not, then compare with your condition."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u10.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Copy the even values",
+   "prompt": "Read integers, one per line, and print the even ones in the same order, one per line.",
+   "inputDescription": "One integer per line, possibly none.",
+   "outputDescription": "The even values.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\n4\n7\n10\n",
+     "output": "4\n10"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "empty input",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "no even values",
+     "input": "1\n3\n",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "zero and negatives",
+     "input": "0\n-2\n-3\n",
+     "output": "0\n-2"
+    },
+    {
+     "id": "t4",
+     "label": "repeats are kept",
+     "input": "2\n2\n",
+     "output": "2\n2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nfor row in sys.stdin.read().splitlines():\n    if int(row) % 2 == 0:\n        print(int(row))"
+   },
+   "commonBugs": [
+    {
+     "id": "u10.practice.skips-lines",
+     "invariantId": "u10.once",
+     "misconception": "Two lines may be read for each check, so some values are never tested.",
+     "repair": "Count how many times your loop reads from the stream in one pass.",
+     "source": "import sys\n\nfor row in sys.stdin.read().splitlines()[::2]:\n    if int(row) % 2 == 0:\n        print(int(row))",
+     "outputs": {
+      "e1": "",
+      "t1": "",
+      "t2": "",
+      "t3": "0",
+      "t4": "2"
+     }
+    },
+    {
+     "id": "u10.practice.odd",
+     "invariantId": "u10.malformed",
+     "misconception": "The odd values may be the ones that are kept.",
+     "repair": "Test your condition on 3 and on 4.",
+     "source": "import sys\n\nfor row in sys.stdin.read().splitlines():\n    if int(row) % 2 != 0:\n        print(int(row))",
+     "outputs": {
+      "e1": "3\n7",
+      "t1": "",
+      "t2": "1\n3",
+      "t3": "-3",
+      "t4": ""
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many lines does one pass of your loop read?",
+    "concept": "Keep the line you read in a variable, test it, then print that same variable.",
+    "repair": "Trace 2 and 2. Both should be printed."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u10.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Highest score file",
+   "prompt": "Read lines of the form name,score. Skip any line that does not have exactly two parts, has an empty name, or has a score that is not an integer. Print each name with its highest score, in alphabetical order, as name,score.",
+   "inputDescription": "One record per line.",
+   "outputDescription": "One line per name.",
+   "fields": [
+    {
+     "name": "rows",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "ben,70\nana,88\nben,91\nbroken\n",
+     "output": "ana,88\nben,91"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "every line is malformed",
+     "input": "a\n,5\nb,x\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "empty input",
+     "input": "",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "negative scores",
+     "input": "cy,-9\ncy,-4\n",
+     "output": "cy,-4"
+    },
+    {
+     "id": "t4",
+     "label": "a malformed line between records",
+     "input": "a,1\na,b,c\na,3\n",
+     "output": "a,3"
+    },
+    {
+     "id": "t5",
+     "label": "a lower score later",
+     "input": "a,9\na,10\na,2\n",
+     "output": "a,10"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import re\nimport sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    parts = row.split(\",\")\n    if len(parts) != 2 or not parts[0] or not re.fullmatch(r\"-?[0-9]+\", parts[1]):\n        continue\n    name, score = parts[0], int(parts[1])\n    if name not in best or score > best[name]:\n        best[name] = score\nfor name in sorted(best):\n    print(f\"{name},{best[name]}\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u10.application.stops",
+     "invariantId": "u10.malformed",
+     "misconception": "Reading may stop at the first malformed line.",
+     "repair": "What should happen to the lines that come after a bad one?",
+     "source": "import re\nimport sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    parts = row.split(\",\")\n    if len(parts) != 2 or not parts[0] or not re.fullmatch(r\"-?[0-9]+\", parts[1]):\n        break\n    name, score = parts[0], int(parts[1])\n    if name not in best or score > best[name]:\n        best[name] = score\nfor name in sorted(best):\n    print(f\"{name},{best[name]}\")",
+     "outputs": {
+      "e1": "ana,88\nben,91",
+      "t1": "",
+      "t2": "",
+      "t3": "cy,-4",
+      "t4": "a,1",
+      "t5": "a,10"
+     }
+    },
+    {
+     "id": "u10.application.last",
+     "invariantId": "u10.once",
+     "misconception": "The latest score may replace a higher one.",
+     "repair": "Compare before you store.",
+     "source": "import re\nimport sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    parts = row.split(\",\")\n    if len(parts) != 2 or not parts[0] or not re.fullmatch(r\"-?[0-9]+\", parts[1]):\n        continue\n    name, score = parts[0], int(parts[1])\n    if True:\n        best[name] = score\nfor name in sorted(best):\n    print(f\"{name},{best[name]}\")",
+     "outputs": {
+      "e1": "ana,88\nben,91",
+      "t1": "",
+      "t2": "",
+      "t3": "cy,-4",
+      "t4": "a,3",
+      "t5": "a,2"
+     }
+    },
+    {
+     "id": "u10.application.unsorted",
+     "invariantId": "u10.once",
+     "misconception": "Names may be printed in the order they were read.",
+     "repair": "Compare the order of your output with the example.",
+     "source": "import re\nimport sys\n\nbest = {}\nfor row in sys.stdin.read().splitlines():\n    parts = row.split(\",\")\n    if len(parts) != 2 or not parts[0] or not re.fullmatch(r\"-?[0-9]+\", parts[1]):\n        continue\n    name, score = parts[0], int(parts[1])\n    if name not in best or score > best[name]:\n        best[name] = score\nfor name in best:\n    print(f\"{name},{best[name]}\")",
+     "outputs": {
+      "e1": "ben,91\nana,88",
+      "t1": "",
+      "t2": "",
+      "t3": "cy,-4",
+      "t4": "a,3",
+      "t5": "a,10"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After a malformed line, does your program still read the next one?",
+    "concept": "Check the shape first and move on if it does not fit. Valid lines update the best score for their name.",
+    "repair": "Trace a,1 then a,b,c then a,3 and write what is stored after each line."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u10.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Merge two sorted streams",
+   "prompt": "Read two sorted lists of integers. Merge them into one sorted list in which each value appears once, even if it repeats within a list. Print the result on one line. Work as if the lists were too large to store: compare only the values at the front.",
+   "inputDescription": "Each line has one sorted list, possibly empty.",
+   "outputDescription": "The merged values separated by spaces.",
+   "fields": [
+    {
+     "name": "a",
+     "type": "ints"
+    },
+    {
+     "name": "b",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 3 3 8\n2 3 9\n",
+     "output": "1 2 3 8 9"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "the first list is empty",
+     "input": "\n4 5\n",
+     "output": "4 5"
+    },
+    {
+     "id": "t2",
+     "label": "both empty",
+     "input": "\n\n",
+     "output": ""
+    },
+    {
+     "id": "t3",
+     "label": "one list ends early",
+     "input": "1\n2 3 4\n",
+     "output": "1 2 3 4"
+    },
+    {
+     "id": "t4",
+     "label": "only repeats",
+     "input": "5 5\n5\n",
+     "output": "5"
+    },
+    {
+     "id": "t5",
+     "label": "negative values",
+     "input": "-3 0\n-3 -1\n",
+     "output": "-3 -1 0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "a = [int(x) for x in input().split()]\nb = [int(x) for x in input().split()]\ni = j = 0\nlast = None\nout = []\nwhile i < len(a) or j < len(b):\n    if j == len(b) or (i < len(a) and a[i] <= b[j]):\n        v = a[i]\n        i += 1\n    else:\n        v = b[j]\n        j += 1\n    if v != last:\n        out.append(v)\n        last = v\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u10.challenge.drops-rest",
+     "invariantId": "u10.front",
+     "misconception": "The rest of the longer list may be lost when the other one ends.",
+     "repair": "What does your loop do when only one list still has values?",
+     "source": "a = [int(x) for x in input().split()]\nb = [int(x) for x in input().split()]\ni = j = 0\nlast = None\nout = []\nwhile i < len(a) and j < len(b):\n    if j == len(b) or (i < len(a) and a[i] <= b[j]):\n        v = a[i]\n        i += 1\n    else:\n        v = b[j]\n        j += 1\n    if v != last:\n        out.append(v)\n        last = v\nprint(*out)",
+     "outputs": {
+      "e1": "1 2 3 8",
+      "t1": "",
+      "t2": "",
+      "t3": "1",
+      "t4": "5",
+      "t5": "-3 -1"
+     }
+    },
+    {
+     "id": "u10.challenge.keeps-repeats",
+     "invariantId": "u10.front",
+     "misconception": "Repeated values may be printed again.",
+     "repair": "Compare each value with the last one you wrote.",
+     "source": "a = [int(x) for x in input().split()]\nb = [int(x) for x in input().split()]\ni = j = 0\nlast = None\nout = []\nwhile i < len(a) or j < len(b):\n    if j == len(b) or (i < len(a) and a[i] <= b[j]):\n        v = a[i]\n        i += 1\n    else:\n        v = b[j]\n        j += 1\n    if True:\n        out.append(v)\n        last = v\nprint(*out)",
+     "outputs": {
+      "e1": "1 2 3 3 3 8 9",
+      "t1": "4 5",
+      "t2": "",
+      "t3": "1 2 3 4",
+      "t4": "5 5 5",
+      "t5": "-3 -3 -1 0"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "When one list runs out, what happens to the other?",
+    "concept": "The next output is the smaller of the two front values. Remember the last value written so repeats can be skipped.",
+    "repair": "Trace 1 and 2 3 4. Write both front values after each step until both lists are finished."
+   },
+   "restrictions": [
+    "Compare only the values at the front of each list"
+   ]
+  }
+ ]
+}

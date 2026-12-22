@@ -1,0 +1,432 @@
+{
+ "schemaVersion": 1,
+ "id": "u7",
+ "slug": "lists-arrays",
+ "course": "Programming Fundamentals",
+ "title": "Lists and arrays",
+ "concept": "An array of length n has positions 0 through n - 1, and algorithms keep a promise about the part already visited.",
+ "keywords": [
+  "list",
+  "array",
+  "index",
+  "largest",
+  "maximum",
+  "rotate",
+  "element",
+  "position"
+ ],
+ "invariants": [
+  {
+   "id": "u7.range",
+   "statement": "The legal positions in a list of length n are 0 through n - 1.",
+   "explanation": "The last item is at n - 1, not n. An empty list has no legal position at all."
+  },
+  {
+   "id": "u7.best",
+   "statement": "After visiting some items, the best value stored is the best among exactly those items.",
+   "explanation": "Start from a real item, not from a guess such as 0, because every item might be smaller than the guess."
+  },
+  {
+   "id": "u7.wrap",
+   "statement": "Moving past the end continues at the start, so positions repeat every n steps.",
+   "explanation": "The remainder after dividing by the length gives the equivalent position. A length of zero has to be handled first."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u7.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Largest value",
+   "prompt": "Read a nonempty list of integers and print the largest.",
+   "inputDescription": "Integers on one line.",
+   "outputDescription": "The largest value.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 9 2\n",
+     "output": "9"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "all negative",
+     "input": "-5 -2 -9\n",
+     "output": "-2"
+    },
+    {
+     "id": "t2",
+     "label": "one value",
+     "input": "4\n",
+     "output": "4"
+    },
+    {
+     "id": "t3",
+     "label": "largest first",
+     "input": "8 1 1\n",
+     "output": "8"
+    },
+    {
+     "id": "t4",
+     "label": "largest last",
+     "input": "1 2 3\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nbest = vals[0]\nfor v in vals:\n    if v > best:\n        best = v\nprint(best)"
+   },
+   "commonBugs": [
+    {
+     "id": "u7.foundation.starts-zero",
+     "invariantId": "u7.best",
+     "misconception": "The search may start from 0, which is larger than every negative value.",
+     "repair": "Look at your starting value and try a list with only negative numbers.",
+     "source": "vals = [int(x) for x in input().split()]\nbest = 0\nfor v in vals:\n    if v > best:\n        best = v\nprint(best)",
+     "outputs": {
+      "e1": "9",
+      "t1": "0",
+      "t2": "4",
+      "t3": "8",
+      "t4": "3"
+     }
+    },
+    {
+     "id": "u7.foundation.skips-last",
+     "invariantId": "u7.range",
+     "misconception": "The last item may never be compared.",
+     "repair": "Check the final position your loop visits.",
+     "source": "vals = [int(x) for x in input().split()]\nbest = vals[0]\nfor v in vals[:-1]:\n    if v > best:\n        best = v\nprint(best)",
+     "outputs": {
+      "e1": "9",
+      "t1": "-2",
+      "t2": "4",
+      "t3": "8",
+      "t4": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What is your best value before you have looked at anything?",
+    "concept": "The best value has to come from the list. Starting with the first item makes the promise true from the beginning.",
+    "repair": "Trace -5 -2 -9 and write the best value after each comparison."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u7.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Second largest",
+   "prompt": "Read integers and print the second largest distinct value. If there is none, print NONE.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "A value or NONE.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4 9 9 7\n",
+     "output": "7",
+     "note": "9 counts once."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "all the same",
+     "input": "5 5 5\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t2",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t3",
+     "label": "largest first",
+     "input": "10 2 8\n",
+     "output": "8"
+    },
+    {
+     "id": "t4",
+     "label": "negative values",
+     "input": "-1 -7 -3\n",
+     "output": "-3"
+    },
+    {
+     "id": "t5",
+     "label": "two values",
+     "input": "1 2\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\ndistinct = sorted(set(vals))\nprint(distinct[-2] if len(distinct) > 1 else \"NONE\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u7.practice.duplicates",
+     "invariantId": "u7.best",
+     "misconception": "A repeated largest value may be counted as the second largest.",
+     "repair": "Check what your program does with 4 9 9 7.",
+     "source": "vals = [int(x) for x in input().split()]\ndistinct = sorted(vals)\nprint(distinct[-2] if len(distinct) > 1 else \"NONE\")",
+     "outputs": {
+      "e1": "9",
+      "t1": "5",
+      "t2": "NONE",
+      "t3": "8",
+      "t4": "-3",
+      "t5": "1"
+     }
+    },
+    {
+     "id": "u7.practice.smallest-pair",
+     "invariantId": "u7.range",
+     "misconception": "The value may be taken from the low end of the ordered list.",
+     "repair": "Which end of the ordered list holds the largest values?",
+     "source": "vals = [int(x) for x in input().split()]\ndistinct = sorted(set(vals))\nprint(distinct[1] if len(distinct) > 1 else \"NONE\")",
+     "outputs": {
+      "e1": "7",
+      "t1": "NONE",
+      "t2": "NONE",
+      "t3": "8",
+      "t4": "-3",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Does the word distinct change the answer when the largest value repeats?",
+    "concept": "Keep two values: the largest, and the largest among everything strictly smaller than it.",
+    "repair": "Trace 9 9 7 and check what happens to both values when the second 9 arrives."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u7.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Rotate right",
+   "prompt": "Read k, then a list. Move every item k positions to the right, with items that pass the end returning at the start. k can be larger than the length. Print the rotated list.",
+   "inputDescription": "Line 1 is a nonnegative k. Line 2 has the list, possibly empty.",
+   "outputDescription": "The items separated by spaces.",
+   "fields": [
+    {
+     "name": "k",
+     "type": "int"
+    },
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n1 2 3 4 5\n",
+     "output": "4 5 1 2 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "k is zero",
+     "input": "0\n1 2 3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t2",
+     "label": "k is the length",
+     "input": "3\n1 2 3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t3",
+     "label": "k is larger than the length",
+     "input": "7\n1 2 3\n",
+     "output": "3 1 2"
+    },
+    {
+     "id": "t4",
+     "label": "an empty list",
+     "input": "4\n\n",
+     "output": ""
+    },
+    {
+     "id": "t5",
+     "label": "one item",
+     "input": "9\n6\n",
+     "output": "6"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "k = int(input())\nvals = [int(x) for x in input().split()]\nn = len(vals)\nout = [0] * n\nfor i in range(n):\n    out[(i + k) % n] = vals[i]\nprint(*out)"
+   },
+   "commonBugs": [
+    {
+     "id": "u7.application.left",
+     "invariantId": "u7.wrap",
+     "misconception": "The list may be rotating to the left.",
+     "repair": "Follow the first item. Where should it be after one step?",
+     "source": "k = int(input())\nvals = [int(x) for x in input().split()]\nn = len(vals)\nout = [0] * n\nfor i in range(n):\n    out[i] = vals[(i + k) % n]\nprint(*out)",
+     "outputs": {
+      "e1": "3 4 5 1 2",
+      "t1": "1 2 3",
+      "t2": "1 2 3",
+      "t3": "2 3 1",
+      "t4": "",
+      "t5": "6"
+     }
+    },
+    {
+     "id": "u7.application.no-wrap",
+     "invariantId": "u7.wrap",
+     "misconception": "A k larger than the length may not be reduced.",
+     "repair": "After n steps, where is every item?",
+     "source": "k = int(input())\nvals = [int(x) for x in input().split()]\nprint(*(vals[-k:] + vals[:-k] if k else vals))",
+     "outputs": {
+      "e1": "4 5 1 2 3",
+      "t1": "1 2 3",
+      "t2": "1 2 3",
+      "t3": "1 2 3",
+      "t4": "",
+      "t5": "6"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Where does the item at position 0 land after k steps?",
+    "concept": "The new position is the old one plus k, wrapped around the length. Turning n times changes nothing.",
+    "repair": "For 1 2 3 and k = 7, write each old position, the sum, and the wrapped position."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u7.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Smallest missing positive",
+   "prompt": "Read integers and print the smallest positive integer that is not in the list. Aim for linear time and constant extra memory. You may reorder the list.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The missing value.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3 4 -1 1\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty list",
+     "input": "\n",
+     "output": "1"
+    },
+    {
+     "id": "t2",
+     "label": "nothing missing inside",
+     "input": "1 2 3\n",
+     "output": "4"
+    },
+    {
+     "id": "t3",
+     "label": "repeated values",
+     "input": "1 1 2 2\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "only large values",
+     "input": "7 8 9\n",
+     "output": "1"
+    },
+    {
+     "id": "t5",
+     "label": "zero and negatives",
+     "input": "0 -5 2\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "vals = [int(x) for x in input().split()]\nn = len(vals)\nfor i in range(n):\n    while 1 <= vals[i] <= n and vals[vals[i] - 1] != vals[i]:\n        home = vals[i] - 1\n        vals[i], vals[home] = vals[home], vals[i]\nanswer = n + 1\nfor i in range(n):\n    if vals[i] != i + 1:\n        answer = i + 1\n        break\nprint(answer)"
+   },
+   "commonBugs": [
+    {
+     "id": "u7.challenge.stops-at-n",
+     "invariantId": "u7.range",
+     "misconception": "A complete list 1 through n may have no answer in your program.",
+     "repair": "What is missing when every value from 1 to n is present?",
+     "source": "vals = [int(x) for x in input().split()]\nn = len(vals)\nfor i in range(n):\n    while 1 <= vals[i] <= n and vals[vals[i] - 1] != vals[i]:\n        home = vals[i] - 1\n        vals[i], vals[home] = vals[home], vals[i]\nanswer = n\nfor i in range(n):\n    if vals[i] != i + 1:\n        answer = i + 1\n        break\nprint(answer)",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3",
+      "t3": "3",
+      "t4": "1",
+      "t5": "1"
+     }
+    },
+    {
+     "id": "u7.challenge.max-plus-one",
+     "invariantId": "u7.best",
+     "misconception": "The answer may always be one more than the largest value.",
+     "repair": "Look for gaps below the largest value.",
+     "source": "vals = [int(x) for x in input().split()]\nprint(max([0] + vals) + 1)",
+     "outputs": {
+      "e1": "5",
+      "t1": "1",
+      "t2": "4",
+      "t3": "3",
+      "t4": "10",
+      "t5": "3"
+     }
+    },
+    {
+     "id": "u7.challenge.one-swap",
+     "invariantId": "u7.range",
+     "misconception": "Each position may be corrected only once, even if the value that arrives is also out of place.",
+     "repair": "After a swap, look at the value that is now in the current position.",
+     "source": "vals = [int(x) for x in input().split()]\nn = len(vals)\nfor i in range(n):\n    if 1 <= vals[i] <= n and vals[vals[i] - 1] != vals[i]:\n        home = vals[i] - 1\n        vals[i], vals[home] = vals[home], vals[i]\nanswer = n + 1\nfor i in range(n):\n    if vals[i] != i + 1:\n        answer = i + 1\n        break\nprint(answer)",
+     "outputs": {
+      "e1": "1",
+      "t1": "1",
+      "t2": "4",
+      "t3": "3",
+      "t4": "1",
+      "t5": "1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "For a list of length n, how large can the answer be?",
+    "concept": "The answer is between 1 and n + 1. Each value from 1 to n has one home position, so the list itself can record which values are present.",
+    "repair": "Trace 3 4 -1 1. After each swap, write the list and check whether the current value is home."
+   },
+   "restrictions": [
+    "Aim for linear time and constant extra memory"
+   ]
+  }
+ ]
+}

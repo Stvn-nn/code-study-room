@@ -1,0 +1,418 @@
+{
+ "schemaVersion": 1,
+ "id": "u5",
+ "slug": "functions",
+ "course": "Programming Fundamentals",
+ "title": "Functions",
+ "concept": "A function turns its arguments into a return value and leaves everything else alone unless it says so.",
+ "keywords": [
+  "function",
+  "def",
+  "return",
+  "argument",
+  "parameter",
+  "method",
+  "call",
+  "compose"
+ ],
+ "invariants": [
+  {
+   "id": "u5.return",
+   "statement": "A call is replaced by the value the function returns.",
+   "explanation": "Printing inside a function shows a value but does not hand it back. The caller can only use what is returned."
+  },
+  {
+   "id": "u5.args",
+   "statement": "Arguments match parameters by position, and each call gets its own copies of simple values.",
+   "explanation": "The names at the call do not matter. The first argument goes to the first parameter, the second to the second."
+  },
+  {
+   "id": "u5.sequence",
+   "statement": "When one function feeds another, the result of the first is the input of the second.",
+   "explanation": "The order of the calls is part of the meaning. Swapping them usually gives a different result."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u5.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Square",
+   "prompt": "Write a function that returns the square of an integer. Read an integer, call the function and print the result.",
+   "inputDescription": "One integer.",
+   "outputDescription": "Its square.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "4\n",
+     "output": "16"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a negative number",
+     "input": "-3\n",
+     "output": "9"
+    },
+    {
+     "id": "t2",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "one",
+     "input": "1\n",
+     "output": "1"
+    },
+    {
+     "id": "t4",
+     "label": "a larger number",
+     "input": "1000\n",
+     "output": "1000000"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def square(x):\n    return x * x\n\n\nn = int(input())\nprint(square(n))"
+   },
+   "commonBugs": [
+    {
+     "id": "u5.foundation.doubles",
+     "invariantId": "u5.args",
+     "misconception": "The function may be doubling its argument.",
+     "repair": "Compare squaring and doubling for 3. They agree only for 0 and 2.",
+     "source": "def square(x):\n    return x * 2\n\n\nn = int(input())\nprint(square(n))",
+     "outputs": {
+      "e1": "8",
+      "t1": "-6",
+      "t2": "0",
+      "t3": "2",
+      "t4": "2000"
+     }
+    },
+    {
+     "id": "u5.foundation.no-return",
+     "invariantId": "u5.return",
+     "misconception": "The function may be printing its result without returning it.",
+     "repair": "Check what the call itself is worth. What does the outer print receive?",
+     "source": "def square(x):\n    print(x * x)\n\n\nn = int(input())\nprint(square(n))",
+     "outputs": {
+      "e1": "16\nNone",
+      "t1": "9\nNone",
+      "t2": "0\nNone",
+      "t3": "1\nNone",
+      "t4": "1000000\nNone"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What value does your function hand back to the line that called it?",
+    "concept": "A function call stands for its return value. If nothing is returned, the caller receives an empty value.",
+    "repair": "Call your function with 3 and with -3, and follow the returned value to the print."
+   },
+   "restrictions": [
+    "Use a function that returns the result"
+   ]
+  },
+  {
+   "id": "u5.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Clamp",
+   "prompt": "Write a function that keeps x between low and high. If x is below low return low, if it is above high return high, otherwise return x. low is never greater than high.",
+   "inputDescription": "x, low and high on one line.",
+   "outputDescription": "The clamped value.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "12 0 10\n",
+     "output": "10"
+    },
+    {
+     "input": "5 0 10\n",
+     "output": "5"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "below the range",
+     "input": "-4 0 10\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "on the lower edge",
+     "input": "0 0 10\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "on the upper edge",
+     "input": "10 0 10\n",
+     "output": "10"
+    },
+    {
+     "id": "t4",
+     "label": "a range of one value",
+     "input": "7 3 3\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def clamp(x, low, high):\n    if x < low:\n        return low\n    if x > high:\n        return high\n    return x\n\n\nx, low, high = [int(v) for v in input().split()]\nprint(clamp(x, low, high))"
+   },
+   "commonBugs": [
+    {
+     "id": "u5.practice.one-side",
+     "invariantId": "u5.return",
+     "misconception": "Only one end of the range may be enforced.",
+     "repair": "Try one value under the range and one value over it.",
+     "source": "def clamp(x, low, high):\n    if x > high:\n        return high\n    return x\n\n\nx, low, high = [int(v) for v in input().split()]\nprint(clamp(x, low, high))",
+     "outputs": {
+      "e1": "10",
+      "e2": "5",
+      "t1": "-4",
+      "t2": "0",
+      "t3": "10",
+      "t4": "3"
+     }
+    },
+    {
+     "id": "u5.practice.swapped",
+     "invariantId": "u5.args",
+     "misconception": "The limits may arrive in a different order than the function expects.",
+     "repair": "Match each argument in the call with the parameter in the same position.",
+     "source": "def clamp(x, low, high):\n    if x < low:\n        return low\n    if x > high:\n        return high\n    return x\n\n\nx, low, high = [int(v) for v in input().split()]\nprint(clamp(x, high, low))",
+     "outputs": {
+      "e1": "0",
+      "e2": "10",
+      "t1": "10",
+      "t2": "10",
+      "t3": "0",
+      "t4": "3"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which of the three parameters receives the first number you read?",
+    "concept": "There are three cases: under, over and inside. Each one returns a value and ends the function.",
+    "repair": "List one test for each case, plus one on each edge, and check what your function returns."
+   },
+   "restrictions": [
+    "Use a function"
+   ]
+  },
+  {
+   "id": "u5.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Discounted total",
+   "prompt": "Write one function that adds item prices in cents and another that applies a whole-number percentage discount to an amount. Use both to print the discounted total. Round the final total down to whole cents.",
+   "inputDescription": "Line 1 is the discount percentage from 0 to 100. Line 2 has the prices in cents.",
+   "outputDescription": "The discounted total in cents.",
+   "fields": [
+    {
+     "name": "percent",
+     "type": "int"
+    },
+    {
+     "name": "prices",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "10\n200 350\n",
+     "output": "495",
+     "note": "550 minus 10 percent."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "a total that needs rounding",
+     "input": "15\n99\n",
+     "output": "84"
+    },
+    {
+     "id": "t2",
+     "label": "no discount",
+     "input": "0\n120 80\n",
+     "output": "200"
+    },
+    {
+     "id": "t3",
+     "label": "everything free",
+     "input": "100\n120 80\n",
+     "output": "0"
+    },
+    {
+     "id": "t4",
+     "label": "no items",
+     "input": "20\n\n",
+     "output": "0"
+    },
+    {
+     "id": "t5",
+     "label": "rounding once, not per item",
+     "input": "50\n1 1 1\n",
+     "output": "1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def subtotal(prices):\n    return sum(prices)\n\n\ndef discounted(amount, percent):\n    return amount * (100 - percent) // 100\n\n\npercent = int(input())\nprices = [int(x) for x in input().split()]\nprint(discounted(subtotal(prices), percent))"
+   },
+   "commonBugs": [
+    {
+     "id": "u5.application.per-item",
+     "invariantId": "u5.sequence",
+     "misconception": "The discount may be rounded for every item instead of once at the end.",
+     "repair": "Check how many times rounding happens in your program.",
+     "source": "def subtotal(prices):\n    return sum(prices)\n\n\ndef discounted(amount, percent):\n    return amount * (100 - percent) // 100\n\n\npercent = int(input())\nprices = [int(x) for x in input().split()]\nprint(subtotal([discounted(p, percent) for p in prices]))",
+     "outputs": {
+      "e1": "495",
+      "t1": "84",
+      "t2": "200",
+      "t3": "0",
+      "t4": "0",
+      "t5": "0"
+     }
+    },
+    {
+     "id": "u5.application.discount-only",
+     "invariantId": "u5.return",
+     "misconception": "The program may print the amount saved instead of the amount to pay.",
+     "repair": "Try a 0 percent discount. What should the customer pay?",
+     "source": "def subtotal(prices):\n    return sum(prices)\n\n\ndef discounted(amount, percent):\n    return amount * percent // 100\n\n\npercent = int(input())\nprices = [int(x) for x in input().split()]\nprint(discounted(subtotal(prices), percent))",
+     "outputs": {
+      "e1": "55",
+      "t1": "14",
+      "t2": "0",
+      "t3": "200",
+      "t4": "0",
+      "t5": "1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which function runs first, and what does it hand to the other?",
+    "concept": "Composing means one result becomes the next input. Add first, then discount once, so rounding also happens once.",
+    "repair": "Trace three items of 1 cent with a 50 percent discount. Note the value passed between your functions."
+   },
+   "restrictions": [
+    "Use two functions"
+   ]
+  },
+  {
+   "id": "u5.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Operation pipeline",
+   "prompt": "Read a starting integer, then operations, one per line, in order:\nadd V, multiply V, or clamp LOW HIGH.\nWrite a function that applies the operations and returns every intermediate value without changing the list of operations. Print the value after each operation on one line, separated by spaces, then the final value on the next line. With no operations, print an empty line, then the starting value.",
+   "inputDescription": "Line 1 is the starting integer. Each later line is one operation.",
+   "outputDescription": "The intermediate values, then the final value.",
+   "fields": [
+    {
+     "name": "start",
+     "type": "int"
+    },
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\nadd 4\nmultiply 2\nclamp 0 10\n",
+     "output": "7 14 10\n10"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no operations",
+     "input": "5\n",
+     "output": "\n5"
+    },
+    {
+     "id": "t2",
+     "label": "order matters",
+     "input": "3\nmultiply 2\nadd 4\n",
+     "output": "6 10\n10"
+    },
+    {
+     "id": "t3",
+     "label": "clamp raises a value",
+     "input": "-5\nclamp 0 9\nadd 1\n",
+     "output": "0 1\n1"
+    },
+    {
+     "id": "t4",
+     "label": "negative values",
+     "input": "2\nmultiply -3\nadd -1\n",
+     "output": "-6 -7\n-7"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\n\ndef run(value, ops):\n    steps = []\n    for op in ops:\n        name, *args = op.split()\n        args = [int(a) for a in args]\n        if name == \"add\":\n            value += args[0]\n        elif name == \"multiply\":\n            value *= args[0]\n        else:\n            value = max(args[0], min(args[1], value))\n        steps.append(value)\n    return value, steps\n\n\nstart = int(input())\nfinal, steps = run(start, sys.stdin.read().splitlines())\nprint(*steps)\nprint(final)"
+   },
+   "commonBugs": [
+    {
+     "id": "u5.challenge.from-start",
+     "invariantId": "u5.sequence",
+     "misconception": "Each operation may be using the starting value instead of the latest result.",
+     "repair": "For the second operation, which value should it work on?",
+     "source": "import sys\n\n\ndef run(value, ops):\n    steps = []\n    for op in ops:\n        name, *args = op.split()\n        args = [int(a) for a in args]\n        if name == \"add\":\n            value = start + args[0]\n        elif name == \"multiply\":\n            value = start * args[0]\n        else:\n            value = max(args[0], min(args[1], value))\n        steps.append(value)\n    return value, steps\n\n\nstart = int(input())\nfinal, steps = run(start, sys.stdin.read().splitlines())\nprint(*steps)\nprint(final)",
+     "outputs": {
+      "e1": "7 6 6\n6",
+      "t1": "\n5",
+      "t2": "6 7\n7",
+      "t3": "0 -4\n-4",
+      "t4": "-6 1\n1"
+     }
+    },
+    {
+     "id": "u5.challenge.clamp-low",
+     "invariantId": "u5.args",
+     "misconception": "The clamp may ignore its lower limit.",
+     "repair": "Test a clamp on a value below LOW.",
+     "source": "import sys\n\n\ndef run(value, ops):\n    steps = []\n    for op in ops:\n        name, *args = op.split()\n        args = [int(a) for a in args]\n        if name == \"add\":\n            value += args[0]\n        elif name == \"multiply\":\n            value *= args[0]\n        else:\n            value = min(args[1], value)\n        steps.append(value)\n    return value, steps\n\n\nstart = int(input())\nfinal, steps = run(start, sys.stdin.read().splitlines())\nprint(*steps)\nprint(final)",
+     "outputs": {
+      "e1": "7 14 10\n10",
+      "t1": "\n5",
+      "t2": "6 10\n10",
+      "t3": "-5 -4\n-4",
+      "t4": "-6 -7\n-7"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What does the second operation receive as its input?",
+    "concept": "One variable carries the value through the pipeline. Each operation replaces it, and a separate list records every step.",
+    "repair": "Write the value after each line of the example. The first mismatch names the operation to check."
+   },
+   "restrictions": [
+    "Use a function",
+    "Do not change the list of operations"
+   ]
+  }
+ ]
+}
