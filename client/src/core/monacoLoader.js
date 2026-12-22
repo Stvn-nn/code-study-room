@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import { TRACE_LANGUAGE } from '@codestudy/shared';
+
+export const MONACO_LANGUAGE = {
+  Python: 'python', Java: 'java', 'C++': 'cpp', C: 'c', JavaScript: 'javascript', 'C#': 'csharp',
+  [TRACE_LANGUAGE]: 'plaintext',
+};
 
 let loading = null;
 

@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LANGUAGES, LIMITS, TRACE_LANGUAGE } from '@codestudy/shared';
 import { createDraftArchive } from './draftArchive.js';
-import { useMonaco } from './monacoLoader.js';
+import { MONACO_LANGUAGE, useMonaco } from './monacoLoader.js';
 import { applyMonacoTheme, baseEditorOptions } from './monacoTheme.js';
 import QuestionPanel, { Block } from './QuestionPanel.jsx';
 
-const MONACO_LANGUAGE = {
-  Python: 'python', Java: 'java', 'C++': 'cpp', C: 'c', JavaScript: 'javascript', 'C#': 'csharp',
-  [TRACE_LANGUAGE]: 'plaintext',
-};
 const LF = 1; // EndOfLinePreference.LF, so a stored draft never depends on the computer it was typed on
 const TOO_LONG = `Your code is longer than ${LIMITS.sourceLength.toLocaleString('en-US')} characters. Shorten it to run or submit.`;
 const EDITOR_HEIGHT = { height: 'calc(var(--s16) * 8)' };
