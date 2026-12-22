@@ -28,29 +28,61 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 
 ## Requirements
 
-Status is one of: planned, verified, verified with fixtures, blocked. Evidence names the test that proves it.
+Status is one of: verified, verified with fixtures, blocked. Evidence names the test that proves it.
 
 <!-- evidence:start -->
 | # | Requirement | Owner | Acceptance test | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Closed tokens match AGENTS.md and nothing else is authored | Features | `tests/contract/tokens.test.js`, `npm run lint` | planned |
-| 2 | 33 units, 132 distinct judged exercises, known bugs mapped to invariants | Orchestrator | `npm run units:check`, `tests/contract/content.test.js` | planned |
-| 3 | Only the public projection of an exercise leaves the server | Backend | `shared/test/units.test.js`, `server/src/index.test.js` | planned |
-| 4 | Solo practice in two languages | All | `tests/e2e/solo.spec.js` | planned |
-| 5 | Join by code and by a decoded QR link, without credentials in the link | All | `tests/e2e/rooms.spec.js` | planned |
-| 6 | One roster drives the count and the names through drop, reconnect, duplicate tabs and leave | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/rooms.spec.js` | planned |
-| 7 | Individual submission, frozen and deduplicated | Backend, Core | `server/src/submissionStore.test.js`, `tests/e2e/submission.spec.js` | planned |
-| 8 | Host-only class submission with retries, deadline, duplicates and a missing client | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/submission.spec.js` | planned |
-| 9 | Peer comparison only after submitting, same room and round, read-only | Backend, Core | `server/src/submissionStore.test.js`, `tests/e2e/submission.spec.js` | planned |
-| 10 | No message before submission contains another person's source | All | `tests/e2e/submission.spec.js` | planned |
-| 11 | Diagnosis from real evidence, then hint, concept, repair | Backend, Features | `server/src/feedbackEngine.test.js`, `tests/e2e/solo.spec.js` | planned |
-| 12 | Sandbox outages are separate from learner difficulty | Backend | `server/src/codeRunner.test.js`, `tests/e2e/solo.spec.js` | planned |
-| 13 | The host's level change replaces the exercise for everyone at once | All | `tests/e2e/session.spec.js` | planned |
-| 14 | Drafts survive level changes, reloads and are restored as a copy | Core | `client/src/core/draftArchive.test.js`, `tests/e2e/session.spec.js` | planned |
-| 15 | Upload, review, prepare four levels and share only approved text | Backend, Features | `server/src/materials/*.test.js`, `tests/e2e/uploads.spec.js` | planned |
-| 16 | AI review and variations need consent and fail closed | Backend | `server/src/materials/problemGenerator.test.js` | planned |
-| 17 | Tracing, debugging, concept, challenge and mock exam formats | Backend, Core | `server/src/sessionEngine.test.js`, `tests/e2e/session.spec.js` | planned |
-| 18 | Works at 390, 768 and 1440px, 200% zoom, keyboard only and reduced motion | Core, Features | `tests/e2e/design.spec.js` | planned |
+| 1 | Closed tokens match AGENTS.md and nothing else is authored | Features | `tests/contract/tokens.test.js`, `npm run lint` | verified |
+| 2 | 33 units, 132 distinct judged exercises, known bugs mapped to invariants | Orchestrator | `npm run units:check`, `tests/contract/content.test.js` | verified |
+| 3 | Only the public projection of an exercise leaves the server | Backend | `shared/test/units.test.js`, `server/src/index.test.js` | verified |
+| 4 | Solo practice in two languages | All | `tests/e2e/solo.spec.js` | verified with fixtures: Python and JavaScript ran through the fake sandbox |
+| 5 | Join by code and by a decoded QR link, without credentials in the link | All | `tests/e2e/rooms.spec.js` | verified |
+| 6 | One roster drives the count and the names through drop, reconnect, duplicate tabs and leave | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/rooms.spec.js` | verified |
+| 7 | Individual submission, frozen and deduplicated | Backend, Core | `server/src/submissionStore.test.js`, `tests/e2e/submission.spec.js` | verified |
+| 8 | Host-only class submission with retries, deadline, duplicates and a missing client | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/submission.spec.js` | verified |
+| 9 | Peer comparison only after submitting, same room and round, read-only | Backend, Core | `server/src/submissionStore.test.js`, `tests/e2e/submission.spec.js` | verified |
+| 10 | No message before submission contains another person's source | All | `tests/e2e/submission.spec.js` | verified |
+| 11 | Diagnosis from real evidence, then hint, concept, repair | Backend, Features | `server/src/feedbackEngine.test.js`, `tests/e2e/solo.spec.js` | verified with fixtures: fake sandbox |
+| 12 | Sandbox outages are separate from learner difficulty | Backend | `server/src/codeRunner.test.js`, `tests/e2e/solo.spec.js` | verified with fixtures: fake sandbox |
+| 13 | The host's level change replaces the exercise for everyone at once | All | `tests/e2e/session.spec.js` | verified |
+| 14 | Drafts survive level changes, reloads and are restored as a copy | Core | `client/src/core/draftArchive.test.js`, `tests/e2e/session.spec.js` | verified |
+| 15 | Upload, review, prepare four levels and share only approved text | Backend, Features | `server/src/materials/*.test.js`, `tests/e2e/uploads.spec.js` | verified with fixtures: test documents. Text recognition in images was not run, because Tesseract is not installed. |
+| 16 | AI review and variations need consent and fail closed | Backend | `server/src/materials/problemGenerator.test.js` | verified with fixtures: scripted AI replies |
+| 17 | Tracing, debugging, concept, challenge and mock exam formats | Backend, Core | `server/src/sessionEngine.test.js`, `tests/e2e/session.spec.js` | verified with fixtures: fake sandbox |
+| 18 | Works at 390, 768 and 1440px, 200% zoom, keyboard only and reduced motion | Core, Features | `tests/e2e/design.spec.js` | verified in Chromium only |
 | 19 | Live execution in six languages on a real sandbox | Backend | Manual run with credentials | blocked: no sandbox credentials |
 | 20 | Live AI review and generation | Backend | Manual run with credentials | blocked: no API key |
 <!-- evidence:end -->
+
+## Verification record
+
+22 December 2026. The committed trees of all four branches were exported to an empty folder outside Git, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed.
+
+| Stage | Result |
+| --- | --- |
+| Lint and token check | 0 problems |
+| Exercises | 33 units, 132 exercises, 2,565 program runs, 0 problems |
+| Unit, component and contract tests | 855 passed in 41 files, none skipped |
+| Production build and server start | Passed |
+| Study kit tests, unchanged | 10 Node tests and 5 Python tests passed |
+| Browser suite, Chromium | 23 passed |
+
+| Branch | Commit |
+| --- | --- |
+| `csr/core` | `4b8c09e88c6ee113422a8aed6569bf964fcd23ff` |
+| `csr/backend` | `f3f13327a530260b26bd9ff21cdb7af4b70f33a9` |
+| `csr/features` | `ff30900620d1c7fdf870a13eaa9be3648daef24e` |
+
+All branches start at `7f893b6430ae67d3409fe3d4cf0508af4e35bbfa`. The screenshots from the browser suite were also reviewed by eye at 390, 768 and 1440px and at 200% zoom.
+
+**What the fake sandbox proves.** `tests/fakes/judge0.mjs` really runs Python and JavaScript. For Java, C, C++ and C# it returns prepared answers, so it proves how results are handled, not that those languages run. The starter programs for Java, C and C++ were compiled and run separately for every input shape in use. The C# starters have not been compiled.
+
+## Known limits
+
+- Rooms, submissions and uploads live in the memory of one server process. A restart ends them.
+- Uploads stay off in production until document reading is isolated and the PyMuPDF license is settled. On Windows the document reader has no memory limit.
+- Preparing four AI variations can take minutes in one request, so a proxy in front of the server needs a long timeout.
+- Rules in an uploaded question are found by text patterns. The host should check the Restrictions field before sharing.
+- If the connection drops before the editor has loaded, a plain text box appears until the page is reloaded.
+- Firefox, Safari, phones and screen readers have not been tried.
