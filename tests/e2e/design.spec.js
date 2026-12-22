@@ -46,7 +46,8 @@ for (const { label, ...context } of SIZES) {
     await expect(people(page).getByText('2 active')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Code', exact: true })).toBeAttached();
     await inspect(page, `workspace-${label}`);
-    // Presence stays in view: in the side rail on wide screens, and as a link to it on narrow ones.
+    // Presence is at the top of the page: in the side rail on wide screens, in the header on narrow ones.
+    await page.evaluate(() => window.scrollTo(0, 0)); // the accessibility scan scrolls
     const count = page.getByRole('link', { name: '2 active, go to participants' });
     if (context.viewport.width >= 1152) await expect(count).toBeHidden();
     else {
