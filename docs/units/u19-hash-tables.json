@@ -1,0 +1,450 @@
+{
+ "schemaVersion": 1,
+ "id": "u19",
+ "slug": "hash-tables",
+ "course": "Data Structures",
+ "title": "Hash tables",
+ "concept": "A hash chooses where to look first, and the table still has to compare the actual keys.",
+ "keywords": [
+  "hash",
+  "bucket",
+  "collision",
+  "chaining",
+  "probing",
+  "rehash",
+  "load factor",
+  "tombstone"
+ ],
+ "invariants": [
+  {
+   "id": "u19.bucket",
+   "statement": "Equal keys always go to the same bucket, but different keys can share one.",
+   "explanation": "The bucket only narrows the search. A match needs the key itself, not just the position."
+  },
+  {
+   "id": "u19.probe",
+   "statement": "A search may stop only at a slot that has never been used.",
+   "explanation": "A deleted slot may sit in front of a key that was placed later. A marker keeps the path to that key open."
+  },
+  {
+   "id": "u19.live",
+   "statement": "After a rebuild, every stored key can be found from its home in the new table.",
+   "explanation": "The home position depends on the table size, so keys have to be placed again and not copied to the same index. Markers are left behind."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u19.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Bucket numbers",
+   "prompt": "Read a positive table size, then nonnegative integer keys. Print the bucket of each key, which is the remainder after dividing by the table size.",
+   "inputDescription": "Line 1 is the table size. Line 2 has the keys, possibly none.",
+   "outputDescription": "One bucket per key, separated by spaces.",
+   "fields": [
+    {
+     "name": "buckets",
+     "type": "int"
+    },
+    {
+     "name": "keys",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\n12 5 3\n",
+     "output": "2 0 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no keys",
+     "input": "4\n\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one bucket",
+     "input": "1\n7 0 9\n",
+     "output": "0 0 0"
+    },
+    {
+     "id": "t3",
+     "label": "two keys share a bucket",
+     "input": "10\n13 23\n",
+     "output": "3 3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "buckets = int(input())\nprint(*[int(k) % buckets for k in input().split()])"
+   },
+   "commonBugs": [
+    {
+     "id": "u19.foundation.quotient",
+     "invariantId": "u19.bucket",
+     "misconception": "The quotient may be used instead of the remainder.",
+     "repair": "Can your result ever be as large as the table size?",
+     "source": "buckets = int(input())\nprint(*[int(k) // buckets for k in input().split()])",
+     "outputs": {
+      "e1": "2 1 0",
+      "t1": "",
+      "t2": "7 0 9",
+      "t3": "1 2"
+     }
+    },
+    {
+     "id": "u19.foundation.from-one",
+     "invariantId": "u19.bucket",
+     "misconception": "The buckets may be numbered from 1.",
+     "repair": "Which bucket should a multiple of the table size use?",
+     "source": "buckets = int(input())\nprint(*[int(k) % buckets + 1 for k in input().split()])",
+     "outputs": {
+      "e1": "3 1 4",
+      "t1": "",
+      "t2": "1 1 1",
+      "t3": "4 4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Which bucket numbers exist in a table of size 5?",
+    "concept": "A remainder is always from 0 through the table size minus 1, which matches the legal positions.",
+    "repair": "Work out 12, 5 and 3 by hand for size 5 and compare."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u19.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Separate chaining",
+   "prompt": "Build a table of B buckets in which each bucket holds a list of key and value pairs. The bucket of a key is its remainder after dividing by B. Commands, one per line: put K V stores or replaces a value. get K prints the value or NONE.",
+   "inputDescription": "Line 1 is B. Each later line is a command with nonnegative integers.",
+   "outputDescription": "One line per get.",
+   "fields": [
+    {
+     "name": "buckets",
+     "type": "int"
+    },
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "3\nput 1 10\nput 4 40\nget 1\nget 4\nget 7\n",
+     "output": "10\n40\nNONE",
+     "note": "All three keys use bucket 1."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "replacing a value",
+     "input": "2\nput 6 1\nput 6 2\nget 6\n",
+     "output": "2"
+    },
+    {
+     "id": "t2",
+     "label": "a missing key",
+     "input": "5\nget 0\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t3",
+     "label": "one bucket for everything",
+     "input": "1\nput 1 5\nput 2 6\nput 3 7\nget 2\n",
+     "output": "6"
+    },
+    {
+     "id": "t4",
+     "label": "a stored zero",
+     "input": "4\nput 8 0\nget 8\n",
+     "output": "0"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\ntable = [[] for _ in range(int(input()))]\nfor op in sys.stdin.read().splitlines():\n    name, key, *rest = op.split()\n    key = int(key)\n    chain = table[key % len(table)]\n    pair = next((p for p in chain if p[0] == key), None)\n    if name == \"get\":\n        print(pair[1] if pair is not None else \"NONE\")\n    elif pair is not None:\n        pair[1] = int(rest[0])\n    else:\n        chain.append([key, int(rest[0])])"
+   },
+   "commonBugs": [
+    {
+     "id": "u19.practice.no-key-check",
+     "invariantId": "u19.bucket",
+     "misconception": "The first pair in the bucket may be used without comparing keys.",
+     "repair": "Two keys can share a bucket. How do you tell them apart?",
+     "source": "import sys\n\ntable = [[] for _ in range(int(input()))]\nfor op in sys.stdin.read().splitlines():\n    name, key, *rest = op.split()\n    key = int(key)\n    chain = table[key % len(table)]\n    pair = next((p for p in chain if True), None)\n    if name == \"get\":\n        print(pair[1] if pair is not None else \"NONE\")\n    elif pair is not None:\n        pair[1] = int(rest[0])\n    else:\n        chain.append([key, int(rest[0])])",
+     "outputs": {
+      "e1": "40\n40\n40",
+      "t1": "2",
+      "t2": "NONE",
+      "t3": "7",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u19.practice.first-kept",
+     "invariantId": "u19.bucket",
+     "misconception": "A second put for the same key may not replace the value.",
+     "repair": "Follow what put does when the key is already in the list.",
+     "source": "import sys\n\ntable = [[] for _ in range(int(input()))]\nfor op in sys.stdin.read().splitlines():\n    name, key, *rest = op.split()\n    key = int(key)\n    chain = table[key % len(table)]\n    pair = next((p for p in chain if p[0] == key), None)\n    if name == \"get\":\n        print(pair[1] if pair is not None else \"NONE\")\n    elif pair is not None:\n        pass\n    else:\n        chain.append([key, int(rest[0])])",
+     "outputs": {
+      "e1": "10\n40\nNONE",
+      "t1": "1",
+      "t2": "NONE",
+      "t3": "6",
+      "t4": "0"
+     }
+    },
+    {
+     "id": "u19.practice.zero-missing",
+     "invariantId": "u19.bucket",
+     "misconception": "A stored value of 0 may be reported as missing.",
+     "repair": "Does your check ask about the pair or about its value?",
+     "source": "import sys\n\ntable = [[] for _ in range(int(input()))]\nfor op in sys.stdin.read().splitlines():\n    name, key, *rest = op.split()\n    key = int(key)\n    chain = table[key % len(table)]\n    pair = next((p for p in chain if p[0] == key), None)\n    if name == \"get\":\n        print(pair[1] if pair and pair[1] else \"NONE\")\n    elif pair is not None:\n        pair[1] = int(rest[0])\n    else:\n        chain.append([key, int(rest[0])])",
+     "outputs": {
+      "e1": "10\n40\nNONE",
+      "t1": "2",
+      "t2": "NONE",
+      "t3": "6",
+      "t4": "NONE"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Keys 1 and 4 are in the same bucket. What tells them apart?",
+    "concept": "The bucket gives a short list. Go through it and compare the full key before reading or replacing a value.",
+    "repair": "Write the contents of bucket 1 after each command in the example."
+   },
+   "restrictions": [
+    "Build the table yourself instead of using a built-in map"
+   ]
+  },
+  {
+   "id": "u19.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Linear probing",
+   "prompt": "Build a table of B slots. A key starts at its remainder after dividing by B and moves one slot at a time, wrapping around. Commands, one per line:\ninsert K puts the key in the first slot that is empty or marked deleted, unless the key is already in the table.\ndelete K replaces the key with a deleted marker, if it is there.\nfind K prints the slot number, or NONE.\nThe table always keeps at least one slot that was never used.",
+   "inputDescription": "Line 1 is B. Each later line is a command with a nonnegative integer.",
+   "outputDescription": "One line per find.",
+   "fields": [
+    {
+     "name": "slots",
+     "type": "int"
+    },
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5\ninsert 1\ninsert 6\ndelete 1\nfind 6\n",
+     "output": "2",
+     "note": "Key 6 also starts at slot 1, so it is stored in slot 2."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "wrapping around",
+     "input": "4\ninsert 3\ninsert 7\nfind 7\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "reusing a deleted slot",
+     "input": "5\ninsert 1\ninsert 6\ndelete 1\ninsert 11\nfind 11\nfind 6\n",
+     "output": "1\n2"
+    },
+    {
+     "id": "t3",
+     "label": "no duplicate after a deletion",
+     "input": "5\ninsert 1\ninsert 6\ndelete 1\ninsert 6\nfind 6\ndelete 6\nfind 6\n",
+     "output": "2\nNONE"
+    },
+    {
+     "id": "t4",
+     "label": "a missing key",
+     "input": "3\nfind 2\ndelete 2\nfind 2\n",
+     "output": "NONE\nNONE"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nEMPTY, DELETED = None, \"deleted\"\ntable = [EMPTY] * int(input())\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    while table[i] is not EMPTY:\n        if table[i] == key:\n            return i, free\n        if table[i] == DELETED and free is None:\n            free = i\n        i = (i + 1) % len(table)\n    return None, i if free is None else free\n\n\nfor op in sys.stdin.read().splitlines():\n    name, key = op.split()\n    key = int(key)\n    found, free = locate(key)\n    if name == \"find\":\n        print(\"NONE\" if found is None else found)\n    elif name == \"insert\" and found is None:\n        table[free] = key\n    elif name == \"delete\" and found is not None:\n        table[found] = DELETED"
+   },
+   "commonBugs": [
+    {
+     "id": "u19.application.clears-slot",
+     "invariantId": "u19.probe",
+     "misconception": "Deleting may leave the slot looking as if it was never used.",
+     "repair": "After a deletion, can a search still pass that slot?",
+     "source": "import sys\n\nEMPTY, DELETED = None, \"deleted\"\ntable = [EMPTY] * int(input())\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    while table[i] is not EMPTY:\n        if table[i] == key:\n            return i, free\n        if table[i] == DELETED and free is None:\n            free = i\n        i = (i + 1) % len(table)\n    return None, i if free is None else free\n\n\nfor op in sys.stdin.read().splitlines():\n    name, key = op.split()\n    key = int(key)\n    found, free = locate(key)\n    if name == \"find\":\n        print(\"NONE\" if found is None else found)\n    elif name == \"insert\" and found is None:\n        table[free] = key\n    elif name == \"delete\" and found is not None:\n        table[found] = EMPTY",
+     "outputs": {
+      "e1": "NONE",
+      "t1": "0",
+      "t2": "1\n2",
+      "t3": "1\nNONE",
+      "t4": "NONE\nNONE"
+     }
+    },
+    {
+     "id": "u19.application.no-reuse",
+     "invariantId": "u19.probe",
+     "misconception": "A deleted slot may never be used again.",
+     "repair": "Which slot should the next insert choose?",
+     "source": "import sys\n\nEMPTY, DELETED = None, \"deleted\"\ntable = [EMPTY] * int(input())\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    while table[i] is not EMPTY:\n        if table[i] == key:\n            return i, free\n        if table[i] == DELETED and free is None:\n            free = i\n        i = (i + 1) % len(table)\n    return None, i\n\n\nfor op in sys.stdin.read().splitlines():\n    name, key = op.split()\n    key = int(key)\n    found, free = locate(key)\n    if name == \"find\":\n        print(\"NONE\" if found is None else found)\n    elif name == \"insert\" and found is None:\n        table[free] = key\n    elif name == \"delete\" and found is not None:\n        table[found] = DELETED",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "3\n2",
+      "t3": "2\nNONE",
+      "t4": "NONE\nNONE"
+     }
+    },
+    {
+     "id": "u19.application.duplicate",
+     "invariantId": "u19.probe",
+     "misconception": "A key may be stored twice when a deleted slot comes before it.",
+     "repair": "Do you finish searching for the key before you use a free slot?",
+     "source": "import sys\n\nEMPTY, DELETED = None, \"deleted\"\ntable = [EMPTY] * int(input())\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    while table[i] is not EMPTY:\n        if table[i] == key:\n            return i, free\n        if table[i] == DELETED and name == \"insert\":\n            return None, i\n        i = (i + 1) % len(table)\n    return None, i if free is None else free\n\n\nfor op in sys.stdin.read().splitlines():\n    name, key = op.split()\n    key = int(key)\n    found, free = locate(key)\n    if name == \"find\":\n        print(\"NONE\" if found is None else found)\n    elif name == \"insert\" and found is None:\n        table[free] = key\n    elif name == \"delete\" and found is not None:\n        table[found] = DELETED",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "1\n2",
+      "t3": "1\n2",
+      "t4": "NONE\nNONE"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "If slot 1 is emptied, how does a search for 6 reach slot 2?",
+    "concept": "A search continues past deleted markers and stops at a slot that was never used. An insert remembers the first marker but keeps looking for the key.",
+    "repair": "Draw five slots. After each command in the example, write each slot as empty, deleted or a key."
+   },
+   "restrictions": [
+    "Build the table yourself instead of using a built-in map"
+   ]
+  },
+  {
+   "id": "u19.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "A growing map",
+   "prompt": "Build a map with linear probing that starts with 4 slots. A slot is occupied if it holds a key or a deleted marker. Before inserting a new key, if one more occupied slot would make more than 70 percent of the slots occupied, double the number of slots and place every stored key again in slot order, without the markers. A new key then goes in the first slot that is empty or deleted on its path.\nCommands, one per line: put K V, del K, get K (prints the value or NONE), slots (prints the number of slots).",
+   "inputDescription": "One command per line with nonnegative integers.",
+   "outputDescription": "One line per get and per slots.",
+   "fields": [
+    {
+     "name": "ops",
+     "type": "lines"
+    }
+   ],
+   "examples": [
+    {
+     "input": "put 1 10\nput 5 50\nslots\nput 9 90\nslots\nget 5\n",
+     "output": "4\n8\n50",
+     "note": "Three of 4 slots would be 75 percent."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "updating does not grow",
+     "input": "put 1 1\nput 2 2\nput 1 9\nslots\nget 1\n",
+     "output": "4\n9"
+    },
+    {
+     "id": "t2",
+     "label": "markers count as occupied",
+     "input": "put 1 1\nput 2 2\ndel 1\nput 3 3\nslots\nget 2\nget 1\n",
+     "output": "8\n2\nNONE"
+    },
+    {
+     "id": "t3",
+     "label": "a missing key ends the search",
+     "input": "get 7\nput 3 1\nget 7\n",
+     "output": "NONE\nNONE"
+    },
+    {
+     "id": "t4",
+     "label": "growing twice",
+     "input": "put 1 1\nput 2 2\nput 3 3\nput 4 4\nput 5 5\nput 6 6\nslots\nget 6\nget 1\n",
+     "output": "16\n6\n1"
+    },
+    {
+     "id": "t5",
+     "label": "deleting a missing key",
+     "input": "del 4\nput 4 4\nget 4\nslots\n",
+     "output": "4\n4"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "import sys\n\nDELETED = \"deleted\"\ntable = [None] * 4\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    for _ in range(len(table)):\n        if table[i] is None:\n            return None, i if free is None else free\n        if table[i] == DELETED:\n            free = i if free is None else free\n        elif table[i][0] == key:\n            return i, free\n        i = (i + 1) % len(table)\n    return None, free\n\n\ndef grow():\n    global table\n    live = [s for s in table if s is not None and s != DELETED]\n    table = [None] * (2 * len(table))\n    for pair in live:\n        table[locate(pair[0])[1]] = pair\n\n\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"slots\":\n        print(len(table))\n        continue\n    key = int(rest[0])\n    found, free = locate(key)\n    if name == \"get\":\n        print(\"NONE\" if found is None else table[found][1])\n    elif name == \"del\":\n        if found is not None:\n            table[found] = DELETED\n    elif found is not None:\n        table[found] = (key, int(rest[1]))\n    else:\n        occupied = sum(1 for s in table if s is not None)\n        if (occupied + 1) * 10 > 7 * len(table):\n            grow()\n            free = locate(key)[1]\n        table[free] = (key, int(rest[1]))"
+   },
+   "commonBugs": [
+    {
+     "id": "u19.challenge.same-index",
+     "invariantId": "u19.live",
+     "misconception": "Keys may keep their old positions after the table grows.",
+     "repair": "Does the home of key 5 change when the table goes from 4 slots to 8?",
+     "source": "import sys\n\nDELETED = \"deleted\"\ntable = [None] * 4\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    for _ in range(len(table)):\n        if table[i] is None:\n            return None, i if free is None else free\n        if table[i] == DELETED:\n            free = i if free is None else free\n        elif table[i][0] == key:\n            return i, free\n        i = (i + 1) % len(table)\n    return None, free\n\n\ndef grow():\n    global table\n    live = [s for s in table if s is not None and s != DELETED]\n    table = [None] * (2 * len(table))\n    for i, pair in enumerate(live):\n        table[i] = pair\n\n\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"slots\":\n        print(len(table))\n        continue\n    key = int(rest[0])\n    found, free = locate(key)\n    if name == \"get\":\n        print(\"NONE\" if found is None else table[found][1])\n    elif name == \"del\":\n        if found is not None:\n            table[found] = DELETED\n    elif found is not None:\n        table[found] = (key, int(rest[1]))\n    else:\n        occupied = sum(1 for s in table if s is not None)\n        if (occupied + 1) * 10 > 7 * len(table):\n            grow()\n            free = locate(key)[1]\n        table[free] = (key, int(rest[1]))",
+     "outputs": {
+      "e1": "4\n8\nNONE",
+      "t1": "4\n9",
+      "t2": "8\nNONE\nNONE",
+      "t3": "NONE\nNONE",
+      "t4": "16\n6\nNONE",
+      "t5": "4\n4"
+     }
+    },
+    {
+     "id": "u19.challenge.ignores-markers",
+     "invariantId": "u19.live",
+     "misconception": "Deleted markers may be left out of the occupied count.",
+     "repair": "Read which slots count as occupied.",
+     "source": "import sys\n\nDELETED = \"deleted\"\ntable = [None] * 4\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    for _ in range(len(table)):\n        if table[i] is None:\n            return None, i if free is None else free\n        if table[i] == DELETED:\n            free = i if free is None else free\n        elif table[i][0] == key:\n            return i, free\n        i = (i + 1) % len(table)\n    return None, free\n\n\ndef grow():\n    global table\n    live = [s for s in table if s is not None and s != DELETED]\n    table = [None] * (2 * len(table))\n    for pair in live:\n        table[locate(pair[0])[1]] = pair\n\n\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"slots\":\n        print(len(table))\n        continue\n    key = int(rest[0])\n    found, free = locate(key)\n    if name == \"get\":\n        print(\"NONE\" if found is None else table[found][1])\n    elif name == \"del\":\n        if found is not None:\n            table[found] = DELETED\n    elif found is not None:\n        table[found] = (key, int(rest[1]))\n    else:\n        occupied = sum(1 for s in table if s is not None and s != DELETED)\n        if (occupied + 1) * 10 > 7 * len(table):\n            grow()\n            free = locate(key)[1]\n        table[free] = (key, int(rest[1]))",
+     "outputs": {
+      "e1": "4\n8\n50",
+      "t1": "4\n9",
+      "t2": "4\n2\nNONE",
+      "t3": "NONE\nNONE",
+      "t4": "16\n6\n1",
+      "t5": "4\n4"
+     }
+    },
+    {
+     "id": "u19.challenge.grows-late",
+     "invariantId": "u19.live",
+     "misconception": "The check may happen without counting the key about to be stored.",
+     "repair": "How full will the table be after this insert?",
+     "source": "import sys\n\nDELETED = \"deleted\"\ntable = [None] * 4\n\n\ndef locate(key):\n    free = None\n    i = key % len(table)\n    for _ in range(len(table)):\n        if table[i] is None:\n            return None, i if free is None else free\n        if table[i] == DELETED:\n            free = i if free is None else free\n        elif table[i][0] == key:\n            return i, free\n        i = (i + 1) % len(table)\n    return None, free\n\n\ndef grow():\n    global table\n    live = [s for s in table if s is not None and s != DELETED]\n    table = [None] * (2 * len(table))\n    for pair in live:\n        table[locate(pair[0])[1]] = pair\n\n\nfor op in sys.stdin.read().splitlines():\n    name, *rest = op.split()\n    if name == \"slots\":\n        print(len(table))\n        continue\n    key = int(rest[0])\n    found, free = locate(key)\n    if name == \"get\":\n        print(\"NONE\" if found is None else table[found][1])\n    elif name == \"del\":\n        if found is not None:\n            table[found] = DELETED\n    elif found is not None:\n        table[found] = (key, int(rest[1]))\n    else:\n        occupied = sum(1 for s in table if s is not None)\n        if occupied * 10 > 7 * len(table):\n            grow()\n            free = locate(key)[1]\n        table[free] = (key, int(rest[1]))",
+     "outputs": {
+      "e1": "4\n4\n50",
+      "t1": "4\n9",
+      "t2": "4\n2\nNONE",
+      "t3": "NONE\nNONE",
+      "t4": "8\n6\n1",
+      "t5": "4\n4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After doubling, is a key still in its home slot?",
+    "concept": "Growing makes a new table and inserts every stored key again, because the remainder depends on the size. Markers are dropped at the same time.",
+    "repair": "Trace the first three puts. Write the slots before and after the table doubles."
+   },
+   "restrictions": [
+    "Build the table yourself instead of using a built-in map"
+   ]
+  }
+ ]
+}

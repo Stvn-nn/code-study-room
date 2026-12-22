@@ -1,0 +1,480 @@
+{
+ "schemaVersion": 1,
+ "id": "u20",
+ "slug": "trees-bst",
+ "course": "Data Structures",
+ "title": "Trees and binary search trees",
+ "concept": "A tree is a node with two smaller trees, and a search tree also orders them around the node.",
+ "keywords": [
+  "tree",
+  "binary tree",
+  "bst",
+  "search tree",
+  "leaf",
+  "root",
+  "inorder",
+  "traversal",
+  "height",
+  "subtree"
+ ],
+ "invariants": [
+  {
+   "id": "u20.leaf",
+   "statement": "A leaf has no children at all, and an empty tree has no leaves.",
+   "explanation": "A node with one child is not a leaf. A missing child is not a node."
+  },
+  {
+   "id": "u20.inorder",
+   "statement": "An inorder walk visits everything on the left, then the node, then everything on the right.",
+   "explanation": "In a search tree this order is sorted, which is a useful check on the tree itself."
+  },
+  {
+   "id": "u20.bounds",
+   "statement": "Every value in a subtree lies between the limits set by all of its ancestors.",
+   "explanation": "Comparing a node only with its parent is not enough. A value deep on the left must still be smaller than the root."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u20.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Count the leaves",
+   "prompt": "Read a binary tree and print how many leaves it has. A leaf is a node without children. The tree is given level by level. A # marks a missing child, and missing nodes have no entries for children.",
+   "inputDescription": "Values and # marks on one line, possibly empty.",
+   "outputDescription": "The number of leaves.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3 4\n",
+     "output": "2",
+     "note": "Nodes 4 and 3 have no children."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty tree",
+     "input": "\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one node",
+     "input": "9\n",
+     "output": "1"
+    },
+    {
+     "id": "t3",
+     "label": "a chain",
+     "input": "1 # 2 # 3\n",
+     "output": "1"
+    },
+    {
+     "id": "t4",
+     "label": "a full tree",
+     "input": "1 2 3 4 5 6 7\n",
+     "output": "4"
+    },
+    {
+     "id": "t5",
+     "label": "a node with only a right child",
+     "input": "1 2 3 # 4\n",
+     "output": "2"
+    },
+    {
+     "id": "t6",
+     "label": "a branch below a single child",
+     "input": "1 2 # 3 4\n",
+     "output": "2"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef leaves(node):\n    if node is None:\n        return 0\n    if node[1] is None and node[2] is None:\n        return 1\n    return leaves(node[1]) + leaves(node[2])\n\n\nprint(leaves(read_tree(input())))"
+   },
+   "commonBugs": [
+    {
+     "id": "u20.foundation.one-child",
+     "invariantId": "u20.leaf",
+     "misconception": "A node with one child may be counted as a leaf.",
+     "repair": "Should both children be missing, or only one of them?",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef leaves(node):\n    if node is None:\n        return 0\n    if node[1] is None or node[2] is None:\n        return 1\n    return leaves(node[1]) + leaves(node[2])\n\n\nprint(leaves(read_tree(input())))",
+     "outputs": {
+      "e1": "2",
+      "t1": "0",
+      "t2": "1",
+      "t3": "1",
+      "t4": "4",
+      "t5": "2",
+      "t6": "1"
+     }
+    },
+    {
+     "id": "u20.foundation.all-nodes",
+     "invariantId": "u20.leaf",
+     "misconception": "Every node may be counted.",
+     "repair": "What does a node with children add to the count itself?",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef leaves(node):\n    if node is None:\n        return 0\n    if node[1] is None and node[2] is None:\n        return 1\n    return 1 + leaves(node[1]) + leaves(node[2])\n\n\nprint(leaves(read_tree(input())))",
+     "outputs": {
+      "e1": "4",
+      "t1": "0",
+      "t2": "1",
+      "t3": "3",
+      "t4": "7",
+      "t5": "4",
+      "t6": "4"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What makes a node a leaf: one missing child or two?",
+    "concept": "An empty tree has no leaves, a leaf counts as one, and any other node adds up its two sides.",
+    "repair": "Mark each node in 1 2 3 # 4 as a leaf or not, then compare with your rule."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u20.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Inorder traversal",
+   "prompt": "Read a binary tree and print its values in inorder: the left side, the node, then the right side. The tree is given level by level. A # marks a missing child, and missing nodes have no entries for children.",
+   "inputDescription": "Values and # marks on one line, possibly empty.",
+   "outputDescription": "The values separated by spaces.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 2 3 4 5\n",
+     "output": "4 2 5 1 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "an empty tree",
+     "input": "\n",
+     "output": ""
+    },
+    {
+     "id": "t2",
+     "label": "one node",
+     "input": "6\n",
+     "output": "6"
+    },
+    {
+     "id": "t3",
+     "label": "only right children",
+     "input": "1 # 2 # 3\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t4",
+     "label": "only left children",
+     "input": "3 2 # 1\n",
+     "output": "1 2 3"
+    },
+    {
+     "id": "t5",
+     "label": "a search tree",
+     "input": "4 2 6 1 3 5 7\n",
+     "output": "1 2 3 4 5 6 7"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[1]) + [node[0]] + inorder(node[2])\n\n\nprint(*inorder(read_tree(input())))"
+   },
+   "commonBugs": [
+    {
+     "id": "u20.practice.preorder",
+     "invariantId": "u20.inorder",
+     "misconception": "The node may be written before its left side.",
+     "repair": "What has to be finished before a node is written?",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return [node[0]] + inorder(node[1]) + inorder(node[2])\n\n\nprint(*inorder(read_tree(input())))",
+     "outputs": {
+      "e1": "1 2 4 5 3",
+      "t1": "",
+      "t2": "6",
+      "t3": "1 2 3",
+      "t4": "3 2 1",
+      "t5": "4 2 1 3 6 5 7"
+     }
+    },
+    {
+     "id": "u20.practice.reversed",
+     "invariantId": "u20.inorder",
+     "misconception": "The right side may come before the left.",
+     "repair": "Which side holds the first value of the example output?",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[2]) + [node[0]] + inorder(node[1])\n\n\nprint(*inorder(read_tree(input())))",
+     "outputs": {
+      "e1": "3 1 5 2 4",
+      "t1": "",
+      "t2": "6",
+      "t3": "3 2 1",
+      "t4": "3 2 1",
+      "t5": "7 6 5 4 3 2 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Before writing the root, what must already be written?",
+    "concept": "The same three steps apply to every node: left side, node, right side. An empty side adds nothing.",
+    "repair": "Follow 1 2 3 4 5. Write a node down only after its whole left side is finished."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u20.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Height of a search tree",
+   "prompt": "Insert distinct integers in the given order into an empty binary search tree, without rebalancing. Print the height in edges. An empty tree has height -1.",
+   "inputDescription": "Integers on one line, possibly none.",
+   "outputDescription": "The height.",
+   "fields": [
+    {
+     "name": "vals",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "5 3 8 1\n",
+     "output": "2"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "no values",
+     "input": "\n",
+     "output": "-1"
+    },
+    {
+     "id": "t2",
+     "label": "one value",
+     "input": "7\n",
+     "output": "0"
+    },
+    {
+     "id": "t3",
+     "label": "already sorted",
+     "input": "1 2 3 4\n",
+     "output": "3"
+    },
+    {
+     "id": "t4",
+     "label": "balanced",
+     "input": "4 2 6 1 3 5 7\n",
+     "output": "2"
+    },
+    {
+     "id": "t5",
+     "label": "a zigzag",
+     "input": "1 9 2 8\n",
+     "output": "3"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "root = None\nfor text in input().split():\n    fresh = [int(text), None, None]\n    if root is None:\n        root = fresh\n        continue\n    node = root\n    while True:\n        side = 1 if fresh[0] < node[0] else 2\n        if node[side] is None:\n            node[side] = fresh\n            break\n        node = node[side]\n\n\ndef height(node):\n    if node is None:\n        return -1\n    return 1 + max(height(node[1]), height(node[2]))\n\n\nprint(height(root))"
+   },
+   "commonBugs": [
+    {
+     "id": "u20.application.nodes",
+     "invariantId": "u20.leaf",
+     "misconception": "The height may be counted in nodes instead of edges.",
+     "repair": "How many edges does a tree with one node have?",
+     "source": "root = None\nfor text in input().split():\n    fresh = [int(text), None, None]\n    if root is None:\n        root = fresh\n        continue\n    node = root\n    while True:\n        side = 1 if fresh[0] < node[0] else 2\n        if node[side] is None:\n            node[side] = fresh\n            break\n        node = node[side]\n\n\ndef height(node):\n    if node is None:\n        return 0\n    return 1 + max(height(node[1]), height(node[2]))\n\n\nprint(height(root))",
+     "outputs": {
+      "e1": "3",
+      "t1": "0",
+      "t2": "1",
+      "t3": "4",
+      "t4": "3",
+      "t5": "4"
+     }
+    },
+    {
+     "id": "u20.application.adds-sides",
+     "invariantId": "u20.leaf",
+     "misconception": "Both sides may be added instead of taking the deeper one.",
+     "repair": "Which side decides the longest path down?",
+     "source": "root = None\nfor text in input().split():\n    fresh = [int(text), None, None]\n    if root is None:\n        root = fresh\n        continue\n    node = root\n    while True:\n        side = 1 if fresh[0] < node[0] else 2\n        if node[side] is None:\n            node[side] = fresh\n            break\n        node = node[side]\n\n\ndef height(node):\n    if node is None:\n        return -1\n    return 1 + height(node[1]) + height(node[2]) + 1\n\n\nprint(height(root))",
+     "outputs": {
+      "e1": "3",
+      "t1": "-1",
+      "t2": "0",
+      "t3": "3",
+      "t4": "6",
+      "t5": "3"
+     }
+    },
+    {
+     "id": "u20.application.always-balanced",
+     "invariantId": "u20.bounds",
+     "misconception": "The height may be calculated as if the tree were balanced.",
+     "repair": "What shape do sorted values produce?",
+     "source": "root = None\ninput_values = input().split()\nfor text in input_values:\n    fresh = [int(text), None, None]\n    if root is None:\n        root = fresh\n        continue\n    node = root\n    while True:\n        side = 1 if fresh[0] < node[0] else 2\n        if node[side] is None:\n            node[side] = fresh\n            break\n        node = node[side]\n\n\ndef height(node):\n    if node is None:\n        return -1\n    return 1 + max(height(node[1]), height(node[2]))\n\n\nprint(len(input_values).bit_length() - 1)",
+     "outputs": {
+      "e1": "2",
+      "t1": "-1",
+      "t2": "0",
+      "t3": "2",
+      "t4": "2",
+      "t5": "2"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "What height makes a single node come out as 0?",
+    "concept": "The height is one more than the taller side. Giving an empty tree -1 makes a single node 0.",
+    "repair": "Draw the tree for 1 2 3 4 and count the edges from the root to the lowest node."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u20.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Validate and find the kth",
+   "prompt": "Read a positive k and a binary tree. If the tree is not a strict binary search tree, print INVALID. Otherwise print the kth smallest value, or NONE if there are fewer than k values. In a strict search tree, everything on the left of a node is smaller and everything on the right is larger, with no equal values. The tree is given level by level. A # marks a missing child, and missing nodes have no entries for children.",
+   "inputDescription": "Line 1 is k. Line 2 is the tree, possibly empty.",
+   "outputDescription": "A value, NONE or INVALID.",
+   "fields": [
+    {
+     "name": "k",
+     "type": "int"
+    },
+    {
+     "name": "text",
+     "type": "line"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n5 3 8\n",
+     "output": "5"
+    },
+    {
+     "input": "1\n5 3 8 # # 4\n",
+     "output": "INVALID",
+     "note": "4 is on the right of 5 but smaller."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "k is too large",
+     "input": "4\n2 1 3\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t2",
+     "label": "an empty tree",
+     "input": "1\n\n",
+     "output": "NONE"
+    },
+    {
+     "id": "t3",
+     "label": "equal values",
+     "input": "1\n2 2\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t4",
+     "label": "invalid and k too large",
+     "input": "9\n1 2\n",
+     "output": "INVALID"
+    },
+    {
+     "id": "t5",
+     "label": "the smallest",
+     "input": "1\n4 2 6 1 3\n",
+     "output": "1"
+    },
+    {
+     "id": "t6",
+     "label": "the largest",
+     "input": "5\n4 2 6 1 3\n",
+     "output": "6"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[1]) + [node[0]] + inorder(node[2])\n\n\nk = int(input())\nvals = inorder(read_tree(input()))\nif any(a >= b for a, b in zip(vals, vals[1:])):\n    print(\"INVALID\")\nelse:\n    print(vals[k - 1] if k <= len(vals) else \"NONE\")"
+   },
+   "commonBugs": [
+    {
+     "id": "u20.challenge.parent-only",
+     "invariantId": "u20.bounds",
+     "misconception": "Each node may be compared only with its own parent.",
+     "repair": "Compare every value on the right side of the root with the root itself.",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[1]) + [node[0]] + inorder(node[2])\n\n\ndef fits(node):\n    if node is None:\n        return True\n    if node[1] and node[1][0] >= node[0] or node[2] and node[2][0] <= node[0]:\n        return False\n    return fits(node[1]) and fits(node[2])\n\n\nk = int(input())\nroot = read_tree(input())\nvals = sorted(inorder(root))\nif not fits(root):\n    print(\"INVALID\")\nelse:\n    print(vals[k - 1] if k <= len(vals) else \"NONE\")",
+     "outputs": {
+      "e1": "5",
+      "e2": "3",
+      "t1": "NONE",
+      "t2": "NONE",
+      "t3": "INVALID",
+      "t4": "INVALID",
+      "t5": "1",
+      "t6": "6"
+     }
+    },
+    {
+     "id": "u20.challenge.allows-equal",
+     "invariantId": "u20.bounds",
+     "misconception": "Equal values may be accepted.",
+     "repair": "Read what strict means here and test two equal values.",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[1]) + [node[0]] + inorder(node[2])\n\n\nk = int(input())\nvals = inorder(read_tree(input()))\nif any(a > b for a, b in zip(vals, vals[1:])):\n    print(\"INVALID\")\nelse:\n    print(vals[k - 1] if k <= len(vals) else \"NONE\")",
+     "outputs": {
+      "e1": "5",
+      "e2": "INVALID",
+      "t1": "NONE",
+      "t2": "NONE",
+      "t3": "2",
+      "t4": "INVALID",
+      "t5": "1",
+      "t6": "6"
+     }
+    },
+    {
+     "id": "u20.challenge.from-zero",
+     "invariantId": "u20.inorder",
+     "misconception": "The position k may be counted from 0.",
+     "repair": "Which value is the first smallest?",
+     "source": "def read_tree(text):\n    parts = text.split()\n    if not parts or parts[0] == \"#\":\n        return None\n    root = [int(parts[0]), None, None]\n    queue = [root]\n    i = 1\n    while queue and i < len(parts):\n        node = queue.pop(0)\n        for side in (1, 2):\n            if i < len(parts) and parts[i] != \"#\":\n                node[side] = [int(parts[i]), None, None]\n                queue.append(node[side])\n            i += 1\n    return root\n\n\ndef inorder(node):\n    if node is None:\n        return []\n    return inorder(node[1]) + [node[0]] + inorder(node[2])\n\n\nk = int(input())\nvals = inorder(read_tree(input()))\nif any(a >= b for a, b in zip(vals, vals[1:])):\n    print(\"INVALID\")\nelse:\n    print(vals[k] if k < len(vals) else \"NONE\")",
+     "outputs": {
+      "e1": "8",
+      "e2": "INVALID",
+      "t1": "NONE",
+      "t2": "NONE",
+      "t3": "INVALID",
+      "t4": "INVALID",
+      "t5": "2",
+      "t6": "NONE"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "Is it enough to compare each node with its parent?",
+    "concept": "An inorder walk of a strict search tree gives strictly increasing values. That one fact checks the tree and also finds the kth value.",
+    "repair": "Write the inorder values of 5 3 8 # # 4 and look for the place where they stop increasing."
+   },
+   "restrictions": []
+  }
+ ]
+}
