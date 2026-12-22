@@ -1,7 +1,7 @@
 // Monaco with only what the six practice languages and plain text need, bundled by Vite.
 // Loaded on demand through monacoLoader.js so the lobby stays light. No CDN.
 import * as monaco from 'monaco-editor/editor/editor.api.js';
-import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
+import EditorWorker from './monacoWorker.js?worker';
 import { TabFocus } from 'monaco-editor/editor/browser/config/tabFocus.js';
 
 import 'monaco-editor/features/bracketMatching/register.js';
@@ -25,13 +25,18 @@ import 'monaco-editor/features/toggleTabFocusMode/register.js';
 import 'monaco-editor/features/tokenization/register.js';
 import 'monaco-editor/features/wordOperations/register.js';
 
-import 'monaco-editor/languages/definitions/cpp/register.js'; // C and C++
-import 'monaco-editor/languages/definitions/csharp/register.js';
-import 'monaco-editor/languages/definitions/java/register.js';
-import 'monaco-editor/languages/definitions/javascript/register.js';
-import 'monaco-editor/languages/definitions/python/register.js';
+import { atMost, loadIconFont, prepareWorker } from './monacoAssets.js';
+import { registerLanguages } from './monacoLanguages.js';
 
-self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+registerLanguages(monaco.languages);
+
+const PATIENCE_MS = 10_000; // a request that never ends must not keep the editor closed
+
+const worker = prepareWorker(() => new EditorWorker());
+self.MonacoEnvironment = { getWorker: worker.getWorker };
+
+/** Settles once nothing more is left to fetch. It never rejects. */
+export const ready = atMost(Promise.all([worker.ready, loadIconFont(document.fonts)]), PATIENCE_MS);
 
 // Whether Tab moves focus instead of indenting. Monaco keeps one setting for every editor.
 export const tabMovesFocus = () => TabFocus.getTabFocusMode();

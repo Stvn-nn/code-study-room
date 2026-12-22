@@ -9,7 +9,10 @@ export const MONACO_LANGUAGE = {
 let loading = null;
 
 export function loadMonaco() {
-  loading ??= import('./monacoSetup.js').catch((error) => {
+  loading ??= import('./monacoSetup.js').then(async (kit) => {
+    await kit.ready;
+    return kit;
+  }).catch((error) => {
     loading = null;
     throw error;
   });
