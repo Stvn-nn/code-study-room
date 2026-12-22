@@ -274,6 +274,22 @@ describe('sharing with the room', () => {
     expect(sent).not.toContain(pack.id);
     expect(JSON.stringify(server.lines)).not.toMatch(/PRIVATEDRAFT|SECRETANSWER|LATEREDIT|note\.txt/);
   });
+  test('a rule from the source is shared without the text around it', async () => {
+    const [host, owner, ada] = await room(['Ada']);
+    const item = await host.question(
+      '1. Complete this function so that it returns the total. [HOSTNOTE]\ndef total(values)\n    return 0\nDo not use sum().\nFor week 3, ask Dana\n',
+      { working: 'Read numbers and print their total.', level: 'Foundation' },
+    );
+    expect(item.restrictions).toBe('Do not use sum().');
+    const { result: { session } } = await publish(owner, (await host.prepare(item.id)).id);
+    await until(() => ada.session().revision === session.revision);
+    for (const level of LEVELS) {
+      if (owner.session().level !== level) await owner.change('session.setDifficulty', { level });
+      await until(() => ada.session().revision === owner.session().revision);
+      expect(ada.round().exercise.restrictions).toContain('Do not use sum().');
+    }
+    expect(JSON.stringify(ada.log)).not.toMatch(/HOSTNOTE|def total|week 3|Dana/);
+  });
   test('sharing again replaces the set for everyone, and sharing the same text changes nothing', async () => {
     const [host, owner, ada] = await room(['Ada']);
     const pack = await host.prepare((await host.question('Print the smallest of three numbers.', { level: 'Foundation' })).id);

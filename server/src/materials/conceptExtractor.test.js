@@ -43,6 +43,22 @@ test('restrictions are copied word for word, without code and within the limit',
   expect(restrictionsOf(Array.from({ length: 80 }, (_, i) => `You must keep rule ${i}.`).join(' ')).length).toBeLessThanOrEqual(LIMITS.restrictionsLength);
 });
 
+describe('restrictions hold only the rule itself', () => {
+  test.each([
+    ['code between the task and the rule', '1. Complete this function so that it returns the total. [host-only-marker]\ndef total(values)\n    return 0\nDo not use sum().\n', ['Do not use sum().']],
+    ['a private note on its own line', 'For week 3, room 12\nDo not use sum()\nAsk Dana for the key', ['Do not use sum()']],
+    ['lines without full stops', 'Print the total of all the values that are given on the one input line\nDo not use sum()\nUse only one loop', ['Do not use sum()', 'Use only one loop']],
+    ['a rule wrapped over two lines', 'Read n. You must not use the\nPython sorted function or\nany other helper. Print n.', ['You must not use the Python sorted function or any other helper.']],
+    ['a long rule wrapped before a capital', 'You must not call any function that sorts the values, such as those in\nJava or Python. Print n.', ['You must not call any function that sorts the values, such as those in Java or Python.']],
+    ['list items', 'Rules:\n- Do not use max()\n- Must run once\n2) No built-in sort', ['Do not use max()', 'Must run once', 'No built-in sort']],
+    ['a rule under a heading', '## Rules\nDo not use max().', ['Do not use max().']],
+    ['a rule inside a comment', 'Fix it.\nx = 1\n# do not touch Dana\'s part\nprint(x)', []],
+    ['program text that reads like a rule', 'What is printed?\nprint("you must not pass")\nString s = "do not enter";', []],
+    ['a fence that never closes', 'Read n.\n```python\n# you must not share this', []],
+    ['words in other scripts', 'Lösung für Übung 3\nDo not use sum().', ['Do not use sum().']],
+  ])('%s', (_, text, rules) => { expect(restrictionsOf(text).split('\n').filter(Boolean)).toEqual(rules); });
+});
+
 test('levels follow length and explicit words', () => {
   expect(levelOf('Print n.')).toBe('Foundation');
   expect(levelOf('Warm-up: '.concat('word '.repeat(90)))).toBe('Foundation');
