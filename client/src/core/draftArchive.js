@@ -75,7 +75,7 @@ export function createDraftArchive({ storage = browserStorage(), now = () => Dat
   // Returns { record, unreadable }. An unreadable entry is copied aside before anything replaces it.
   function load(key) {
     if (memory.has(key)) return { record: memory.get(key), unreadable: false };
-    let raw = null;
+    let raw;
     try {
       raw = storage?.getItem(key) ?? null;
     } catch {
