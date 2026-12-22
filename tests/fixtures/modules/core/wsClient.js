@@ -9,7 +9,7 @@ const refuse = async () => { throw Object.assign(new Error('Fixture client'), { 
 export function createRoomClient() {
   return {
     connect() {}, close() {}, getState: () => idle, subscribe: () => () => {},
-    registerBufferProvider: () => () => {}, markEdited() {},
+    registerBufferProvider: () => () => {}, markEdited() {}, setBrowserLanguages() {}, prepareLanguage: async () => {},
     create: refuse, join: refuse, leave: refuse, rotateCode: refuse, claimEditor: refuse, setDifficulty: refuse,
     select: refuse, next: refuse, configure: refuse, publishSet: refuse, removeSet: refuse, submit: refuse,
     forceSubmit: refuse, run: refuse, reveal: refuse, requestReview: refuse, listPeers: refuse, openPeer: refuse,

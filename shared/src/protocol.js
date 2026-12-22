@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ACTIVITIES, FEEDBACK_LEVELS, LANGUAGES, LEVELS, LIMITS, MODES, PROTOCOL_VERSION, PROVENANCE,
+  ACTIVITIES, BROWSER_LIMITS, FEEDBACK_LEVELS, LANGUAGES, LEVELS, LIMITS, MODES, PROTOCOL_VERSION, PROVENANCE,
   RUN_STATUSES, SOURCES, TRACE_LANGUAGE,
 } from './constants.js';
 import { ERRORS } from './errors.js';
@@ -31,6 +31,22 @@ export const SettingsSchema = z.strictObject({
 const command = (payload, { room = true, round = false, base = false, owner = false } = {}) =>
   Object.freeze({ payload, room, round, base, owner });
 
+/**
+ * What a learner's own browser reports after running a program. Raw facts only: the server decides
+ * what they mean, so expected outputs and diagnoses never travel to the browser.
+ */
+export const BrowserOutcomeSchema = z.union([
+  z.strictObject({
+    status: z.literal('ok'),
+    cases: z.array(z.strictObject({
+      exit: z.enum(['ok', 'error', 'timeout', 'output_limit']),
+      stdout: z.string().max(LIMITS.outputLength), stderr: z.string().max(BROWSER_LIMITS.stderrLength),
+    })).min(1).max(20),
+  }),
+  // The browser could not run programs at all. Never a learning difficulty.
+  z.strictObject({ status: z.literal('unavailable') }),
+]);
+
 export const COMMANDS = Object.freeze({
   'room.create': command(z.strictObject({
     name, solo: z.boolean(), unitId: id.optional(), level: level.optional(),
@@ -60,6 +76,7 @@ export const COMMANDS = Object.freeze({
     // Present only for a custom-input run, which is never checked against tests.
     stdin: z.string().max(LIMITS.stdinLength).optional(),
   }), { round: true }),
+  'execution.report': command(z.strictObject({ runId: id, outcome: BrowserOutcomeSchema }), { round: true }),
   'feedback.reveal': command(z.strictObject({ attemptId: id, level: z.enum(FEEDBACK_LEVELS) })),
   'review.request': command(z.strictObject({ needed: z.boolean() }), { round: true }),
   'peers.list': command(empty, { round: true }),
@@ -252,7 +269,12 @@ export const RESULTS = Object.freeze({
   'submission.submit': z.strictObject({ submission: SubmissionMetaSchema }),
   'collect.reply': z.strictObject({ submission: SubmissionMetaSchema }),
   'owner.forceSubmit': z.strictObject({ collection: CollectionSchema }),
-  'execution.run': z.strictObject({ runId: id, status: z.literal('queued') }),
+  'execution.run': z.strictObject({
+    runId: id, status: z.literal('queued'),
+    // Present only when the learner's own browser must run the program, once per input, and report back.
+    inputs: z.array(z.string()).min(1).max(20).optional(),
+  }),
+  'execution.report': empty,
   'feedback.reveal': FeedbackSchema,
   'review.request': z.strictObject({ needed: z.boolean() }),
   'peers.list': z.strictObject({ submissions: z.array(SubmissionMetaSchema) }),

@@ -22,11 +22,15 @@ npm run dev                       # client on http://localhost:5173, server on 4
 
 ## Running code
 
+Python and JavaScript run in the learner's own browser and need no setup. The Python runtime is Pyodide, which is CPython built for browsers. How this works and how it is isolated is in [contracts.md](contracts.md). Set `BROWSER_RUN=off` to turn it off.
+
+Java, C, C++ and C# need a hosted sandbox. Those services usually charge for every check, and one run makes 4 to 9 checks. A language you list for the sandbox runs there instead of in the browser, so list Python or JavaScript only if private test inputs must stay on the server.
+
 Set `JUDGE0_URL`, `JUDGE0_AUTH_TOKEN` and `JUDGE0_LANGUAGE_IDS` for a Judge0-compatible service. Get the numeric IDs from its `/languages` endpoint, because they differ between installations. Keep networking disabled there. `tests/fakes/judge0.mjs` runs only this project's own test programs and is not a sandbox.
 
 ## Phones and other computers
 
-A QR code with a `localhost` address works only on the same computer. For other devices, serve the app over HTTPS and set `PUBLIC_ORIGIN` to that address.
+A QR code with a `localhost` address works only on the same computer. For other devices, serve the app over HTTPS and set `PUBLIC_ORIGIN` to that address. On Render, `render.yaml` does both. Run exactly one server, because rooms live in its memory.
 
 ## Writing exercises
 

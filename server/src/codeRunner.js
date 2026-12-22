@@ -1,5 +1,6 @@
-// Adapter for a hosted sandbox with a Judge0-compatible API. Learner code never runs on this computer.
-// Expected outputs are compared here and are never sent to the sandbox.
+// Adapter for a hosted sandbox with a Judge0-compatible API, and the reading of what programs report, there
+// or in the learner's own browser. Learner code never runs on this computer. Expected outputs are compared
+// on this server and are never sent to either.
 import { setTimeout as delay } from 'node:timers/promises';
 import { LANGUAGES, LIMITS, RoomError, SANDBOX_LIMITS } from '@codestudy/shared';
 import { readJson, serviceUrl } from './http.js';
@@ -73,7 +74,7 @@ const LINE_PATTERNS = {
   'C++': { pattern: /^[^\n]*?\.(?:cpp|cc|cxx):(\d+):\d+: (?:fatal )?error/gm },
   C: { pattern: /^[^\n]*?\.c:(\d+):\d+: (?:fatal )?error/gm },
   'C#': { pattern: /\.cs(?:\((\d+),\d+\): error|:(?:line )?(\d+))/g },
-  JavaScript: { pattern: /(?<![\w-])(?<!internal\/[\w/]*)(?:\[eval\]|[\w-]+\.js):(\d+)/g },
+  JavaScript: { pattern: /(?<![\w-])(?:\[eval\]|[\w-]+\.js):(\d+)/g, skip: /\binternal\/[\w/.-]*(?::\d+)*/g },
 };
 // Patterns only ever see a bounded piece, so a program cannot slow the server with huge error text.
 const CLIP = 4000;
@@ -81,49 +82,76 @@ export const clip = (text) => (text.length <= CLIP * 2 ? text : `${text.slice(0,
 
 /** The first line of the learner's program that the message points to, or null. */
 export function relevantLine(language, text, source) {
-  const { pattern, last } = LINE_PATTERNS[language];
-  const found = [...text.matchAll(pattern)].map((m) => Number(m[1] ?? m[2]));
+  const { pattern, last, skip } = LINE_PATTERNS[language];
+  const found = [...(skip ? text.replace(skip, '') : text).matchAll(pattern)].map((m) => Number(m[1] ?? m[2]));
   const line = last ? found.at(-1) : found[0];
   return line >= 1 && line <= source.split('\n').length ? line : null;
 }
 
-// Interpreted languages report syntax problems when the program starts, so the sandbox calls them runtime errors.
+// A stack frame in the learner's file, or in a function that reads text as code or as a pattern, shows that the program ran.
+// Browsers write frames as "at main.js:2:5" or "f@main.js:2:5". Each pattern looks at one line and never scans it twice.
+const PARSING_FRAME = /^[ \t]+at (?:JSON\.parse|new RegExp|eval\b)/;
+const OWN_FRAME = /(?:^|[\s(@/\\])(?:script|main|\[eval\])[\w.]*:\d+:\d+/;
+const isFrame = (line) => /^[ \t]+at /.test(line) || line.includes('@');
+
+// Interpreted languages report syntax problems when the program starts, which looks like a runtime error at first.
 function isSyntaxFailure(language, stderr) {
   const lines = stderr.trimEnd().split(/\r?\n/);
   if (language === 'Python') {
     return !/^Traceback \(most recent call last\)/m.test(stderr) && /^\s*(?:SyntaxError|IndentationError|TabError): /.test(lines.at(-1) ?? '');
   }
   if (language === 'JavaScript') {
-    return /^SyntaxError: /m.test(stderr) && !/^\s+at (?:JSON\.parse|new RegExp|eval\b)/m.test(stderr) && !/^\s+at .*\(?(?:script|main|\[eval\])[\w.]*:\d+:\d+\)?/m.test(stderr);
+    return lines.some((l) => l.startsWith('SyntaxError: ')) && !lines.some((l) => PARSING_FRAME.test(l) || (isFrame(l) && OWN_FRAME.test(l)));
   }
   return false;
 }
 
+/**
+ * What one finished program shows, wherever it ran: { status, stdout, stderr, compilerOutput, line, signal }.
+ * `exit` is ok, error, timeout, output_limit or compile_error. All text is untrusted.
+ */
+function readOutcome(language, source, { exit, stdout, stderr, compile = '', signal = null }) {
+  const rawError = clip(stderr);
+  const outcome = { status: 'completed', stdout, stderr: cleanMessage(rawError), compilerOutput: '', line: null, signal: null };
+  if (exit === 'ok') return outcome;
+  if (exit === 'timeout' || exit === 'output_limit') return { ...outcome, status: exit };
+  const raw = (exit === 'compile_error' && clip(compile)) || rawError;
+  const line = relevantLine(language, raw, source);
+  if (exit === 'compile_error' || isSyntaxFailure(language, rawError)) {
+    return { ...outcome, status: 'compile_error', stderr: '', compilerOutput: cleanMessage(raw), line };
+  }
+  return { ...outcome, status: 'runtime_error', line, signal };
+}
+
+/** The result of a whole run, or null while cases are missing. A program that cannot start decides it alone. */
+function wholeRun(outcomes) {
+  const broken = outcomes.find((o) => o?.status === 'compile_error');
+  if (broken) return { status: 'compile_error', compilerOutput: broken.compilerOutput, line: broken.line };
+  return outcomes.every(Boolean) ? { status: 'ok', cases: outcomes } : null;
+}
+
 const RUNTIME_SIGNALS = { 7: 'SIGSEGV', 9: 'SIGFPE', 10: 'SIGABRT' };
 
-/** Turn one sandbox reply into { status, stdout, stderr, compilerOutput, line, signal }. Throws on provider trouble. */
+/** Read one sandbox reply. Throws on provider trouble. */
 export function normalizeOutcome(language, source, reply) {
   const id = reply?.status?.id;
   if (!Number.isInteger(id)) throw new Error('Malformed status.');
-  const stdout = decode(reply.stdout);
-  const rawError = clip(decode(reply.stderr));
-  const compile = clip(decode(reply.compile_output));
-  const outcome = { status: 'completed', stdout, stderr: cleanMessage(rawError), compilerOutput: '', line: null, signal: null };
-  if (id === 3 || id === 4) return outcome;
-  if (id === 5) return { ...outcome, status: 'timeout' };
-  if (id === 6) {
-    const raw = compile || rawError;
-    return { ...outcome, status: 'compile_error', stderr: '', compilerOutput: cleanMessage(raw), line: relevantLine(language, raw, source) };
-  }
-  if (id === 8 || (id >= 7 && id <= 12 && /File too large|EFBIG/i.test(rawError))) return { ...outcome, status: 'output_limit' };
-  if (id >= 7 && id <= 12) {
-    const line = relevantLine(language, rawError, source);
-    if (isSyntaxFailure(language, rawError)) {
-      return { ...outcome, status: 'compile_error', stderr: '', compilerOutput: cleanMessage(rawError), line };
-    }
-    return { ...outcome, status: 'runtime_error', line, signal: RUNTIME_SIGNALS[id] ?? null };
-  }
+  const [stdout, stderr, compile] = [decode(reply.stdout), decode(reply.stderr), decode(reply.compile_output)];
+  const read = (exit, signal) => readOutcome(language, source, { exit, stdout, stderr, compile, signal });
+  if (id === 3 || id === 4) return read('ok');
+  if (id === 5) return read('timeout');
+  if (id === 6) return read('compile_error');
+  if (id === 8 || (id >= 7 && id <= 12 && /File too large|EFBIG/i.test(clip(stderr)))) return read('output_limit');
+  if (id >= 7 && id <= 12) return read('error', RUNTIME_SIGNALS[id]);
   throw new Error('The sandbox could not run the program.');
+}
+
+/** Read the report of a learner's own browser, in the form createCodeRunner().run gives. */
+export function browserResult(language, source, outcome) {
+  if (outcome.status !== 'ok') return { status: 'provider_error' };
+  return wholeRun(outcome.cases.map(({ exit, stdout, stderr }) => readOutcome(language, source, {
+    exit, stdout: stdout.toWellFormed(), stderr: stderr.toWellFormed(),
+  })));
 }
 
 /* ------------------------------------------------------------------- adapter */
@@ -176,9 +204,8 @@ export function createCodeRunner({ env = {}, fetchImpl = fetch, logger = { warn(
         if (index < 0) throw new Error('Unknown receipt.');
         outcomes[index] = normalizeOutcome(language, source, entry);
       });
-      const compileError = outcomes.find((o) => o?.status === 'compile_error');
-      if (compileError) return { status: 'compile_error', compilerOutput: compileError.compilerOutput, line: compileError.line };
-      if (outcomes.every(Boolean)) return { status: 'ok', cases: outcomes };
+      const result = wholeRun(outcomes);
+      if (result) return result;
     }
   }
 

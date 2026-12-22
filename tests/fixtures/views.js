@@ -85,7 +85,7 @@ export const feedback = (level = 'hint', overrides = {}) => ({
   confident: true, next: { hint: 'concept', concept: 'repair', repair: null }[level], ...overrides,
 });
 export const config = (overrides = {}) => ({
-  runner: { configured: true, languages: [...LANGUAGES] }, ai: { review: false, generate: false }, uploads: { enabled: true, ocr: false }, loopbackOnly: true, ...overrides,
+  runner: { configured: true, languages: [...LANGUAGES], browser: [] }, ai: { review: false, generate: false }, uploads: { enabled: true, ocr: false }, loopbackOnly: true, ...overrides,
 });
 export const catalog = () => ({
   courses: ['Programming Fundamentals', 'Data Structures', 'Algorithms'], levels: [...LEVELS], languages: [...LANGUAGES],

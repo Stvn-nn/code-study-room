@@ -75,6 +75,13 @@ export default function App({ createClient = createRoomClient, createMaterials =
   useEffect(() => { client.connect(); return () => client.close(); }, [client]);
   useEffect(() => { materials.setRoom(isOwner ? roomId : null); }, [materials, isOwner, roomId]);
 
+  // Languages that run in this browser are fetched as soon as they are needed, so the first run is quick.
+  const browserLanguages = server.config?.runner.browser;
+  useEffect(() => { if (browserLanguages) client.setBrowserLanguages(browserLanguages); }, [client, browserLanguages]);
+  useEffect(() => {
+    if (roomId && browserLanguages?.includes(choice.language)) client.prepareLanguage(choice.language);
+  }, [client, roomId, browserLanguages, choice.language]);
+
   // The join code is consumed once, so it does not linger in history or a later reload.
   useEffect(() => {
     if (roomId && window.location.search) window.history.replaceState(null, '', window.location.pathname);

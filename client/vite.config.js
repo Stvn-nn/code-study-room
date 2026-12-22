@@ -44,5 +44,13 @@ export default defineConfig({
   build: {
     outDir: path.resolve(here, process.env.CSR_OUT_DIR ?? 'dist'), emptyOutDir: true, chunkSizeWarningLimit: 6000,
   },
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    rolldownOptions: {
+      output: {
+        // The server gives this folder its own security policy: programs may run there, without any network.
+        entryFileNames: ({ name }) => (/^(?:python|javascript)Runner$/.test(name) ? 'assets/runner/[name]-[hash].js' : 'assets/[name]-[hash].js'),
+      },
+    },
+  },
 });
