@@ -115,6 +115,13 @@ export default function App({ createClient = createRoomClient, createMaterials =
         <span role="status" aria-label="Connection" className="type-caption text-ink-muted">
           {CONNECTION_LABELS[connection.status]}
         </span>
+        {room && !room.solo && roster && (
+          // The roster itself is far down the page on narrow screens, so its count is also here.
+          <a href="#participants" className="csr-btn csr-btn-quiet lg:hidden">
+            <span className={`csr-dot ${connection.status === 'live' ? 'csr-dot-active' : 'csr-dot-stale'}`} aria-hidden="true" />
+            <span>{roster.activeCount} active<span className="sr-only">, go to participants</span></span>
+          </a>
+        )}
         {session && <Timer endsAt={session.timerEndsAt} offset={state.clockOffset} />}
         {room && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -209,7 +216,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
                 onOpen={client.openPeer}
               />
             </div>
-            <aside className="csr-rail flex flex-col gap-6" aria-label="Room">
+            <aside id="participants" tabIndex={-1} className="csr-rail flex flex-col gap-6" aria-label="Room">
               <ParticipantRoster roster={roster} selfId={self.participantId} connection={connection} submission={submission} />
               {isOwner && (
                 <OwnerControls
