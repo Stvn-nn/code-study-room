@@ -1,0 +1,391 @@
+{
+ "schemaVersion": 1,
+ "id": "u2",
+ "slug": "types-arithmetic",
+ "course": "Programming Fundamentals",
+ "title": "Types and arithmetic",
+ "concept": "Whole-number division splits a quantity into full groups and a remainder.",
+ "keywords": [
+  "integer",
+  "division",
+  "remainder",
+  "modulo",
+  "arithmetic",
+  "convert",
+  "units",
+  "cents"
+ ],
+ "invariants": [
+  {
+   "id": "u2.units",
+   "statement": "Every value in a calculation has a unit, and only matching units can be added.",
+   "explanation": "Multiplying hours by minutes per hour gives minutes. Writing the unit beside each variable shows which operation is needed."
+  },
+  {
+   "id": "u2.divmod",
+   "statement": "The full groups times the group size, plus the remainder, equals the original amount.",
+   "explanation": "Integer division gives the full groups and the remainder operator gives what is left. The remainder is always smaller than the group size."
+  },
+  {
+   "id": "u2.conserve",
+   "statement": "When an amount is split, the parts add up to the original amount.",
+   "explanation": "Rounding each part down loses small pieces. Those pieces have to be handed out again so that nothing disappears."
+  }
+ ],
+ "adaptations": {},
+ "exercises": [
+  {
+   "id": "u2.foundation",
+   "version": 1,
+   "level": "Foundation",
+   "title": "Hours to minutes",
+   "prompt": "Read a whole number of hours and print the same time in minutes.",
+   "inputDescription": "One integer.",
+   "outputDescription": "The number of minutes.",
+   "fields": [
+    {
+     "name": "hours",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "2\n",
+     "output": "120"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero hours",
+     "input": "0\n",
+     "output": "0"
+    },
+    {
+     "id": "t2",
+     "label": "one hour",
+     "input": "1\n",
+     "output": "60"
+    },
+    {
+     "id": "t3",
+     "label": "a full day",
+     "input": "24\n",
+     "output": "1440"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "hours = int(input())\nprint(hours * 60)"
+   },
+   "commonBugs": [
+    {
+     "id": "u2.foundation.seconds",
+     "invariantId": "u2.units",
+     "misconception": "The conversion may be producing seconds.",
+     "repair": "Write the unit of the result next to your multiplication.",
+     "source": "hours = int(input())\nprint(hours * 3600)",
+     "outputs": {
+      "e1": "7200",
+      "t1": "0",
+      "t2": "3600",
+      "t3": "86400"
+     }
+    },
+    {
+     "id": "u2.foundation.adds",
+     "invariantId": "u2.units",
+     "misconception": "The conversion may be adding 60 instead of scaling by it.",
+     "repair": "Try zero hours. How many minutes should that be?",
+     "source": "hours = int(input())\nprint(hours + 60)",
+     "outputs": {
+      "e1": "62",
+      "t1": "60",
+      "t2": "61",
+      "t3": "84"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "How many minutes are in one hour, and in two?",
+    "concept": "Each hour contributes the same number of minutes, so the total grows by a fixed factor.",
+    "repair": "Check your operation with 0 and 1 hours before you try larger values."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u2.practice",
+   "version": 1,
+   "level": "Practice",
+   "title": "Minutes and seconds",
+   "prompt": "Read a nonnegative number of seconds. Print the whole minutes, a space, then the seconds left over.",
+   "inputDescription": "One nonnegative integer.",
+   "outputDescription": "Two integers separated by a space.",
+   "fields": [
+    {
+     "name": "seconds",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "125\n",
+     "output": "2 5"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "less than a minute",
+     "input": "59\n",
+     "output": "0 59"
+    },
+    {
+     "id": "t2",
+     "label": "exactly one minute",
+     "input": "60\n",
+     "output": "1 0"
+    },
+    {
+     "id": "t3",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0 0"
+    },
+    {
+     "id": "t4",
+     "label": "more than an hour",
+     "input": "3725\n",
+     "output": "62 5"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "seconds = int(input())\nprint(seconds // 60, seconds % 60)"
+   },
+   "commonBugs": [
+    {
+     "id": "u2.practice.decimal",
+     "invariantId": "u2.divmod",
+     "misconception": "The division may be keeping the fractional part.",
+     "repair": "Check which division your language used. Whole minutes have no decimal part.",
+     "source": "seconds = int(input())\nprint(seconds / 60, seconds % 60)",
+     "outputs": {
+      "e1": "2.0833333333333335 5",
+      "t1": "0.9833333333333333 59",
+      "t2": "1.0 0",
+      "t3": "0.0 0",
+      "t4": "62.083333333333336 5"
+     }
+    },
+    {
+     "id": "u2.practice.swapped",
+     "invariantId": "u2.divmod",
+     "misconception": "The quotient and the remainder may be in each other’s place.",
+     "repair": "Try 59 by hand and label both results.",
+     "source": "seconds = int(input())\nprint(seconds % 60, seconds // 60)",
+     "outputs": {
+      "e1": "5 2",
+      "t1": "59 0",
+      "t2": "0 1",
+      "t3": "0 0",
+      "t4": "5 62"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "For 59 seconds, how many whole minutes have passed?",
+    "concept": "Integer division counts full groups of 60. The remainder is what is left after those groups are removed.",
+    "repair": "Check that minutes times 60, plus the second number you print, gives back the input."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u2.application",
+   "version": 1,
+   "level": "Application",
+   "title": "Fewest coins",
+   "prompt": "Read a nonnegative number of cents. Using coins worth 25, 10, 5 and 1, make the amount with the fewest coins. Print the four counts in that order, separated by spaces.",
+   "inputDescription": "One nonnegative integer.",
+   "outputDescription": "Counts of 25, 10, 5 and 1 cent coins.",
+   "fields": [
+    {
+     "name": "cents",
+     "type": "int"
+    }
+   ],
+   "examples": [
+    {
+     "input": "68\n",
+     "output": "2 1 1 3"
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "zero",
+     "input": "0\n",
+     "output": "0 0 0 0"
+    },
+    {
+     "id": "t2",
+     "label": "no quarters",
+     "input": "24\n",
+     "output": "0 2 0 4"
+    },
+    {
+     "id": "t3",
+     "label": "only quarters",
+     "input": "100\n",
+     "output": "4 0 0 0"
+    },
+    {
+     "id": "t4",
+     "label": "one of each",
+     "input": "41\n",
+     "output": "1 1 1 1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "cents = int(input())\ncounts = []\nfor coin in (25, 10, 5, 1):\n    counts.append(cents // coin)\n    cents %= coin\nprint(*counts)"
+   },
+   "commonBugs": [
+    {
+     "id": "u2.application.not-reduced",
+     "invariantId": "u2.divmod",
+     "misconception": "Each coin may be counted from the full amount instead of what is left.",
+     "repair": "After choosing the 25 cent coins, how much remains for the next coin?",
+     "source": "cents = int(input())\ncounts = []\nfor coin in (25, 10, 5, 1):\n    counts.append(cents // coin)\nprint(*counts)",
+     "outputs": {
+      "e1": "2 6 13 68",
+      "t1": "0 0 0 0",
+      "t2": "0 2 4 24",
+      "t3": "4 10 20 100",
+      "t4": "1 4 8 41"
+     }
+    },
+    {
+     "id": "u2.application.smallest-first",
+     "invariantId": "u2.divmod",
+     "misconception": "The smallest coin may be used first, which leaves nothing for the others.",
+     "repair": "Think about which coin removes the most cents at once.",
+     "source": "cents = int(input())\ncounts = []\nfor coin in (1, 5, 10, 25):\n    counts.append(cents // coin)\n    cents %= coin\nprint(*reversed(counts))",
+     "outputs": {
+      "e1": "0 0 0 68",
+      "t1": "0 0 0 0",
+      "t2": "0 0 0 24",
+      "t3": "0 0 0 100",
+      "t4": "0 0 0 41"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After you take the 25 cent coins, how many cents are left?",
+    "concept": "Each coin works on the remainder left by the larger coins. The remainder is always smaller than the coin just used.",
+    "repair": "Trace 68 with one row per coin: the amount before, the count, and the amount after."
+   },
+   "restrictions": []
+  },
+  {
+   "id": "u2.challenge",
+   "version": 1,
+   "level": "Challenge",
+   "title": "Split a bill by weight",
+   "prompt": "Read a nonnegative total in cents, then a line of positive integer weights. Each person's share is the total times their weight, divided by the sum of the weights, rounded down.\nSome cents are then left over. Give one extra cent to the people with the largest dropped fractions, one each, choosing the earlier person when fractions tie. Print the shares in input order.",
+   "inputDescription": "Line 1 is the total. Line 2 has the weights.",
+   "outputDescription": "The shares separated by spaces.",
+   "fields": [
+    {
+     "name": "total",
+     "type": "int"
+    },
+    {
+     "name": "weights",
+     "type": "ints"
+    }
+   ],
+   "examples": [
+    {
+     "input": "100\n1 1 1\n",
+     "output": "34 33 33",
+     "note": "One spare cent goes to the first of three equal fractions."
+    }
+   ],
+   "tests": [
+    {
+     "id": "t1",
+     "label": "one person",
+     "input": "99\n7\n",
+     "output": "99"
+    },
+    {
+     "id": "t2",
+     "label": "no spare cents",
+     "input": "100\n1 3\n",
+     "output": "25 75"
+    },
+    {
+     "id": "t3",
+     "label": "the largest fraction is not first",
+     "input": "10\n3 1 2\n",
+     "output": "5 2 3"
+    },
+    {
+     "id": "t4",
+     "label": "nothing to split",
+     "input": "0\n2 5\n",
+     "output": "0 0"
+    },
+    {
+     "id": "t5",
+     "label": "two spare cents",
+     "input": "5\n1 1 1\n",
+     "output": "2 2 1"
+    }
+   ],
+   "reference": {
+    "language": "Python",
+    "source": "total = int(input())\nweights = [int(x) for x in input().split()]\nwhole = sum(weights)\nshares = [total * w // whole for w in weights]\nspare = total - sum(shares)\norder = sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % whole), i))\nfor i in order[:spare]:\n    shares[i] += 1\nprint(*shares)"
+   },
+   "commonBugs": [
+    {
+     "id": "u2.challenge.loses-cents",
+     "invariantId": "u2.conserve",
+     "misconception": "The spare cents may never be handed out.",
+     "repair": "Add up the shares you print and compare with the total.",
+     "source": "total = int(input())\nweights = [int(x) for x in input().split()]\nwhole = sum(weights)\nshares = [total * w // whole for w in weights]\nspare = total - sum(shares)\norder = sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % whole), i))\nfor i in order[:spare]:\n    pass\nprint(*shares)",
+     "outputs": {
+      "e1": "33 33 33",
+      "t1": "99",
+      "t2": "25 75",
+      "t3": "5 1 3",
+      "t4": "0 0",
+      "t5": "1 1 1"
+     }
+    },
+    {
+     "id": "u2.challenge.first-people",
+     "invariantId": "u2.conserve",
+     "misconception": "Spare cents may always go to the first people, whatever fraction was dropped.",
+     "repair": "Work out what was rounded away for each person before choosing.",
+     "source": "total = int(input())\nweights = [int(x) for x in input().split()]\nwhole = sum(weights)\nshares = [total * w // whole for w in weights]\nspare = total - sum(shares)\norder = sorted(range(len(weights)), key=lambda i: i)\nfor i in order[:spare]:\n    shares[i] += 1\nprint(*shares)",
+     "outputs": {
+      "e1": "34 33 33",
+      "t1": "99",
+      "t2": "25 75",
+      "t3": "6 1 3",
+      "t4": "0 0",
+      "t5": "2 2 1"
+     }
+    }
+   ],
+   "hints": {
+    "hint": "After rounding down, do the shares still add up to the total?",
+    "concept": "Rounding down drops a fraction from each share. The dropped fractions add up to a whole number of cents, which is how many are left to give out.",
+    "repair": "Make a table with each person’s rounded share and remainder. Sort by remainder, then by position, and check who gets a cent."
+   },
+   "restrictions": []
+  }
+ ]
+}
