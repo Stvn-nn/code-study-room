@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { SANDBOX_LIMITS } from '@codestudy/shared';
 import { LANGUAGE_IDS, startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
-import { cleanMessage, createCodeRunner, normalizeOutcome, readRunnerConfig, relevantLine, shorten } from './codeRunner.js';
+import { browserResult, cleanMessage, createCodeRunner, normalizeOutcome, readRunnerConfig, relevantLine, shorten } from './codeRunner.js';
 
 const FAST = { pollMs: 10, pollMaxMs: 40 };
 const b64 = (v) => Buffer.from(v).toString('base64');
@@ -187,6 +187,68 @@ test('closing settles running and waiting jobs', async () => {
   stopping.close();
   expect(await Promise.all(jobs)).toEqual([{ status: 'provider_error' }, { status: 'provider_error' }]);
   expect(codeOf(() => stopping.run({ language: 'Python', source: '', inputs: [''] }))).toBe('RUNNER_UNAVAILABLE');
+});
+
+describe('reports from a browser', () => {
+  const source = 'line\n'.repeat(10);
+  const ended = (exit, stdout = '', stderr = '') => ({ exit, stdout, stderr });
+  const read = (language, ...cases) => browserResult(language, source, { status: 'ok', cases });
+  const python = (rest) => `Traceback (most recent call last):\n  File "main.py", line 7, in <module>\n    f()\n  File "main.py", line 3, in f\n${rest}\n`;
+
+  test('no report and a browser that cannot run are outages', () => {
+    expect(browserResult('Python', source, { status: 'unavailable' })).toEqual({ status: 'provider_error' });
+  });
+  test('every way to end keeps its own meaning, in the order of the cases', () => {
+    const { status, cases } = read('Python', ended('ok', 'a\n', 'note'), ended('error', 'b', python('KeyError: 1')), ended('timeout', 'c'), ended('output_limit', 'd'));
+    expect(status).toBe('ok');
+    expect(cases).toMatchObject([
+      { status: 'completed', stdout: 'a\n', stderr: 'note', line: null }, { status: 'runtime_error', stdout: 'b', line: 3, stderr: expect.stringContaining('KeyError: 1') },
+      { status: 'timeout', stdout: 'c', line: null }, { status: 'output_limit', stdout: 'd', line: null },
+    ]);
+  });
+  test.each([
+    ['Python', '  File "main.py", line 4\n    if x\n        ^\nSyntaxError: expected \':\'\n', 4],
+    ['Python', '  File "main.py", line 2\n    x = 1\nIndentationError: unexpected indent\n', 2],
+    ['Python', '  File "main.py", line 2\n    \tx\nTabError: inconsistent use of tabs and spaces in indentation', 2],
+    ['JavaScript', 'main.js:5\nSyntaxError: Unexpected token \')\'\n', 5],
+    ['JavaScript', 'main.js:5\nSyntaxError: Unexpected token \')\'\n    at new AsyncFunction (<anonymous>)\n', 5],
+    ['JavaScript', 'main.js:5\nSyntaxError: missing ) after argument list\nrun@https://study.example/assets/runner/work.js:9:12\n', 5],
+  ])('%s that cannot start decides the whole run: %j', (language, stderr, line) => {
+    const result = read(language, ended('ok', 'x'), ended('error', '', stderr));
+    expect(result).toEqual({ status: 'compile_error', compilerOutput: expect.stringMatching(/(?:Syntax|Indentation|Tab)Error: /), line });
+  });
+  test.each([
+    ['Python', python('SyntaxError: raised while running'), 3],
+    ['Python', python('ValueError: text\nSyntaxError: only looks like one'), 3],
+    ['JavaScript', 'main.js:4\nSyntaxError: Unexpected token \'x\', "x" is not valid JSON\n    at JSON.parse (<anonymous>)\n    at main.js:4:6\n', 4],
+    ['JavaScript', 'main.js:4\nSyntaxError: JSON.parse: unexpected character\nread@main.js:4:6\n@main.js:9:1\n', 4],
+    ['JavaScript', 'main.js:4\nSyntaxError: Invalid regular expression: /(/: Unterminated group\n    at new RegExp (<anonymous>)\n', 4],
+    ['JavaScript', 'main.js:2\nTypeError: x is not a function\n    at main.js:2:1\n', 2],
+    ['JavaScript', 'main.js:900\nError: made up\n', null],
+    ['JavaScript', 'Error: without a line\n', null],
+  ])('%s that stopped while running is not a syntax problem: %j', (language, stderr, line) => {
+    expect(read(language, ended('error', '', stderr))).toMatchObject({ status: 'ok', cases: [{ status: 'runtime_error', line, signal: null }] });
+  });
+  test('halves of characters are replaced, so every reply can be sent', () => {
+    const [outcome] = read('Python', ended('error', 'a\ud800b', `\udc00${python('E: \ud83d')}`)).cases;
+    expect(outcome.stdout).toBe('a\ufffdb');
+    expect(outcome.stderr.isWellFormed()).toBe(true);
+    expect(read('Python', ended('ok', 'fine \ud83d\ude00')).cases[0].stdout).toBe('fine \ud83d\ude00');
+  });
+  test('text made to be slow is read quickly', () => {
+    const pieces = ['\n', ' ', '\t', '/a', 'internal/', 'main.js:1', 'at ', '    at main', '@', '(', '\\', 'File "', ' File "main.py", line 1', 'SyntaxError: ', '\u001b[', '\u001b[1;', ':1', '\r', '\n    at x', '\n@'];
+    const heads = ['', 'SyntaxError: ', 'main.js:1\nSyntaxError: x\n', 'Traceback (most recent call last):\n'];
+    const slowest = { ms: 0 };
+    for (const language of ['Python', 'JavaScript']) for (const head of heads) for (const piece of pieces) {
+      const stderr = (head + piece.repeat(60_000)).slice(0, 60_000);
+      const from = performance.now();
+      read(language, ended('error', '', stderr));
+      const ms = performance.now() - from;
+      if (ms > slowest.ms) Object.assign(slowest, { ms, language, head, piece });
+    }
+    // A pattern that scans the text again from every position needs seconds here.
+    expect(slowest.ms, JSON.stringify(slowest)).toBeLessThan(500);
+  });
 });
 
 describe('messages', () => {
