@@ -84,10 +84,10 @@ export function createMaterialStore({
   const newItem = (raw, extension) => ({
     id: randomUUID(), ...reading(raw, extension), plain: false, excluded: raw.answers || raw.heading, ...concepts.describe(raw.text, extension),
   });
-  /** Renew the suggestions that the host has not changed, after the text changed. */
-  function refresh(item, before, after) {
-    const [old, fresh] = [before, after].map((text) => concepts.describe(text, item.extension));
-    if (item.restrictions === old.restrictions) item.restrictions = fresh.restrictions;
+  /** Fill what is still empty after the text changed. A rule of the source is never dropped here. */
+  function refresh(item, text) {
+    const fresh = concepts.describe(text, item.extension);
+    item.restrictions ||= fresh.restrictions;
     item.unitId ??= fresh.unitId;
     item.language ??= fresh.language;
   }
@@ -328,7 +328,7 @@ export function createMaterialStore({
       if (patch.unitId !== undefined && !content.unit(patch.unitId)) throw new RoomError('NOT_FOUND', 'That unit does not exist.');
       if (patch.restore) Object.assign(item, { working: item.original, decision: 'pending', reviewed: 'no' });
       if (patch.working !== undefined && patch.working !== item.working) {
-        refresh(item, item.working, patch.working);
+        refresh(item, patch.working);
         // The proposal was made for the earlier text, so it no longer applies.
         Object.assign(item, { working: patch.working, reviewed: 'edited', decision: 'pending', suggestion: null });
       }
@@ -362,9 +362,8 @@ export function createMaterialStore({
       const near = retriever.passages(item.original, result.items.map((raw, number) => ({ number, text: raw.text.replace(/\n\s*\n/g, '\n') })), { limit: 1 })[0]?.page;
       const at = same >= 0 ? same : near ?? (item.original.trim() ? -1 : 0);
       if (at < 0) throw new RoomError('MATERIAL_REJECTED', 'This question was not found again on its page. Its text stays as it was.');
-      const before = item.original;
       Object.assign(item, reading(result.items[at], material.extension), { plain });
-      refresh(item, before, item.original);
+      refresh(item, item.original);
       return itemView(material, item);
     },
 
