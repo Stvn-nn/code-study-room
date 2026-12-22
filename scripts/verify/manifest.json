@@ -38,7 +38,12 @@
       "client/src/core/wsClient.js",
       "client/src/core/materialsClient.js",
       "client/src/core/draftArchive.js",
-      "client/src/core/monacoTheme.js"
+      "client/src/core/monacoTheme.js",
+      "client/src/core/browserRunner.js",
+      "client/src/core/pythonRunner.js",
+      "client/src/core/pythonCase.js",
+      "client/src/core/javascriptRunner.js",
+      "client/src/core/nodeProgram.js"
     ],
     "tests": [
       "client/src/core/CodeWorkspace.test.jsx",
@@ -51,7 +56,11 @@
       "client/src/core/monacoTheme.test.js",
       "client/src/core/monacoAssets.test.js",
       "client/src/core/monacoLanguages.test.js",
-      "client/src/core/monacoLoader.test.js"
+      "client/src/core/monacoLoader.test.js",
+      "client/src/core/browserRunner.test.js",
+      "client/src/core/pythonRunner.test.js",
+      "client/src/core/pythonCase.test.js",
+      "client/src/core/javascriptRunner.test.js"
     ]
   },
   "backend": {
