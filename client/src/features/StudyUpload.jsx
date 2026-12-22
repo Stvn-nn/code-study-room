@@ -95,14 +95,8 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
     if (await attempt(() => onPaste(sent))) setText((now) => (now === sent ? '' : now));
   };
 
-  // A file dropped beside the target must not replace the app with the file.
-  const allowDrop = (event) => event.preventDefault();
-
   return (
-    <div
-      className="flex min-w-0 flex-col gap-4" onDragOver={allowDrop}
-      onDrop={(event) => { event.preventDefault(); setOver(false); }}
-    >
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={titleId} className="type-section">Custom study</h2>
         <button type="button" className="csr-btn csr-btn-secondary" onClick={onClose}>Close</button>
@@ -201,11 +195,19 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
   );
 }
 
+// A file dropped beside the target must not replace the app with the file. Dragged text still works.
+function keepFileInPage(event) {
+  if (Array.from(event.dataTransfer?.types ?? []).includes('Files')) event.preventDefault();
+}
+
 export default function StudyUpload({ open, onClose, ...library }) {
   const titleId = useId();
   const dialog = useModal(open, onClose);
   return (
-    <dialog {...dialog} className="csr-dialog csr-dialog-wide" aria-labelledby={titleId}>
+    <dialog
+      {...dialog} className="csr-dialog csr-dialog-wide" aria-labelledby={titleId}
+      onDragOver={keepFileInPage} onDrop={keepFileInPage}
+    >
       {open && <Library {...library} onClose={onClose} titleId={titleId} />}
     </dialog>
   );

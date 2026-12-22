@@ -68,6 +68,14 @@ describe('StudyUpload', () => {
     expect(onAddFiles.mock.calls[0][0][0].name).toBe('drop.md');
   });
 
+  test('a file dropped beside the target stays out of the browser, and dragged text is left alone', () => {
+    const { onAddFiles } = show();
+    const dialog = screen.getByRole('dialog');
+    expect(fireEvent.drop(dialog, { dataTransfer: { types: ['Files'], files: [file('stray.txt')] } })).toBe(false);
+    expect(fireEvent.drop(dialog, { dataTransfer: { types: ['text/plain'] } })).toBe(true);
+    expect(onAddFiles).not.toHaveBeenCalled();
+  });
+
   test('refuses more than eight files at once', async () => {
     const { onAddFiles } = show();
     await userEvent.upload(input(), Array.from({ length: 9 }, (_, i) => file(`${i}.txt`)));
