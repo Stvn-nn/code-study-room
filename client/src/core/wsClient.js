@@ -1,7 +1,8 @@
 // The one WebSocket in the app, and the client store built on it. Behavior: docs/contracts.md.
 import {
-  clientMessage, FEEDBACK_LEVELS, LIMITS, parseServerMessage, RESULTS, RoomError, TIMINGS,
+  BROWSER_LIMITS, clientMessage, FEEDBACK_LEVELS, LIMITS, parseServerMessage, RESULTS, RoomError, TIMINGS,
 } from '@codestudy/shared';
+import { createBrowserRunner } from './browserRunner.js';
 import { browserStorage, createDraftArchive } from './draftArchive.js';
 
 export const ROOM_KEY = 'csr:room';
@@ -27,7 +28,15 @@ const noRoom = () => ({
 });
 const idleRun = Object.freeze({ status: 'idle', result: null, stale: false });
 const emptyStatus = (roundId) => ({ roundId, mine: null, collection: null, participants: [] });
-const noAnswer = () => new RoomError('INTERNAL', 'The room did not answer. Check your connection and try again.');
+const noAnswer = () => Object.assign(
+  new RoomError('INTERNAL', 'The room did not answer. Check your connection and try again.'), { unanswered: true },
+);
+const UNAVAILABLE = Object.freeze({ status: 'unavailable' });
+// What to show again when a run is abandoned: an earlier result is kept, marked as out of date.
+const settled = (run = idleRun) => {
+  if (run.status !== 'running') return run;
+  return run.result ? { status: 'done', result: run.result, stale: true } : idleRun;
+};
 const offlineError = () => new RoomError('INTERNAL', 'You are offline. Your code is saved in this browser.');
 const tooLong = () => new RoomError(
   'PAYLOAD_TOO_LARGE', `Your code is longer than this room accepts (${LIMITS.sourceLength.toLocaleString('en-US')} characters).`,
@@ -42,6 +51,7 @@ export function createRoomClient(options = {}) {
     now = () => Date.now(),
     random = () => Math.random(),
     timings: overrides,
+    browserRunner = createBrowserRunner(),
   } = options;
   const timings = { ...TIMINGS, ...overrides };
   const archive = createDraftArchive({ storage, now });
@@ -73,6 +83,8 @@ export function createRoomClient(options = {}) {
   const latestRun = new Map();
   const runTimers = new Map();
   const revisionWaiters = new Set();
+  const browserLanguages = new Set();
+  const jobs = new Set(); // runs this browser still has to load, run or report
   const difficulty = { busy: false, waiting: null, callers: [] };
   let provider = null;
   let leaving = false;
@@ -450,6 +462,7 @@ export function createRoomClient(options = {}) {
       unremember(roomId);
       if (clearDrafts) archive.clearRoom(roomId);
     }
+    for (const job of [...jobs]) drop(job);
     roundStatus.clear();
     roundInfo.clear();
     submissionIds.clear();
@@ -483,6 +496,66 @@ export function createRoomClient(options = {}) {
     stopRunTimer(roundId);
     const { result } = state.runs[roundId];
     setRun(roundId, result ? { status: 'done', result, stale: true } : idleRun);
+  }
+
+  /* ------------------------------------------------------ runs in the browser */
+
+  // Tell the server what happened. It is sent again after a reconnect until the server has it, or
+  // until the server has stopped waiting for this run.
+  async function report(job, outcome) {
+    job.reported = true;
+    jobs.delete(job);
+    const giveUpAt = now() + BROWSER_LIMITS.jobMs;
+    const current = () => state.room?.id === job.roomId && latestRun.get(job.roundId) === job.runId;
+    for (;;) {
+      try {
+        await command('execution.report', {
+          roomId: job.roomId, roundId: job.roundId, payload: { runId: job.runId, outcome },
+        });
+        break;
+      } catch (error) {
+        if (error.unanswered && wanted && state.room?.id === job.roomId && now() < giveUpAt) continue;
+        if (current()) {
+          latestRun.delete(job.roundId);
+          giveUpOnRun(job.roundId);
+          set({ notice: { code: 'RUNNER_UNAVAILABLE', message: 'The run result could not be sent. Your code is safe. Run it again.' } });
+        }
+        return;
+      }
+    }
+    // Only now does the wait for a result begin: the program's own time must not count against it.
+    if (current()) awaitResult(job.roundId);
+  }
+
+  async function runInBrowser(job, inputs) {
+    job.accepted = true;
+    const { signal } = job.controller;
+    const stale = signal.aborted || latestRun.get(job.roundId) !== job.runId;
+    const outcome = stale ? UNAVAILABLE : await Promise.resolve()
+      .then(() => browserRunner.execute({ language: job.language, source: job.source, inputs, signal }))
+      .catch(() => UNAVAILABLE);
+    if (!job.reported) await report(job, outcome);
+  }
+
+  // End a run whose report nobody is waiting for.
+  function drop(job) {
+    job.reported = true;
+    job.controller.abort();
+    jobs.delete(job);
+  }
+
+  // A newer run, leaving, closing or a reload ends what is running. A run the server has accepted is
+  // still reported, so that the server stops waiting for it.
+  function stopBrowserRuns() {
+    for (const job of [...jobs]) {
+      job.controller.abort();
+      jobs.delete(job);
+      if (state.room && latestRun.get(job.roundId) === job.runId) {
+        latestRun.set(job.roundId, `stopped:${job.runId}`);
+        setRun(job.roundId, job.before);
+      }
+      if (job.accepted && !job.reported) report(job, UNAVAILABLE);
+    }
   }
 
   function awaitResult(roundId) {
@@ -596,6 +669,8 @@ export function createRoomClient(options = {}) {
       if (!state.room) return;
       const expected = latestRun.get(result.roundId);
       if (expected && expected !== result.runId) return; // superseded by a newer run
+      // The server has stopped waiting, so a program still running for this result is ended.
+      for (const job of [...jobs]) if (job.runId === result.runId) drop(job);
       stopRunTimer(result.roundId);
       setRun(result.roundId, { status: 'done', result, stale: state.runs[result.roundId]?.stale ?? false });
     },
@@ -697,11 +772,14 @@ export function createRoomClient(options = {}) {
       set({ restoring: Boolean(saved) && !state.room });
       globalThis.addEventListener?.('online', goOnline);
       globalThis.addEventListener?.('offline', goOffline);
+      globalThis.addEventListener?.('pagehide', stopBrowserRuns);
       openSocket();
     },
 
     close() {
       if (!wanted) return;
+      stopBrowserRuns(); // while the report can still be sent
+      browserRunner.close();
       wanted = false;
       generation += 1;
       clearTimeout(reconnectTimer);
@@ -711,6 +789,7 @@ export function createRoomClient(options = {}) {
       for (const roundId of [...runTimers.keys()]) giveUpOnRun(roundId);
       globalThis.removeEventListener?.('online', goOnline);
       globalThis.removeEventListener?.('offline', goOffline);
+      globalThis.removeEventListener?.('pagehide', stopBrowserRuns);
       attempt = 0;
       setConnection({ status: 'idle', attempt: 0 });
       set({ restoring: false });
@@ -732,6 +811,7 @@ export function createRoomClient(options = {}) {
       const roomId = state.room?.id;
       if (!roomId) return {};
       let told = false;
+      stopBrowserRuns();
       if (ready) {
         leaving = true;
         try {
@@ -787,6 +867,17 @@ export function createRoomClient(options = {}) {
       },
     }),
 
+    setBrowserLanguages(languages) {
+      browserLanguages.clear();
+      for (const language of languages) browserLanguages.add(language);
+    },
+
+    /** Load a language that runs in this browser ahead of its first run. Never rejects. */
+    prepareLanguage(language) {
+      if (!browserLanguages.has(language)) return Promise.resolve();
+      return Promise.resolve().then(() => browserRunner.prepare(language)).then(() => {}, () => {});
+    },
+
     run({ language, source, stdin }) {
       if (source.length > LIMITS.sourceLength) return Promise.reject(tooLong());
       if (stdin !== undefined && stdin.length > LIMITS.stdinLength) {
@@ -794,21 +885,61 @@ export function createRoomClient(options = {}) {
       }
       const roundId = state.session?.round.id;
       if (!roundId) return Promise.reject(new RoomError('ROOM_NOT_FOUND', 'Join a room first.'));
+      stopBrowserRuns();
       const runId = newId();
-      const before = state.runs[roundId] ?? idleRun;
+      const before = settled(state.runs[roundId]);
       latestRun.set(roundId, runId);
       stopRunTimer(roundId);
       clearActionNotice();
-      setRun(roundId, { status: 'running', result: before.result, stale: false });
-      return roomCommand('execution.run', { runId, language, source, ...(stdin === undefined ? {} : { stdin }) }, {
-        round: true, apply: () => { if (latestRun.get(roundId) === runId) awaitResult(roundId); },
+      const latest = () => latestRun.get(roundId) === runId && Boolean(state.room);
+      const restore = () => {
+        latestRun.delete(roundId);
+        setRun(roundId, before);
+      };
+      const local = browserLanguages.has(language);
+      const job = local
+        ? { roomId: state.room.id, roundId, runId, language, source, before, controller: new AbortController() }
+        : null;
+      setRun(roundId, { status: 'running', result: before.result, stale: false, ...(local ? { preparing: true } : {}) });
+
+      const send = () => roomCommand('execution.run', { runId, language, source, ...(stdin === undefined ? {} : { stdin }) }, {
+        round: roundId,
+        apply: ({ inputs }) => {
+          if (inputs) {
+            // A sandbox language never brings inputs. If one does, there is nothing here to run it.
+            if (job) runInBrowser(job, inputs);
+            return;
+          }
+          if (job) jobs.delete(job);
+          if (latest()) awaitResult(roundId);
+        },
       }).catch((error) => {
-        if (latestRun.get(roundId) === runId && state.room) {
-          latestRun.delete(roundId);
-          setRun(roundId, before);
-        }
+        if (job) jobs.delete(job);
+        if (latest()) restore();
         throw error;
       });
+      if (!job) return send();
+
+      // Load first: the server only starts waiting once this browser can run the program.
+      jobs.add(job);
+      return Promise.resolve().then(() => browserRunner.prepare(language)).then(
+        () => {
+          if (!latest()) return {};
+          if (state.session.round.id !== roundId) { // the question changed while loading
+            jobs.delete(job);
+            restore();
+            return {};
+          }
+          setRun(roundId, { status: 'running', result: before.result, stale: state.runs[roundId].stale });
+          return send();
+        },
+        () => {
+          jobs.delete(job);
+          if (!latest()) return {};
+          restore();
+          throw new RoomError('RUNNER_UNAVAILABLE', `${language} could not start in this browser. Your code is safe.`);
+        },
+      );
     },
 
     markEdited() {

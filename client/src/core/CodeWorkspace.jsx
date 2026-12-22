@@ -60,6 +60,7 @@ export default function CodeWorkspace({
   const [customOpen, setCustomOpen] = useState(false);
   const [stdin, setStdin] = useState('');
   const [chosenKey, setChosenKey] = useState('');
+  const [requested, setRequested] = useState(null); // the language of the last run asked for here
   const [replacing, setReplacing] = useState(null);
   const [panelRound, setPanelRound] = useState(roundId);
   if (panelRound !== roundId) {
@@ -264,9 +265,10 @@ export default function CodeWorkspace({
   const mine = submission?.roundId === roundId ? submission : null;
   const submitted = Boolean(mine?.mine);
 
-  const send = (withInput) => onRun({
-    language: editorLanguage, source: currentSource(), ...(withInput ? { stdin } : {}),
-  });
+  const send = (withInput) => {
+    setRequested(editorLanguage);
+    return onRun({ language: editorLanguage, source: currentSource(), ...(withInput ? { stdin } : {}) });
+  };
 
   const changeLanguage = (next) => {
     onLanguageChange(next);
@@ -274,7 +276,8 @@ export default function CodeWorkspace({
   };
 
   let runStatus = 'Not run yet.';
-  if (running) runStatus = trace ? 'Checking your answer…' : 'Running your code…';
+  if (run.preparing) runStatus = `Getting ${requested ?? language} ready. The first time can take a moment.`;
+  else if (running) runStatus = trace ? 'Checking your answer…' : 'Running your code…';
   else if (run.result) runStatus = `${run.result.message}${run.stale ? ' Your code has changed since this run.' : ''}`;
 
   return (
