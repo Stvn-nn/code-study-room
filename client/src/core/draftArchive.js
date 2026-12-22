@@ -72,7 +72,7 @@ export function createDraftArchive({ storage = browserStorage(), now = () => Dat
     }
   }
 
-  // Returns { record, unreadable }. An unreadable entry is copied aside before anything replaces it.
+  // Returns { record, unreadable }. Reading never changes storage: only `setAside` does.
   function load(key) {
     if (memory.has(key)) return { record: memory.get(key), unreadable: false };
     let raw;
@@ -83,14 +83,18 @@ export function createDraftArchive({ storage = browserStorage(), now = () => Dat
     }
     if (raw === null) return { record: null, unreadable: false };
     const record = decode(raw);
-    if (record) return { record, unreadable: false };
+    return { record, unreadable: !record };
+  }
+
+  // Copy an unreadable entry aside before anything replaces it. False when there is no room for a copy.
+  function setAside(key) {
     try {
-      storage.setItem(UNREADABLE + key.slice(DRAFT.length), raw);
+      storage.setItem(UNREADABLE + key.slice(DRAFT.length), storage.getItem(key));
       storage.removeItem(key);
+      return true;
     } catch {
-      // The original stays where it is. Later saves for this key are held in memory if they fail too.
+      return false;
     }
-    return { record: null, unreadable: true };
   }
 
   let last = 0;
@@ -128,7 +132,12 @@ export function createDraftArchive({ storage = browserStorage(), now = () => Dat
       const next = record
         ? { ...record, shownAt: stamp() }
         : { source: starter, untouched: true, title, level, unitTitle, updatedAt: stamp(), shownAt: stamp() };
-      const written = readOnly ? { ok: true, message: null } : write(key, next);
+      let written = { ok: true, message: null };
+      if (!readOnly) {
+        // Without a copy the original stays untouched, and this tab keeps its own version in memory.
+        if (unreadable && !setAside(key)) memory.set(key, next);
+        else written = write(key, next);
+      }
       return { source: next.source, message: unreadable ? DRAFT_UNREADABLE : written.message };
     },
 

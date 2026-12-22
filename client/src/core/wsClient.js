@@ -446,12 +446,19 @@ export function createRoomClient(options = {}) {
     runTimers.delete(roundId);
   }
 
+  // Stop waiting for a result. An earlier result, if there was one, is shown again as out of date.
+  function giveUpOnRun(roundId) {
+    stopRunTimer(roundId);
+    const { result } = state.runs[roundId];
+    setRun(roundId, result ? { status: 'done', result, stale: true } : idleRun);
+  }
+
   function awaitResult(roundId) {
     stopRunTimer(roundId);
     if (state.runs[roundId]?.status !== 'running') return;
     runTimers.set(roundId, setTimeout(() => {
       latestRun.delete(roundId);
-      setRun(roundId, { ...state.runs[roundId], status: 'idle' });
+      giveUpOnRun(roundId);
       set({ notice: { code: 'RUNNER_UNAVAILABLE', message: 'The run result did not arrive. Your code is safe. Run it again.' } });
     }, RUN_WAIT_MS));
   }
@@ -671,10 +678,7 @@ export function createRoomClient(options = {}) {
       detach();
       for (const requestId of [...pending.keys()]) settle(requestId, null, offlineError());
       for (const entry of collections.values()) clearTimeout(entry.timer);
-      for (const roundId of [...runTimers.keys()]) {
-        stopRunTimer(roundId);
-        setRun(roundId, { ...state.runs[roundId], status: 'idle' });
-      }
+      for (const roundId of [...runTimers.keys()]) giveUpOnRun(roundId);
       globalThis.removeEventListener?.('online', goOnline);
       globalThis.removeEventListener?.('offline', goOffline);
       attempt = 0;
@@ -683,11 +687,13 @@ export function createRoomClient(options = {}) {
     },
 
     create({ name, solo, unitId, level }) {
+      set({ notice: null });
       const payload = { name: name.trim(), solo: Boolean(solo), ...(unitId ? { unitId } : {}), ...(level ? { level } : {}) };
       return command('room.create', { payload }, { apply: enterRoom });
     },
 
     join({ name, code }) {
+      set({ notice: null });
       const payload = { name: name.trim(), code: code.trim().toUpperCase() };
       return command('room.join', { payload }, { apply: enterRoom });
     },
@@ -736,6 +742,7 @@ export function createRoomClient(options = {}) {
       // A repeat after a lost answer keeps its ID, so the room returns the first submission.
       const submissionId = submissionIds.get(roundId) ?? newId();
       submissionIds.set(roundId, submissionId);
+      set({ notice: null });
       return roomCommand('submission.submit', { submissionId, language, source }, {
         round: true, apply: ({ submission }) => recordMine(submission),
       });
@@ -761,6 +768,7 @@ export function createRoomClient(options = {}) {
       const before = state.runs[roundId] ?? idleRun;
       latestRun.set(roundId, runId);
       stopRunTimer(roundId);
+      set({ notice: null });
       setRun(roundId, { status: 'running', result: before.result, stale: false });
       return roomCommand('execution.run', { runId, language, source, ...(stdin === undefined ? {} : { stdin }) }, {
         round: true, apply: () => { if (latestRun.get(roundId) === runId) awaitResult(roundId); },

@@ -303,6 +303,32 @@ describe('editor lease', () => {
   });
 });
 
+describe('storage trouble', () => {
+  test('an unreadable draft stays announced while the learner types', async () => {
+    const first = await setup();
+    await type('work');
+    first.unmount();
+    localStorage.setItem(localStorage.key(0), '{broken');
+    await setup({}, { strict: true });
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be read');
+    expect(model().value).toBe(PYTHON_STARTER);
+    await type('fresh start');
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be read');
+  });
+
+  test('a full storage says the changes are not saved, and keeps them for this tab', async () => {
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const { buffers, update } = await setup();
+    await type('unsaved');
+    expect(screen.getByRole('alert')).toHaveTextContent('Copy your code before closing this tab');
+    update({ session: session({ revision: 2, round: second() }) });
+    expect(buffers.current('round-1')).toEqual({ language: 'Python', source: 'unsaved' });
+    full.mockRestore();
+  });
+});
+
 describe('running', () => {
   test('without a sandbox, Run explains itself and Submit still works', async () => {
     await setup({ runnerConfigured: false });
@@ -350,8 +376,8 @@ describe('running', () => {
       evidence: { cases: [], stdout: '<b>1</b>\n  2', stderr: 'warning' },
     });
     update({ run: { status: 'done', result, stale: false } });
-    expect(screen.getByRole('heading', { name: 'Output', level: 3 })).toBeInTheDocument();
-    expect(document.querySelector('[aria-label="Output"] code').textContent).toBe('<b>1</b>\n  2');
+    expect(screen.getByRole('heading', { name: 'Program output' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Program output' }).textContent).toBe('<b>1</b>\n  2');
     expect(document.querySelector('[aria-label="Errors"] code').textContent).toBe('warning');
     update({ run: { status: 'done', result: { ...result, evidence: { cases: [] } }, stale: false } });
     expect(screen.getByText('Your program printed nothing.')).toBeInTheDocument();

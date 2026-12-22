@@ -134,6 +134,8 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
   // One upload at a time.
   function drain() {
     draining ??= (async () => {
+      // Yield first, so `draining` is assigned before an empty queue could clear it.
+      await null;
       while (queue.length) await sendOne(queue.shift());
       draining = null;
     })();
