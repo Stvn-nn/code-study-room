@@ -454,14 +454,104 @@ describe('ordering', () => {
     expect(client.getState().submission.participants).toHaveLength(4);
   });
 
-  test('the host hears who was missed when an earlier collection finishes', async () => {
-    const client = await inRoom();
-    socket().emit('round.changed', { session: secondRound() });
+});
+
+describe('a class submission that finishes after the host moved on', () => {
+  const collectionOf = (status, id = 'col-1', roundId = 'round-1') => ({
+    id, roundId, startedAt: T, deadlineAt: T + 8000, status,
+  });
+  const people = (...states) => states.map((state, i) => ({ participantId: `p${i + 1}`, displayName: ['Sam', 'Ana', 'Ben'][i], state }));
+  const finished = (states = ['submitted', 'submitted', 'unavailable'], id = 'col-1', roundId = 'round-1') => submissionStatus({
+    roundId, collection: collectionOf('complete', id, roundId), participants: people(...states),
+  });
+  const text = 'Class submission for Count up finished: 2 of 3 received. Not received from Ben. They can still submit.';
+
+  async function movedOn(overrides) {
+    const client = await inRoom(overrides);
     socket().emit('submission.status', submissionStatus({
-      roundId: 'round-1', collection: { id: 'col-1', roundId: 'round-1', startedAt: T, deadlineAt: T + 8000, status: 'complete' },
+      collection: collectionOf('collecting'), participants: people('submitted', 'pending', 'pending'),
     }));
-    expect(client.getState().announcement).toContain('Not received from: Rui.');
+    socket().emit('round.changed', { session: secondRound() });
+    return client;
+  }
+
+  test('the host is told in a visible notice, without repeating it to the live region', async () => {
+    const client = await movedOn();
+    socket().emit('submission.status', finished());
+    expect(client.getState().notice).toEqual({ code: 'COLLECTION_FINISHED', message: text });
+    expect(client.getState().announcement).toBe('New question: Loops, Practice');
     expect(client.getState().submission.roundId).toBe('round-2');
+  });
+
+  test('with nobody missing the notice stops at the counts', async () => {
+    const client = await movedOn();
+    socket().emit('submission.status', finished(['submitted', 'submitted', 'submitted']));
+    expect(client.getState().notice.message).toBe('Class submission for Count up finished: 3 of 3 received.');
+  });
+
+  test('a question this page never saw is called an earlier question', async () => {
+    const client = await inRoom();
+    socket().emit('submission.status', finished(undefined, 'col-9', 'round-0'));
+    expect(client.getState().notice.message).toContain('Class submission for an earlier question finished: 2 of 3');
+  });
+
+  test('only the host is told, and only about another question', async () => {
+    const guest = await movedOn({ self: { participantId: 'p2', name: 'Ana', isOwner: false, holdsEditor: true, reviewRequested: false } });
+    socket().emit('submission.status', finished());
+    expect(guest.getState().notice).toBeNull();
+    socket().emit('submission.status', finished(undefined, 'col-2', 'round-2'));
+    expect(guest.getState().notice).toBeNull();
+  });
+
+  test('a collection for the question on screen raises no notice, even after the question changes', async () => {
+    const client = await inRoom();
+    socket().emit('submission.status', finished());
+    expect(client.getState().notice).toBeNull();
+    socket().emit('round.changed', { session: secondRound() });
+    socket().emit('submission.status', finished(['submitted', 'submitted', 'submitted']));
+    expect(client.getState().notice).toBeNull();
+  });
+
+  test('it stays through repeats, running, submitting and a reconnect, until the session changes', async () => {
+    const client = await movedOn();
+    socket().emit('submission.status', finished());
+    const { notice } = client.getState();
+    socket().emit('submission.status', finished(['submitted', 'submitted', 'submitted']));
+    socket().emit('round.changed', { session: secondRound() });
+    for (const each of [client.run({ language: 'Python', source: 'a' }), client.submit({ language: 'Python', source: 'a' })]) each.catch(() => {});
+    expect(client.getState().notice).toBe(notice);
+    await reconnect({ session: secondRound() });
+    expect(client.getState().notice).toBe(notice);
+    // Any newer session change clears it, even one that keeps the same question.
+    socket().emit('round.changed', { session: secondRound({ revision: 3 }) });
+    expect(client.getState().notice).toBeNull();
+  });
+
+  test('a reconnect that brings a newer session clears it', async () => {
+    const client = await movedOn();
+    socket().emit('submission.status', finished());
+    await reconnect({ session: secondRound({ revision: 5 }) });
+    expect(client.getState().notice).toBeNull();
+  });
+
+  test.each([
+    ['a new collection status', () => socket().emit('submission.status', submissionStatus({
+      roundId: 'round-2', collection: collectionOf('collecting', 'col-2', 'round-2'),
+    }))],
+    ['a request to collect', () => socket().emit('submission.collect', collect({ collectionId: 'col-2', roundId: 'round-2' }))],
+    ['the host starting one', async (client) => {
+      const done = client.forceSubmit();
+      socket().ack('owner.forceSubmit', { collection: collectionOf('collecting', 'col-2', 'round-2') });
+      await done;
+    }],
+  ])('%s clears it', async (_name, start) => {
+    const client = await movedOn();
+    socket().emit('submission.status', finished());
+    // An update about the collection already reported is not a new one.
+    socket().emit('submission.collect', collect());
+    expect(client.getState().notice.code).toBe('COLLECTION_FINISHED');
+    await start(client);
+    expect(client.getState().notice).toBeNull();
   });
 });
 

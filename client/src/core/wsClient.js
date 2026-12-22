@@ -69,6 +69,7 @@ export function createRoomClient(options = {}) {
   const roundInfo = new Map();
   const submissionIds = new Map();
   const collections = new Map();
+  const seenCollections = new Set();
   const latestRun = new Map();
   const runTimers = new Map();
   const revisionWaiters = new Set();
@@ -346,7 +347,32 @@ export function createRoomClient(options = {}) {
     set({ submittedRounds: [{ roundId, ...info }, ...state.submittedRounds] });
   }
 
+  const showsFinishedCollection = () => state.notice?.code === 'COLLECTION_FINISHED';
+
+  // Other notices are about the last thing the user tried, so trying again clears them.
+  // A finished class submission is news, and stays until the room moves on.
+  function clearActionNotice() {
+    if (!showsFinishedCollection()) set({ notice: null });
+  }
+
+  function noteCollection(id) {
+    if (!id || seenCollections.has(id)) return;
+    seenCollections.add(id);
+    if (showsFinishedCollection()) set({ notice: null });
+  }
+
+  // The host has moved on, so this result has no place on screen except a notice.
+  function reportFinished({ roundId, participants }) {
+    const received = participants.filter((p) => p.state === 'submitted').length;
+    const missing = participants.filter((p) => p.state === 'unavailable').map((p) => p.displayName);
+    const title = roundInfo.get(roundId)?.title ?? 'an earlier question';
+    let message = `Class submission for ${title} finished: ${received} of ${participants.length} received.`;
+    if (missing.length) message += ` Not received from ${missing.join(', ')}. They can still submit.`;
+    set({ notice: { code: 'COLLECTION_FINISHED', message } });
+  }
+
   function putStatus(status) {
+    noteCollection(status.collection?.id);
     roundStatus.set(status.roundId, status);
     if (status.roundId === state.session?.round.id) set({ submission: status });
   }
@@ -380,8 +406,10 @@ export function createRoomClient(options = {}) {
     rememberRound(session.round);
     const roundId = session.round.id;
     const changed = Boolean(previous) && previous !== roundId;
+    const newer = Boolean(state.session) && session.revision > state.session.revision;
     set({
       session,
+      ...(newer && showsFinishedCollection() ? { notice: null } : {}),
       ...(changed ? { submission: roundStatus.get(roundId) ?? emptyStatus(roundId) } : {}),
     });
     if (changed) announce(`New question: ${session.round.exercise.unitTitle}, ${session.level}`);
@@ -397,12 +425,15 @@ export function createRoomClient(options = {}) {
       ? state.roster : snapshot.roster;
     for (const { roundId, title, level } of snapshot.submittedRounds) roundInfo.set(roundId, { title, level });
     rememberRound(session.round);
+    noteCollection(snapshot.submission.collection?.id);
     roundStatus.set(snapshot.submission.roundId, snapshot.submission);
+    const keepNotice = same && showsFinishedCollection() && !(state.session && session.revision > state.session.revision);
     remember(snapshot.room);
     set({
       room: snapshot.room, self: snapshot.self, session, roster,
       submission: roundStatus.get(session.round.id) ?? emptyStatus(session.round.id),
-      submittedRounds: snapshot.submittedRounds, clockOffset: snapshot.serverTime - now(), notice: null,
+      submittedRounds: snapshot.submittedRounds, clockOffset: snapshot.serverTime - now(),
+      notice: keepNotice ? state.notice : null,
     });
     setConnection({ lastSyncAt: now() });
     if (previous && previous !== session.round.id) announce(`New question: ${session.round.exercise.unitTitle}, ${session.level}`);
@@ -425,6 +456,7 @@ export function createRoomClient(options = {}) {
     latestRun.clear();
     for (const entry of collections.values()) clearTimeout(entry.timer);
     collections.clear();
+    seenCollections.clear();
     for (const timer of runTimers.values()) clearTimeout(timer);
     runTimers.clear();
     difficulty.waiting = null;
@@ -549,6 +581,7 @@ export function createRoomClient(options = {}) {
       const entry = collections.get(collectionId) ?? { collectionId, submissionId, roundId, reply: null, timer: null };
       entry.deadlineAt = deadlineAt;
       collections.set(collectionId, entry);
+      noteCollection(collectionId);
       answer(entry);
     },
     'submission.status': (status) => {
@@ -557,10 +590,7 @@ export function createRoomClient(options = {}) {
       const finishedEarlier = status.roundId !== state.session?.round.id && status.collection?.status === 'complete'
         && roundStatus.get(status.roundId)?.collection?.status !== 'complete';
       putStatus(status);
-      if (finishedEarlier && state.self?.isOwner) {
-        const missing = status.participants.filter((p) => p.state === 'unavailable').map((p) => p.displayName);
-        announce(`Class submission for the earlier question is complete.${missing.length ? ` Not received from: ${missing.join(', ')}.` : ''}`);
-      }
+      if (finishedEarlier && state.self?.isOwner) reportFinished(status);
     },
     'execution.result': (result) => {
       if (!state.room) return;
@@ -742,7 +772,7 @@ export function createRoomClient(options = {}) {
       // A repeat after a lost answer keeps its ID, so the room returns the first submission.
       const submissionId = submissionIds.get(roundId) ?? newId();
       submissionIds.set(roundId, submissionId);
-      set({ notice: null });
+      clearActionNotice();
       return roomCommand('submission.submit', { submissionId, language, source }, {
         round: true, apply: ({ submission }) => recordMine(submission),
       });
@@ -768,7 +798,7 @@ export function createRoomClient(options = {}) {
       const before = state.runs[roundId] ?? idleRun;
       latestRun.set(roundId, runId);
       stopRunTimer(roundId);
-      set({ notice: null });
+      clearActionNotice();
       setRun(roundId, { status: 'running', result: before.result, stale: false });
       return roomCommand('execution.run', { runId, language, source, ...(stdin === undefined ? {} : { stdin }) }, {
         round: true, apply: () => { if (latestRun.get(roundId) === runId) awaitResult(roundId); },
