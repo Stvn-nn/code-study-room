@@ -93,7 +93,7 @@ Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave
 
 `setDifficulty` keeps one request in flight. Later clicks replace the waiting level. After `STALE_REVISION` it retries only the latest level against the new revision.
 
-`createMaterialsClient({ fetchImpl })` state is `{ status: 'idle'|'loading'|'ready'|'error', uploads: [{ id, name, status: 'waiting'|'sending'|'failed', error }], materials, packs, error }`. Actions are the names used in `App.jsx`. It polls only while a material is queued or being read. `setRoom(null)` clears everything.
+`createMaterialsClient({ fetchImpl })` state is `{ status: 'idle'|'loading'|'ready'|'error', uploads: [{ id, name, status: 'waiting'|'sending'|'failed', error }], materials, packs, error }`. Actions are the names used in `App.jsx`. `retry(id)` takes a failed upload ID, which sends the file again, or the ID of a material that failed to be read, which reads it again. It polls only while a material is queued or being read. `setRoom(null)` clears everything.
 
 ## Shared class names
 
@@ -109,6 +109,7 @@ Defined in `client/src/styles/theme.css` inside `@layer base` or `@layer compone
 | `csr-dialog` | Native `<dialog>` surfaces |
 | `csr-dot`, `csr-dot-active`, `csr-dot-stale` | Presence markers, always beside text |
 | `csr-skip` | Skip link, visible on focus |
+| `csr-field-code`, `csr-check`, `csr-summary`, `csr-compare`, `csr-dialog-wide` | Code inputs, check box rows, disclosure headings, side-by-side text, and wide dialogs |
 
 Utilities available: approved colors, `p-1` to `p-16` on the token scale, `type-caption`, `type-body`, `type-label`, `type-section`, `type-title`, `type-code`, `rounded-field`, `rounded-panel`, `rounded-pill`, `shadow-lift`, `min-h-hit`, `w-rail`, `max-w-measure`, `md:` and `lg:`.
 
