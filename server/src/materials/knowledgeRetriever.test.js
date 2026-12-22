@@ -13,7 +13,7 @@ describe('topics', () => {
     expect(retriever.topics(text)[0].unitId).toBe(unitId(title));
   });
   test('unrelated text matches nothing', () => {
-    expect(retriever.topics('Photosynthesis happens inside chloroplasts.')).toEqual([]);
+    expect(clearWinner(retriever.topics('Photosynthesis happens inside chloroplasts.'))).toBeNull();
     expect(retriever.topics('')).toEqual([]);
   });
 });

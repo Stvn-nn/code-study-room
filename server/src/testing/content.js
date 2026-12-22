@@ -5,7 +5,8 @@ import { LANGUAGES, LEVELS } from '@codestudy/shared';
 import { createContent, loadUnits } from '../content.js';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-export const unitsDir = path.join(repoRoot, 'docs', 'units');
+// CSR_UNITS_DIR runs the same suites against another complete set of units.
+export const unitsDir = process.env.CSR_UNITS_DIR ?? path.join(repoRoot, 'docs', 'units');
 export const units = loadUnits(unitsDir);
 export const content = createContent({ units, runnerLanguages: [] });
 
