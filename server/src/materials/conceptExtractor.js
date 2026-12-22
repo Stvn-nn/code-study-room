@@ -52,7 +52,7 @@ const RULE_START = /^(?:you\s+(?:must|may|can)|must|do not|don['’]t|only|use o
 const MARKER = /^\s*(?:\d{1,3}[.)]|\(?[a-z][.)]|[-*•])\s+/i;
 const CODE_LINE = new RegExp([
   /[{};]\s*$/, /^\s*(?:\/\/|\/\*|\*\/|>>>|#\s*(?:include|define)\b)/, /^\s*(?:def|class|function|import|from|elif|except|using|public|private|static)\s+[\w.<]+/,
-  /^\s*(?:if|for|while|with|else|try|finally)\b.*:\s*$/, /^\s*return\b(?!.*[.!?]\s*$)/, /^\s*[\w.[\]]+(?:\s+\w+)?\s*[-+*/%]?=\s*\S/, /^\s*[\w.]+\(.*\)\s*:?\s*$/,
+  /^\s*(?:if|for|while|with|else|try|finally)\b.*:\s*$/, /^\s*return\b(?!.*[.!?]\s*$)/, /^\s*[\w.[\]]+(?:\s+\w+)?\s*[-+*/%]?=(?![^"']*[.!?]\s+[A-Z])\s*\S/, /^\s*[\w.]+\(.*\)\s*:?\s*$/,
 ].map((r) => r.source).join('|'));
 const UNFINISHED = /(?:,|\b(?:a|an|the|and|or|not|no|of|to|in|on|by|for|with|without|use|using|only|must|may|any|is|are|be|than|that))\s*$/i;
 
