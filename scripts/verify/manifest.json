@@ -48,7 +48,10 @@
       "client/src/core/wsClient.test.js",
       "client/src/core/materialsClient.test.js",
       "client/src/core/draftArchive.test.js",
-      "client/src/core/monacoTheme.test.js"
+      "client/src/core/monacoTheme.test.js",
+      "client/src/core/monacoAssets.test.js",
+      "client/src/core/monacoLanguages.test.js",
+      "client/src/core/monacoLoader.test.js"
     ]
   },
   "backend": {
@@ -84,7 +87,8 @@
       "server/src/materials/problemGenerator.test.js",
       "server/src/materials/problemValidator.test.js",
       "server/src/materials/knowledgeRetriever.test.js",
-      "server/src/materials/materialStore.test.js"
+      "server/src/materials/materialStore.test.js",
+      "server/src/evaluation.test.js"
     ]
   },
   "features": {
