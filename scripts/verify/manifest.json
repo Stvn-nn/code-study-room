@@ -1,0 +1,126 @@
+{
+  "foundation": {
+    "projects": [
+      "shared",
+      "contract"
+    ],
+    "modules": [
+      "client/src/App.jsx",
+      "client/src/main.jsx",
+      "client/src/index.css",
+      "client/src/api.js",
+      "docs/spec.md",
+      "docs/contracts.md",
+      "tests/fakes/judge0.mjs"
+    ],
+    "tests": [
+      "shared/test/protocol.test.js",
+      "shared/test/starters.test.js",
+      "shared/test/units.test.js",
+      "tests/contract/views.test.js",
+      "tests/contract/tokens.test.js",
+      "tests/contract/fake-judge0.test.js",
+      "tests/contract/content.test.js",
+      "tests/contract/verify.test.js"
+    ]
+  },
+  "core": {
+    "projects": [
+      "shared",
+      "contract",
+      "core"
+    ],
+    "modules": [
+      "client/src/core/CodeWorkspace.jsx",
+      "client/src/core/PeerDiffViewer.jsx",
+      "client/src/core/RoomLobby.jsx",
+      "client/src/core/OwnerControls.jsx",
+      "client/src/core/wsClient.js",
+      "client/src/core/materialsClient.js",
+      "client/src/core/draftArchive.js",
+      "client/src/core/monacoTheme.js"
+    ],
+    "tests": [
+      "client/src/core/CodeWorkspace.test.jsx",
+      "client/src/core/PeerDiffViewer.test.jsx",
+      "client/src/core/RoomLobby.test.jsx",
+      "client/src/core/OwnerControls.test.jsx",
+      "client/src/core/wsClient.test.js",
+      "client/src/core/materialsClient.test.js",
+      "client/src/core/draftArchive.test.js",
+      "client/src/core/monacoTheme.test.js"
+    ]
+  },
+  "backend": {
+    "projects": [
+      "shared",
+      "contract",
+      "backend"
+    ],
+    "modules": [
+      "server/src/index.js",
+      "server/src/roomGateway.js",
+      "server/src/codeRunner.js",
+      "server/src/feedbackEngine.js",
+      "server/src/submissionStore.js",
+      "server/src/sessionEngine.js",
+      "server/src/materials/materialParser.js",
+      "server/src/materials/conceptExtractor.js",
+      "server/src/materials/problemGenerator.js",
+      "server/src/materials/problemValidator.js",
+      "server/src/materials/knowledgeRetriever.js",
+      "server/src/materials/materialStore.js",
+      "server/src/materials/extract.py"
+    ],
+    "tests": [
+      "server/src/index.test.js",
+      "server/src/roomGateway.test.js",
+      "server/src/codeRunner.test.js",
+      "server/src/feedbackEngine.test.js",
+      "server/src/submissionStore.test.js",
+      "server/src/sessionEngine.test.js",
+      "server/src/materials/materialParser.test.js",
+      "server/src/materials/conceptExtractor.test.js",
+      "server/src/materials/problemGenerator.test.js",
+      "server/src/materials/problemValidator.test.js",
+      "server/src/materials/knowledgeRetriever.test.js",
+      "server/src/materials/materialStore.test.js"
+    ]
+  },
+  "features": {
+    "projects": [
+      "shared",
+      "contract",
+      "features"
+    ],
+    "modules": [
+      "client/src/features/QrJoinModal.jsx",
+      "client/src/features/UnitPicker.jsx",
+      "client/src/features/FeedbackPanel.jsx",
+      "client/src/features/ParticipantRoster.jsx",
+      "client/src/features/SessionBuilder.jsx",
+      "client/src/features/StudyUpload.jsx",
+      "client/src/features/MaterialReview.jsx",
+      "client/src/styles/theme.css"
+    ],
+    "tests": [
+      "client/src/features/QrJoinModal.test.jsx",
+      "client/src/features/UnitPicker.test.jsx",
+      "client/src/features/FeedbackPanel.test.jsx",
+      "client/src/features/ParticipantRoster.test.jsx",
+      "client/src/features/SessionBuilder.test.jsx",
+      "client/src/features/StudyUpload.test.jsx",
+      "client/src/features/MaterialReview.test.jsx",
+      "client/src/styles/theme.test.js"
+    ]
+  },
+  "app": {
+    "projects": [
+      "app"
+    ],
+    "modules": [],
+    "tests": [
+      "tests/app/App.test.jsx"
+    ]
+  }
+}
