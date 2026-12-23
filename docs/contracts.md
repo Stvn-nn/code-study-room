@@ -1,6 +1,6 @@
 # Shared contracts
 
-Frozen at BASE. The code in `shared/src/` is authoritative for data shapes, limits, timings and errors. `client/src/App.jsx` is authoritative for how components are composed. This file covers behavior and accessible names. Only the orchestrator changes any of them, and every change is announced to all three owners.
+Frozen at BASE of the current work. The code in `shared/src/` is authoritative for data shapes, limits, timings and errors. `client/src/App.jsx` is authoritative for how components are composed. This file covers behavior and accessible names. Only the orchestrator changes any of them, and every change is announced to all three owners.
 
 ## Identity and HTTP
 
@@ -37,14 +37,25 @@ The upgrade needs the session cookie. Without it the server answers 401. One JSO
 - Commands for one room run one at a time in arrival order.
 - `round.changed` is sent for every committed session change. The round ID changes only when the exercise or its task changes. Selecting the level already shown is accepted without a new round.
 - Going back to an earlier level starts a new round.
+- `session.adjust { minutes?, hints? }` changes the timer or the hints at once and keeps the question count and the round. A changed `minutes` starts the timer again from now, and 0 turns it off. The same value changes nothing. `session.configure` still starts the set again. Hints stay off during an exam simulation, whatever the setting says.
 
 **Presence.** The server sends `presence.ping` every 10 s and closes a connection silent for 25 s. A participant is `active` while any connection is live. With none, they are `reconnecting` for 60 s, then leave the roster but keep their identity until the room ends. `activeCount` counts `active` only and always equals the active entries in the list. An explicit leave removes them at once. If the owner leaves or drops, the room stays open and the owner keeps the role on return.
+
+**Removing participants.** `room.removeParticipants { participantIds }`, for the host of a live room. IDs are the public roster IDs. They are random, new for every membership, and give no access. The actor, the room and the role come from the connection, never from the message.
+
+1. The server drops repeated IDs. If the host is among them the whole request is `PAYLOAD_INVALID` and nobody is removed. In a solo session it is `NOT_FOUND`.
+2. Each remaining target is `removed`, or `unavailable` when it is not a current member: already gone, unknown, or from another room. Someone shown as reconnecting is still a member and can be removed. A person who left and joined again under the same name has another ID and is not touched.
+3. For each target the membership and its way back are cancelled first: session lookup, editor, grace timer, open runs and any class submission that still waits for them. A collection with nobody left to wait for completes at once.
+4. The ack `{ removed, unavailable, roster }` goes to the host. A repeated `requestId` returns the first ack, whose older roster the client ignores by revision.
+5. Every connection of a removed person gets `room.closed { reason: 'removed' }` and is then closed with `CLOSE_CODES.removed`. Everyone else gets the new roster and submission status.
+
+Afterwards `room.resume` and a repeated old `room.join` or `room.create` request from that browser answer `REMOVED`, in every tab and after any delay. A new `room.join` with the code creates a new membership with a new ID. This is not a ban: to keep someone out, the host makes a new code first. Submissions already made stay comparable for the people who may compare them. The round, timer, drafts, languages and submissions of everyone else do not change.
 
 **Client connection.** Backoff is `random(0.5..1) * min(10 s, 0.5 s * 2^attempt)`. The status is `live` in a room only after `room.resume` returns a snapshot. Until then the roster shows as stale. Older roster and session revisions are ignored. A `requestId` is reused when the client repeats a command after a dropped connection.
 
 **Editor lease.** One connection per participant holds the editor. The first gets it, `editor.claim` moves it, and it passes on when the holder disconnects. Submitting, running and `collect.reply` need the lease, otherwise `EDITOR_ELSEWHERE`. A tab without it shows the draft read-only with a button to edit here.
 
-**Drafts.** Drafts stay in the browser and are never sent for safekeeping. Storage is `localStorage`, keyed by room, participant, round, exercise and language. Leaving clears them, and so does room expiry. Source reaches the server only through `execution.run`, `submission.submit` and `collect.reply`.
+**Drafts.** Drafts stay in the browser and are never sent for safekeeping. Storage is `localStorage`, keyed by room, participant, round, exercise and language. Leaving clears them, and so does room expiry. After a removal they stay in this browser. If the same page joins that room again, they move to the new membership and appear under earlier drafts. Source reaches the server only through `execution.run`, `submission.submit` and `collect.reply`.
 
 **Submission.** One frozen submission per participant and round. The first one committed wins, whichever way it arrives. Repeating the same `submissionId` returns the original. A different one gets `ALREADY_SUBMITTED`. Learners may keep running code afterward. An ended round still accepts an individual submission while the room is open, with origin `late`.
 
@@ -98,14 +109,17 @@ Every option has a default. `timings` and `limits` are merged over the shared va
   feedback: { [attemptId]: Feedback[] },
   peers: { [roundId]: { items: SubmissionMeta[], opened: { [submissionId]: Submission } } },
   pendingLevel,       // latest requested level not yet confirmed, or null
+  removal,            // { participantIds } while a removal waits for its answer, or null. Kept when the dialog closes.
   notice,             // { code, message } for room-level news, or null
   announcement,       // text for the live region, for example "New question: Loops, Challenge"
 }
 ```
 
-Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave()`, `rotateCode()`, `claimEditor()`, `setDifficulty(level)`, `select({ unitId } | { setId })`, `next()`, `configure(settings)`, `publishSet(packId)`, `removeSet(setId)`, `submit({ language, source })`, `forceSubmit()`, `run({ language, source, stdin? })`, `reveal(attemptId, level)`, `requestReview(needed)`, `listPeers(roundId)`, `openPeer(roundId, submissionId)`. Also `setBrowserLanguages(languages)`, `prepareLanguage(language)`, which loads a browser language ahead of time and never rejects, `markEdited()` and `registerBufferProvider(fn)`, which returns an unregister function. `fn(roundId)` returns `{ language, source }` synchronously, or null.
+Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave()`, `rotateCode()`, `claimEditor()`, `setDifficulty(level)`, `select({ unitId } | { setId })`, `next()`, `configure(settings)`, `adjust({ minutes?, hints? })`, `removeParticipants(participantIds)`, `publishSet(packId)`, `removeSet(setId)`, `submit({ language, source })`, `forceSubmit()`, `run({ language, source, stdin? })`, `reveal(attemptId, level)`, `requestReview(needed)`, `listPeers(roundId)`, `openPeer(roundId, submissionId)`. Also `setBrowserLanguages(languages)`, `prepareLanguage(language)`, which loads a browser language ahead of time and never rejects, `markEdited()` and `registerBufferProvider(fn)`, which returns an unregister function. `fn(roundId)` returns `{ language, source }` synchronously, or null.
 
 `setDifficulty` keeps one request in flight. Later clicks replace the waiting level. After `STALE_REVISION` it retries only the latest level against the new revision.
+
+`removeParticipants` allows one request at a time and applies the roster from the ack if it is newer. It resolves with `{ removed, unavailable, roster }`. If no answer arrives in time it rejects, and the host sees who is still there from the roster. On `room.closed { reason: 'removed' }` or a `REMOVED` refusal the client forgets the room without clearing its drafts, shows the `REMOVED` message as `notice`, and opens a fresh connection for the lobby. It never resumes that room by itself.
 
 `createMaterialsClient({ fetchImpl })` state is `{ status: 'idle'|'loading'|'ready'|'error', uploads: [{ id, name, status: 'waiting'|'sending'|'failed', error }], materials, packs, error }`. Actions are the names used in `App.jsx`. `retry(id)` takes a failed upload ID, which sends the file again, or the ID of a material that failed to be read, which reads it again. It polls only while a material is queued or being read. `setRoom(null)` clears everything.
 
@@ -113,19 +127,25 @@ Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave
 
 Defined in `client/src/styles/theme.css` inside `@layer base` or `@layer components`, so Tailwind utilities can adjust them. The token block stays outside any layer. The file is plain CSS without Tailwind directives.
 
-| Class | Use |
+Page layout classes are in `client/src/index.css`: `csr-page`, `csr-header`, `csr-main`, `csr-news`, `csr-room`, `csr-sidebar`, `csr-people`, `csr-question`, `csr-sidebar-foot`, `csr-icon`, `csr-mark`. Layout of the lobby and the workspace is in `client/src/core/core.css`, inside `@layer components`, with the prefix `csr-lobby` or `csr-work`.
+
+| Class in theme.css | Use |
 | --- | --- |
-| `csr-btn` with `csr-btn-primary`, `csr-btn-secondary` or `csr-btn-quiet` | Every button. Handles hover, press, focus, `:disabled` and `[aria-busy="true"]`. `[aria-pressed="true"]` shows the selected state. |
-| `csr-field`, `csr-label` | Inputs, selects, text areas and their labels |
-| `csr-section` | A block separated by a hairline |
-| `csr-notice` | A message that needs attention |
-| `csr-evidence` | Preformatted program output |
-| `csr-dialog` | Native `<dialog>` surfaces |
+| `csr-btn` with `csr-btn-primary`, `csr-btn-secondary`, `csr-btn-quiet` (link-colored text), `csr-btn-plain` (ink text, no edge until hover) | Every button. Handles hover, press, focus, `:disabled` and `[aria-busy="true"]`. `[aria-pressed="true"]` shows the selected state. Icons inside are `Icon` from `client/src/Icon.jsx`. |
+| `csr-btn-danger`, `csr-btn-danger-soft` | Red with white text for confirming a removal. A compact soft red pill for the launcher. |
+| `csr-btn-icon`, `csr-btn-wide`, `csr-btn-row` | A square button with only an icon, a full-width button, and a button that is a row with its last icon at the end |
+| `csr-segments` with `csr-segment` children | A segmented control. A segment is a `csr-btn` with `aria-pressed`, or a `<label>` around a visually hidden native radio input. `csr-segments-quiet` is the gray track with a white selected segment from the lobby. The default marks the selected segment in the primary color. Four segments become two by two when they do not fit. |
+| `csr-rows`, `csr-row` | Hairline-separated setting rows. A row is `Icon?`, `csr-row-label`, then the value control. The whole row is the target. |
+| `csr-switch` | A native check box with `role="switch"`, drawn as a switch |
+| `csr-tabs`, `csr-tab` | Tabs with an accent underline for `[aria-selected="true"]` |
+| `csr-avatar`, `csr-tag` | A neutral initial, and a small neutral tag such as Host |
+| `csr-field`, `csr-field-code`, `csr-label`, `csr-check` | Inputs, selects, text areas, their labels and check box rows. `csr-field-compact` is as wide as its content. |
+| `csr-dialog`, `csr-dialog-wide`, `csr-dialog-head`, `csr-dialog-body`, `csr-dialog-foot` | Native `<dialog>` surfaces. With head, body and foot, only the body scrolls. |
+| `csr-section`, `csr-notice`, `csr-evidence`, `csr-compare`, `csr-summary` | Separated block, message that needs attention, preformatted output, side-by-side text, disclosure heading |
 | `csr-dot`, `csr-dot-active`, `csr-dot-stale` | Presence markers, always beside text |
 | `csr-skip` | Skip link, visible on focus |
-| `csr-field-code`, `csr-check`, `csr-summary`, `csr-compare`, `csr-dialog-wide` | Code inputs, check box rows, disclosure headings, side-by-side text, and wide dialogs |
 
-Utilities available: approved colors, `p-1` to `p-16` on the token scale, `type-caption`, `type-body`, `type-label`, `type-section`, `type-title`, `type-code`, `rounded-field`, `rounded-panel`, `rounded-pill`, `shadow-lift`, `min-h-hit`, `w-rail`, `max-w-measure`, `md:` and `lg:`.
+Utilities available: approved colors, `p-1` to `p-16` on the token scale, `type-caption`, `type-body`, `type-label`, `type-section`, `type-title`, `type-display`, `type-lead`, `type-code`, `rounded-field`, `rounded-panel`, `rounded-pill`, `shadow-lift`, `shadow-float`, `min-h-hit`, `w-rail`, `w-sidebar`, `max-w-measure`, `md:` and `lg:`.
 
 ## Accessible names
 
@@ -133,16 +153,20 @@ Browser tests find elements by these names. Sentence case, exact text.
 
 | Component | Names |
 | --- | --- |
-| RoomLobby | heading "What are you practicing?"; text box "Your name"; buttons "Practice solo", "Create a room", "Join room"; text box "Room code" |
-| UnitPicker | combo boxes "Course", "Unit", "Starting level", "Language" |
-| CodeWorkspace | region "Question" with the title as a heading; region "Code editor"; combo box "Language"; buttons "Run", "Submit"; button "Custom input" that opens text box "Input for your program" and button "Run with this input"; combo box "Earlier drafts"; button "Copy into editor"; status "Run status"; status "Submission status"; button "Edit in this tab"; toggle button "Review this concept again"; text box "Code" (the Monaco input) |
+| Header | button "Join with code" (toggle, lobby only); button "Copy room code"; buttons "Invite", "Leave"; button "3 active, show participants" while the sidebar is out of sight; button "Difficulty & room settings" at the bottom of the sidebar |
+| RoomLobby | heading "CodeStudy Room"; text "Let’s get started."; radio buttons "Practice solo", "Host a room" in the group "How to start"; text box "Your name"; button "Start practice" (solo) or "Create room" (host); button "Use my own study material" when uploads are on. Join view: heading "Join a room", text boxes "Your name", "Room code", buttons "Join room", "Back" |
+| UnitPicker | combo boxes "Course", "Unit", "Language", "Difficulty" |
+| QuestionPanel | region "Question" with the title as a level 1 heading; text "Question 1 of 10"; button "Next question" (host only); toggle button "Review later" |
+| CodeWorkspace | region "Code editor"; tab list "Workspace views" with tabs named after the file, for example "main.py", and "Compare" or "Compare (2)"; combo box "Language"; toggle button "Wide editor"; button "Drafts and keys" that opens combo box "Earlier drafts" with button "Copy into editor" and toggle "Tab key moves focus"; button "Output" that opens region "Output and feedback"; button "Custom input" that opens text box "Input for your program" and button "Run with this input" in the same region; buttons "Run", "Submit"; status "Run status"; status "Submission status"; button "Edit in this tab"; text box "Code" (the Monaco input) |
 | FeedbackPanel | region "Feedback"; buttons "Show a hint", "Explain the concept", "Show a targeted repair" |
-| ParticipantRoster | region "Participants"; text "3 active" with the dot directly to its left; list "Participant names" |
-| OwnerControls | region "Host controls"; group "Difficulty" with one toggle button per level; buttons "Next question", "Submit for everyone", "Session options", "Custom study"; status "Class submission" |
+| ParticipantRoster | region "Participants" with that heading; text "3 active" with the dot directly to its left; list "Participant names"; button "More (2)" or "Show less"; button "Remove" for the host |
+| RemoveParticipants | dialog "Remove participants" described by "Select people to remove from this room."; list "People you can remove" with one check box per person, named by the display name; buttons "Done", "Remove (2)" and "Close"; status "Removal status"; text "No other participants in this room" |
+| RoomSettings | dialog "Room settings"; buttons "Close", "Done"; text "Changes sync live" |
+| OwnerControls | region "Host controls" inside Room settings; group "Difficulty" with one toggle button per level; buttons "Submit for everyone", "Custom study"; status "Class submission" |
 | PeerDiffViewer | region "Compare approaches"; combo box "Question" when several rounds exist; list "Submitted classmates" with buttons "Compare with NAME", "Previous difference", "Next difference" |
 | Confirmations | "Submit for everyone" asks "Collect now" or "Cancel"; "Delete set" asks "Confirm delete" or "Keep set"; "Copy into editor" may ask "Replace code" or "Keep my code" |
-| Also | combo box "Published sets" with "Use this set"; toggle "Tab key moves focus"; button "Use the built-in questions"; group "Another room" with "Leave and join CODE" and "Stay here" |
+| Also | combo box "Published sets" with "Use this set"; button "Use the built-in questions"; group "Another room" with "Leave and join CODE" and "Stay here" |
 | QrJoinModal | dialog "Join this room"; image "QR code for JOIN_URL"; text box "Join link"; buttons "Copy link", "New code", "Close" |
-| SessionBuilder | dialog "Session options"; combo boxes "Mode", "Activity", "Question pool"; number fields "Questions", "Minutes"; check boxes "Random order", "Allow hints"; buttons "Apply", "Cancel" |
+| SessionBuilder | combo box "Timer" ("Off", minutes, "Custom…" that opens number field "Minutes" with button "Set timer"); switch "Allow hints"; disclosure "More session options" with combo boxes "Mode", "Activity", "Question pool", number field "Questions", check box "Random order" and button "Apply"; status "Session options status" |
 | StudyUpload | dialog "Custom study"; file input "Add files"; text box "Paste text or code"; buttons "Add text", "Clear private sources", "Close"; list "Sources" |
 | MaterialReview | list "Extracted questions"; region "Review question"; text box "Question text"; buttons "Accept suggestion", "Reject suggestion", "Restore original", "Exclude", "Read again", "Prepare four levels"; combo boxes "Concept", "Source level", "Practice type"; check box "I reviewed all four questions"; button "Share with room" |

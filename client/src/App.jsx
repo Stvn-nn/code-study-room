@@ -1,18 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LANGUAGES } from '@codestudy/shared';
 import { createRoomClient } from './core/wsClient.js';
 import { createMaterialsClient } from './core/materialsClient.js';
 import RoomLobby from './core/RoomLobby.jsx';
 import CodeWorkspace from './core/CodeWorkspace.jsx';
+import QuestionPanel from './core/QuestionPanel.jsx';
 import OwnerControls from './core/OwnerControls.jsx';
 import PeerDiffViewer from './core/PeerDiffViewer.jsx';
 import UnitPicker from './features/UnitPicker.jsx';
 import FeedbackPanel from './features/FeedbackPanel.jsx';
 import ParticipantRoster from './features/ParticipantRoster.jsx';
 import QrJoinModal from './features/QrJoinModal.jsx';
+import RemoveParticipants from './features/RemoveParticipants.jsx';
+import RoomSettings from './features/RoomSettings.jsx';
 import SessionBuilder from './features/SessionBuilder.jsx';
 import StudyUpload from './features/StudyUpload.jsx';
 import MaterialReview from './features/MaterialReview.jsx';
+import Icon from './Icon.jsx';
 import { useServerInfo } from './api.js';
 
 const CONNECTION_LABELS = {
@@ -36,6 +40,26 @@ function Timer({ endsAt, offset }) {
   return <span className="type-label" role="timer" aria-label="Session time">{text}</span>;
 }
 
+function RoomCode({ code, onBlocked }) {
+  const [copied, setCopied] = useState(null);
+  const copy = async () => {
+    try {
+      // Absent on plain-HTTP addresses other than this computer. The invite dialog has a manual way.
+      await navigator.clipboard.writeText(code);
+      setCopied(code);
+    } catch { onBlocked(); }
+  };
+  return (
+    <span className="flex items-center gap-1">
+      <span className="text-ink-muted">Room code <strong className="type-label text-ink" data-testid="room-code">{code}</strong></span>
+      <button type="button" className="csr-btn csr-btn-icon" aria-label="Copy room code" onClick={copy}>
+        <Icon name={copied === code ? 'check' : 'copy'} />
+      </button>
+      <span role="status" className="sr-only">{copied === code ? 'Room code copied.' : ''}</span>
+    </span>
+  );
+}
+
 function initialJoinCode() {
   return (new URLSearchParams(window.location.search).get('join') ?? '').trim().toUpperCase();
 }
@@ -49,6 +73,9 @@ function savedLanguage() {
   } catch { return 'Python'; }
 }
 
+// Dialogs and messages belong to one room and one role. When either changes they are gone, without any cleanup.
+const scopeOf = ({ room, self }) => `${room?.id ?? 'lobby'}:${self?.isOwner ?? false}`;
+
 export default function App({ createClient = createRoomClient, createMaterials = createMaterialsClient }) {
   const [client] = useState(() => createClient());
   const [materials] = useState(() => createMaterials());
@@ -58,13 +85,24 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const [choice, setChoice] = useState(() => ({ unitId: null, level: 'Foundation', language: savedLanguage() }));
   // The code from a join link, until it is used or turned down.
   const [invite, setInvite] = useState(initialJoinCode);
-  const [dialog, setDialog] = useState(null);
+  const [joining, setJoining] = useState(Boolean(invite));
+  const [opened, setOpened] = useState(null); // { name, scope } of the open dialog
   const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false); // small screens only
+  const mainRef = useRef(null);
+  const peopleRef = useRef(null); // the Participants heading
+  const settingsRef = useRef(null);
+  const focusPeople = useRef(false);
 
   const { room, self, session, roster, submission, connection } = state;
   const roomId = room?.id ?? null;
   const isOwner = self?.isOwner ?? false;
+  const live = connection.status === 'live';
+  const scope = scopeOf(state);
+  const dialog = opened?.scope === scope ? opened.name : null;
+  const openDialog = useCallback((name) => setOpened({ name, scope: scopeOf(client.getState()) }), [client]);
   if (invite && room?.code === invite) setInvite('');
   const roundId = session?.round.id ?? null;
   const catalog = server.catalog;
@@ -87,18 +125,38 @@ export default function App({ createClient = createRoomClient, createMaterials =
     if (roomId && window.location.search) window.history.replaceState(null, '', window.location.pathname);
   }, [roomId]);
 
+  // The room can disappear under the focus, for example when the host removes someone.
+  const wasInRoom = useRef(false);
+  useEffect(() => {
+    if (wasInRoom.current && !roomId && document.activeElement === document.body) mainRef.current?.focus();
+    wasInRoom.current = Boolean(roomId);
+  }, [roomId]);
+
+  const togglePeople = () => {
+    const opening = expanded || !peopleOpen;
+    focusPeople.current = opening;
+    setExpanded(false);
+    setPeopleOpen(opening);
+  };
+  useEffect(() => {
+    if (!focusPeople.current) return;
+    focusPeople.current = false;
+    peopleRef.current?.focus();
+  }, [peopleOpen, expanded]);
+
   const perform = useCallback(async (label, action) => {
+    const at = scopeOf(client.getState());
     setBusy(label);
     setFailure(null);
     try {
       return await action();
     } catch (error) {
-      setFailure({ label, code: error.code ?? 'INTERNAL', message: error.message });
+      setFailure({ label, scope: at, code: error.code ?? 'INTERNAL', message: error.message });
       return null;
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [client]);
 
   const picked = useMemo(() => ({
     ...choice, unitId: choice.unitId ?? catalog?.units[0]?.id ?? null,
@@ -111,158 +169,177 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const run = state.runs[roundId] ?? { status: 'idle', result: null, stale: false };
   const attemptId = run.result?.attemptId ?? null;
   const revealed = (attemptId && state.feedback[attemptId]) || [];
-  const errorFor = (...labels) => (failure && labels.includes(failure.label) ? failure : null);
-  const close = () => { setDialog(null); setFailure(null); };
+  const errorFor = (...labels) => (failure?.scope === scope && labels.includes(failure.label) ? failure : null);
+  const close = () => { setOpened(null); setFailure(null); };
+  const compareCount = (state.peers[roundId]?.items ?? []).filter((item) => item.participantId !== self?.participantId).length;
+  // Uploads need a room to belong to, so this starts one first.
+  const startWithMaterial = async ({ name, solo }) => { if (await start(solo)({ name })) openDialog('upload'); };
 
   return (
-    <div className="csr-page">
+    <div className="csr-page" data-view={room ? 'room' : 'lobby'}>
       <a className="csr-skip" href="#main">Skip to content</a>
       <header className="csr-header">
-        <strong className="type-section">CodeStudy Room</strong>
-        <span role="status" aria-label="Connection" className="type-caption text-ink-muted">
-          {CONNECTION_LABELS[connection.status]}
+        <span className="csr-header-group">
+          <span className="csr-mark"><Icon name="code" /></span>
+          {room && <strong className="type-section">CodeStudy Room</strong>}
         </span>
-        {room && !room.solo && roster && (
-          // The roster itself is far down the page on narrow screens, so its count is also here.
-          <a href="#participants" className="csr-btn csr-btn-quiet lg:hidden" aria-label={`${roster.activeCount} active, go to participants`}>
-            <span className={`csr-dot ${connection.status === 'live' ? 'csr-dot-active' : 'csr-dot-stale'}`} aria-hidden="true" />
-            {roster.activeCount} active
-          </a>
-        )}
-        {session && <Timer endsAt={session.timerEndsAt} offset={state.clockOffset} />}
-        {room && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {!room.solo && (
-              <>
-                <span className="type-label">Room code <span className="type-code" data-testid="room-code">{room.code}</span></span>
-                <button type="button" className="csr-btn csr-btn-secondary" onClick={() => setDialog('qr')}>Invite</button>
-              </>
-            )}
-            <button type="button" className="csr-btn csr-btn-secondary" onClick={() => perform('leave', () => client.leave())}>Leave</button>
-          </div>
-        )}
+        <span className={`csr-header-group ${room ? 'csr-divided' : ''}`}>
+          <span className="flex items-center gap-2">
+            {room && <span className={`csr-dot ${live ? 'csr-dot-active' : 'csr-dot-stale'}`} aria-hidden="true" />}
+            <span role="status" aria-label="Connection" className={room || !live ? 'type-body' : 'sr-only'}>
+              {CONNECTION_LABELS[connection.status]}
+            </span>
+          </span>
+          {room && !room.solo && roster && (
+            // Shown while the sidebar is out of sight: on small screens and with the wide editor.
+            <button
+              type="button" className="csr-btn csr-btn-quiet" data-people-toggle data-always={expanded}
+              aria-expanded={peopleOpen && !expanded} aria-controls="participants"
+              aria-label={`${roster.activeCount} active, show participants`} onClick={togglePeople}
+            >
+              <span className={`csr-dot ${live ? 'csr-dot-active' : 'csr-dot-stale'}`} aria-hidden="true" />
+              {roster.activeCount} active
+            </button>
+          )}
+          {session && <Timer endsAt={session.timerEndsAt} offset={state.clockOffset} />}
+        </span>
+        <div className="csr-header-group ml-auto">
+          {!room && (
+            <button
+              type="button" className="csr-btn csr-btn-quiet" aria-pressed={joining}
+              onClick={() => setJoining((now) => !now)}
+            >
+              <Icon name="users" /> Join with code
+            </button>
+          )}
+          {room && !room.solo && (
+            <>
+              <RoomCode code={room.code} onBlocked={() => openDialog('qr')} />
+              <button type="button" className="csr-btn csr-btn-plain" onClick={() => openDialog('qr')}><Icon name="user-plus" /> Invite</button>
+            </>
+          )}
+          {room && (
+            <button type="button" className="csr-btn csr-btn-plain" onClick={() => perform('leave', () => client.leave())}><Icon name="leave" /> Leave</button>
+          )}
+        </div>
       </header>
 
-      <main id="main" className="csr-main" tabIndex={-1}>
+      <main id="main" ref={mainRef} className="csr-main" tabIndex={-1}>
         <p className="sr-only" role="status" aria-label="Session updates">{state.announcement}</p>
-        {state.notice && <p role="alert" className="csr-notice">{state.notice.message}</p>}
-        {errorFor('session', 'submit', 'collect', 'run', 'editor', 'leave', 'code') && (
-          <p role="alert" className="csr-notice">{failure.message}</p>
-        )}
-        {room && invite && (
-          <div role="group" aria-label="Another room" className="csr-notice flex flex-wrap items-center gap-3">
-            <p>You opened a link to room {invite}, but you are still in this one.</p>
-            <button type="button" className="csr-btn csr-btn-secondary" onClick={() => perform('leave', () => client.leave())}>
-              Leave and join {invite}
-            </button>
-            <button type="button" className="csr-btn csr-btn-quiet" onClick={() => setInvite('')}>Stay here</button>
-          </div>
-        )}
-        {server.status === 'error' && (
-          <p role="alert" className="csr-notice">
-            The study material did not load.{' '}
-            <button type="button" className="csr-btn csr-btn-secondary" onClick={server.retry}>Try again</button>
-          </p>
-        )}
+        <div className="csr-news">
+          {state.notice && <p role="alert" className="csr-notice">{state.notice.message}</p>}
+          {/* The settings dialog covers this place, so it shows its own messages. */}
+          {dialog !== 'settings' && errorFor('session', 'submit', 'collect', 'run', 'editor', 'leave', 'code') && (
+            <p role="alert" className="csr-notice">{failure.message}</p>
+          )}
+          {room && invite && (
+            <div role="group" aria-label="Another room" className="csr-notice flex flex-wrap items-center gap-3">
+              <p>You opened a link to room {invite}, but you are still in this one.</p>
+              <button type="button" className="csr-btn csr-btn-secondary" onClick={() => perform('leave', () => client.leave())}>
+                Leave and join {invite}
+              </button>
+              <button type="button" className="csr-btn csr-btn-quiet" onClick={() => setInvite('')}>Stay here</button>
+            </div>
+          )}
+          {server.status === 'error' && (
+            <p role="alert" className="csr-notice">
+              The study material did not load.{' '}
+              <button type="button" className="csr-btn csr-btn-secondary" onClick={server.retry}>Try again</button>
+            </p>
+          )}
+        </div>
 
         {!room && (
           <RoomLobby
             unitPicker={(
-              <UnitPicker catalog={catalog} value={picked} onChange={setChoice} fields={['unit', 'level', 'language']} disabled={!catalog} />
+              <UnitPicker
+                variant="lobby" catalog={catalog} value={picked} onChange={setChoice}
+                fields={['unit', 'language', 'level']} disabled={!catalog}
+              />
             )}
+            joining={joining}
+            onJoiningChange={setJoining}
             joinCode={invite}
-            ready={connection.status === 'live' && Boolean(catalog)}
+            ready={live && Boolean(catalog)}
             restoring={state.restoring}
             busy={busy}
             error={errorFor('solo', 'create', 'join')}
             onSolo={start(true)}
             onCreate={start(false)}
+            onStudy={server.config?.uploads.enabled ? startWithMaterial : null}
             onJoin={({ name, code }) => perform('join', () => client.join({ name, code }))}
           />
         )}
 
         {room && session && (
-          <div className="csr-room">
-            <div className="flex flex-col gap-6">
-              <CodeWorkspace
-                roomId={room.id}
-                participantId={self.participantId}
-                session={session}
-                language={picked.language}
-                onLanguageChange={(language) => setChoice((c) => ({ ...c, language }))}
-                connection={connection}
-                holdsEditor={self.holdsEditor}
-                onClaimEditor={() => perform('editor', () => client.claimEditor())}
-                run={run}
-                submission={submission}
-                runnerConfigured={server.config?.runner.configured ?? false}
-                reviewRequested={self.reviewRequested}
-                onRequestReview={(needed) => perform('session', () => client.requestReview(needed))}
-                onRun={(payload) => perform('run', () => client.run(payload))}
-                onEdit={client.markEdited}
-                onSubmit={(payload) => perform('submit', () => client.submit(payload))}
-                registerBufferProvider={client.registerBufferProvider}
-                feedback={(
-                  <FeedbackPanel
-                    run={run}
-                    revealed={revealed}
-                    busy={busy === 'feedback'}
-                    hintsAllowed={session.hintsAllowed}
-                    error={errorFor('feedback')}
-                    onReveal={(level) => perform('feedback', () => client.reveal(attemptId, level))}
-                  />
-                )}
-              />
-              <PeerDiffViewer
-                currentRoundId={roundId}
-                rounds={state.submittedRounds}
-                peers={state.peers}
-                selfId={self.participantId}
-                connection={connection}
-                onList={client.listPeers}
-                onOpen={client.openPeer}
-              />
-            </div>
-            <aside id="participants" tabIndex={-1} className="csr-rail flex flex-col gap-6" aria-label="Room">
-              <ParticipantRoster roster={roster} selfId={self.participantId} connection={connection} submission={submission} />
-              {isOwner && (
-                <OwnerControls
-                  session={session}
-                  solo={room.solo}
-                  submission={submission}
-                  pendingLevel={state.pendingLevel}
-                  connection={connection}
-                  busy={busy}
-                  unitPicker={(
-                    <div className="flex flex-col gap-3">
-                      <UnitPicker
-                        catalog={catalog}
-                        value={{ unitId: session.unitId, level: session.level, language: picked.language }}
-                        onChange={({ unitId }) => unitId !== session.unitId && perform('session', () => client.select({ unitId }))}
-                        fields={['unit']}
-                        disabled={connection.status !== 'live'}
-                      />
-                      {session.setId && (
-                        // The picker already shows this unit as selected, so it cannot lead back by itself.
-                        <button
-                          type="button" className="csr-btn csr-btn-secondary" disabled={connection.status !== 'live'}
-                          onClick={() => perform('session', () => client.select({ unitId: session.unitId }))}
-                        >
-                          Use the built-in questions
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  onSetLevel={(level) => perform('session', () => client.setDifficulty(level))}
-                  onNext={() => perform('session', () => client.next())}
-                  onForceSubmit={() => perform('collect', () => client.forceSubmit())}
-                  onSelectSet={(setId) => perform('session', () => client.select({ setId }))}
-                  onRemoveSet={(setId) => perform('session', () => client.removeSet(setId))}
-                  onOpenSettings={() => setDialog('settings')}
-                  onOpenUpload={() => setDialog('upload')}
+          <div className="csr-room" data-expanded={expanded}>
+            <aside className="csr-sidebar" aria-label="Room">
+              <div id="participants" className="csr-people" data-open={peopleOpen}>
+                <ParticipantRoster
+                  roster={roster} selfId={self.participantId} connection={connection} submission={submission}
+                  headingRef={peopleRef} onRemove={isOwner && !room.solo ? () => openDialog('remove') : null}
                 />
+              </div>
+              <div className="csr-question">
+                <QuestionPanel
+                  session={session} language={picked.language} live={live} busy={busy === 'session'}
+                  reviewRequested={self.reviewRequested}
+                  onRequestReview={(needed) => perform('session', () => client.requestReview(needed))}
+                  onNext={isOwner ? () => perform('session', () => client.next()) : null}
+                />
+              </div>
+              {isOwner && (
+                <div className="csr-sidebar-foot">
+                  <button
+                    ref={settingsRef} type="button" className="csr-btn csr-btn-plain csr-btn-row" aria-haspopup="dialog"
+                    onClick={() => openDialog('settings')}
+                  >
+                    <Icon name="sliders" /> <span>Difficulty &amp; room settings</span> <Icon name="chevron-right" />
+                  </button>
+                </div>
               )}
             </aside>
+            <CodeWorkspace
+              roomId={room.id}
+              participantId={self.participantId}
+              session={session}
+              language={picked.language}
+              onLanguageChange={(language) => setChoice((c) => ({ ...c, language }))}
+              connection={connection}
+              holdsEditor={self.holdsEditor}
+              onClaimEditor={() => perform('editor', () => client.claimEditor())}
+              run={run}
+              submission={submission}
+              runnerConfigured={server.config?.runner.configured ?? false}
+              onRun={(payload) => perform('run', () => client.run(payload))}
+              onEdit={client.markEdited}
+              onSubmit={(payload) => perform('submit', () => client.submit(payload))}
+              registerBufferProvider={client.registerBufferProvider}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+              compareCount={compareCount}
+              feedback={(
+                <FeedbackPanel
+                  run={run}
+                  revealed={revealed}
+                  busy={busy === 'feedback'}
+                  hintsAllowed={session.hintsAllowed}
+                  error={errorFor('feedback')}
+                  onReveal={(level) => perform('feedback', () => client.reveal(attemptId, level))}
+                />
+              )}
+              compare={(
+                <PeerDiffViewer
+                  currentRoundId={roundId}
+                  rounds={state.submittedRounds}
+                  peers={state.peers}
+                  selfId={self.participantId}
+                  connection={connection}
+                  onList={client.listPeers}
+                  onOpen={client.openPeer}
+                />
+              )}
+            />
           </div>
         )}
       </main>
@@ -275,18 +352,60 @@ export default function App({ createClient = createRoomClient, createMaterials =
             onRotate={isOwner ? () => perform('code', () => client.rotateCode()) : null}
             onClose={close}
           />
-          {isOwner && session && (
-            <SessionBuilder
-              open={dialog === 'settings'} session={session} busy={busy === 'settings'} error={errorFor('settings')}
-              onApply={async (settings) => { if (await perform('settings', () => client.configure(settings))) close(); }}
-              onClose={close}
+          {isOwner && !room.solo && (
+            // Kept apart from the participant list, so nothing that happens to the list can close it.
+            <RemoveParticipants
+              open={dialog === 'remove'} roster={roster} selfId={self.participantId} connection={connection}
+              pending={state.removal} onRemove={client.removeParticipants} onClose={close} fallbackRef={peopleRef}
             />
+          )}
+          {isOwner && session && (
+            <RoomSettings
+              open={dialog === 'settings'} live={live} error={errorFor('session', 'collect', 'settings')} onClose={close}
+            >
+              <OwnerControls
+                session={session}
+                solo={room.solo}
+                submission={submission}
+                pendingLevel={state.pendingLevel}
+                connection={connection}
+                busy={busy}
+                onSetLevel={(level) => perform('session', () => client.setDifficulty(level))}
+                onForceSubmit={() => perform('collect', () => client.forceSubmit())}
+                onSelectSet={(setId) => perform('session', () => client.select({ setId }))}
+                onRemoveSet={(setId) => perform('session', () => client.removeSet(setId))}
+                onOpenUpload={() => openDialog('upload')}
+              >
+                <UnitPicker
+                  variant="settings"
+                  catalog={catalog}
+                  value={{ unitId: session.unitId, level: session.level, language: picked.language }}
+                  onChange={({ unitId }) => unitId !== session.unitId && perform('session', () => client.select({ unitId }))}
+                  fields={['unit']}
+                  disabled={!live}
+                />
+                {session.setId && (
+                  // The picker already shows this unit as selected, so it cannot lead back by itself.
+                  <button
+                    type="button" className="csr-btn csr-btn-secondary" disabled={!live}
+                    onClick={() => perform('session', () => client.select({ unitId: session.unitId }))}
+                  >
+                    Use the built-in questions
+                  </button>
+                )}
+                <SessionBuilder
+                  session={session} live={live} busy={busy === 'settings'}
+                  onAdjust={(change) => perform('settings', () => client.adjust(change))}
+                  onApply={(settings) => perform('settings', () => client.configure(settings))}
+                />
+              </OwnerControls>
+            </RoomSettings>
           )}
           {isOwner && (
             <StudyUpload
               open={dialog === 'upload'} uploads={server.config?.uploads ?? { enabled: false, ocr: false }} state={study}
               onAddFiles={materials.addFiles} onPaste={materials.paste} onRetry={materials.retry}
-              onDelete={materials.remove} onClear={materials.clear} onClose={close}
+              onDelete={materials.remove} onClear={materials.clear} onClose={close} fallbackRef={settingsRef}
             >
               <MaterialReview
                 state={study} catalog={catalog} ai={server.config?.ai ?? { review: false, generate: false }}

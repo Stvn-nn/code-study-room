@@ -9,6 +9,7 @@
       "client/src/main.jsx",
       "client/src/index.css",
       "client/src/api.js",
+      "client/src/Icon.jsx",
       "docs/spec.md",
       "docs/contracts.md",
       "tests/fakes/judge0.mjs"
@@ -32,6 +33,8 @@
     ],
     "modules": [
       "client/src/core/CodeWorkspace.jsx",
+      "client/src/core/QuestionPanel.jsx",
+      "client/src/core/core.css",
       "client/src/core/PeerDiffViewer.jsx",
       "client/src/core/RoomLobby.jsx",
       "client/src/core/OwnerControls.jsx",
@@ -47,6 +50,7 @@
     ],
     "tests": [
       "client/src/core/CodeWorkspace.test.jsx",
+      "client/src/core/QuestionPanel.test.jsx",
       "client/src/core/PeerDiffViewer.test.jsx",
       "client/src/core/RoomLobby.test.jsx",
       "client/src/core/OwnerControls.test.jsx",
@@ -112,6 +116,8 @@
       "client/src/features/FeedbackPanel.jsx",
       "client/src/features/ParticipantRoster.jsx",
       "client/src/features/SessionBuilder.jsx",
+      "client/src/features/RoomSettings.jsx",
+      "client/src/features/RemoveParticipants.jsx",
       "client/src/features/StudyUpload.jsx",
       "client/src/features/MaterialReview.jsx",
       "client/src/styles/theme.css"
@@ -122,6 +128,8 @@
       "client/src/features/FeedbackPanel.test.jsx",
       "client/src/features/ParticipantRoster.test.jsx",
       "client/src/features/SessionBuilder.test.jsx",
+      "client/src/features/RoomSettings.test.jsx",
+      "client/src/features/RemoveParticipants.test.jsx",
       "client/src/features/StudyUpload.test.jsx",
       "client/src/features/MaterialReview.test.jsx",
       "client/src/styles/theme.test.js"

@@ -12,6 +12,8 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 | `docs/units/src/` | Authored exercises. `docs/units/*.json` is generated from them. | Orchestrator |
 | `study-kit/` | Read-only reference. Its tests run unchanged. | Orchestrator |
 | `client/src/core/materialsClient.js`, `draftArchive.js`, `monacoTheme.js` | Upload requests, private drafts, editor theme | Frontend Core |
+| `client/src/Icon.jsx` | Shared line icons | Orchestrator |
+| `client/src/features/RemoveParticipants.jsx`, `RoomSettings.jsx` | Removal and room settings dialogs | Features |
 | `client/src/features/ParticipantRoster.jsx`, `SessionBuilder.jsx`, `StudyUpload.jsx`, `MaterialReview.jsx` | Presence, session options, uploads | Features |
 | `client/src/core/browserRunner.js`, `pythonRunner.js`, `pythonCase.js`, `javascriptRunner.js`, `nodeProgram.js` | Running Python and JavaScript in the learner's browser | Frontend Core |
 | `render.yaml` | Free hosting setup | Orchestrator |
@@ -26,7 +28,9 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 5. Rooms live in memory for up to four hours in one server process. A restart ends them.
 6. Uploads are off in production until document workers are isolated and the PyMuPDF license (AGPL or commercial) is settled.
 7. Python and JavaScript run in the learner's own browser, because students and their host cannot pay for a sandbox. Approved on 22 December 2026. It replaces the earlier rule that all code runs in a hosted sandbox and that private test inputs never reach a browser. The server still compares results and diagnoses, and learner code still never runs on the app host. Java, C, C++ and C# need a Judge0-compatible sandbox, and without one the app says they cannot run.
-8. Tailwind v4 replaces plain CSS, as the project rule requires. Only approved tokens are exposed.
+8. The Apple-blue design replaces the Capri tokens, the pill buttons and the right-hand column. Approved on 23 December 2026. The study kit keeps its own palette.
+9. The host can remove people. Removal is not a ban, and earlier submissions stay. Approved on 23 December 2026.
+10. Tailwind v4 replaces plain CSS, as the project rule requires. Only approved tokens are exposed.
 
 ## Requirements
 
@@ -57,6 +61,10 @@ Status is one of: verified, verified with fixtures, blocked. Evidence names the 
 | 20 | Live AI review and generation | Backend | Manual run with credentials | blocked: no API key |
 | 21 | Python and JavaScript run in the learner's browser, with the server judging, no sandbox, no network for the program and endless loops stopped | Core, Backend | `tests/e2e/browser-run.spec.js`, `client/src/core/*Runner.test.js`, `server/src/roomGateway.test.js` | verified in Chromium. Also tried by hand-written script in Firefox and WebKit. |
 | 22 | Free hosting from `render.yaml` | Orchestrator | Manual deployment | blocked: not deployed yet. Its start command was rehearsed on one computer behind HTTPS. |
+| 23 | The host removes one or several people, who lose access in every tab and cannot come back without joining again | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/removal.spec.js` | in progress |
+| 24 | The removal dialog stays open through every removal, failure and change of the list | Features | `client/src/features/RemoveParticipants.test.jsx`, `tests/e2e/removal.spec.js` | in progress |
+| 25 | Three names, then More (N) and Show less, from the same roster | Features | `client/src/features/ParticipantRoster.test.jsx`, `tests/e2e/removal.spec.js` | in progress |
+| 26 | Apple-blue lobby, two-column workspace and room settings | Core, Features | `tests/e2e/design.spec.js` | in progress |
 <!-- evidence:end -->
 
 ## Verification record
