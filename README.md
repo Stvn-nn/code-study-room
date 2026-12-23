@@ -1,37 +1,49 @@
 # CodeStudy Room
 
-Practice coding in your browser, alone or with your class. Nothing to install and no account to make.
+**A friendly place to practice coding, on your own or with your class.** It's free, there's nothing to install, and you don't need an account.
 
-CodeStudy Room is for all levels, especially beginners working to pass their units. There are no points. When your output doesn't match, it explains what happened and why.
+Learning to code can feel lonely. You read the example and it makes sense. Then you face an empty file, nothing works, and it seems like everyone else already gets it. Most of the time, they're stuck on something too.
 
-![A room with five people, a Python answer and its feedback](docs/media/workspace.png)
+I made CodeStudy Room so you don't have to work through that part alone. Open a room, send your classmates the link, and work on the same question together. Everyone writes their own answer, and your classmates can't see your code until it's submitted.
 
-- **33 units** in Programming Fundamentals, Data Structures and Algorithms, each from Foundation to Challenge
-- **Live rooms** for up to 40 people, joined with a link, a six-character code or a QR code
-- **Feedback in small steps**: first a hint, then the idea behind it, then help with your own code
-- **Compare code** with classmates once you have both submitted
-- **Your own questions** from a PDF, a photo, Word, PowerPoint, text or almost any code file
-- **13 languages** to write in, from Python and Java to Go, Kotlin and Rust
+Getting it wrong is a normal part of this. There are no points and no grades here. When your output doesn't match, you can ask for a small hint first. If you're still stuck, you can see the idea behind it, and then get help with the exact spot in your own code. Take as many tries as you need.
+
+If you've never written a line of code, start with **Input and output** at the **Foundation** level. If you've been at it for a while, the later units and the **Challenge** level are there for you.
+
+![A room with five people working on the same question. The host's Python answer matches every check.](docs/media/workspace.png)
+
+## What you can do here
+
+- **Practice step by step.** There are 33 units, from your first `print` to data structures and algorithms. Each one has four levels, so you can start easy and work your way up.
+- **Study together, live.** Up to 40 people can join a room with a link, a six-character code or a QR code.
+- **Learn from each other.** Once you and a classmate have both submitted, you can compare your code side by side. There's often more than one good way to solve a problem.
+- **Say you'd like another look.** Press **Review later** on a question that didn't click. Your host may see that the class wants to go over it, but not who asked.
+- **Bring your own questions.** Add a PDF, a photo of a worksheet, a Word or PowerPoint file, or your own code, and turn it into practice for the room.
+- **Write in the language you're learning.** Pick from 13, including Python, Java, JavaScript, C++ and Go. Python and JavaScript also run right in your browser.
 
 [Practice or join a room](#practice-or-join-a-room) · [Host a room](#host-a-room) · [Put it online for free](#put-it-online-for-free) · [Work on the code](#work-on-the-code)
 
 ## Practice or join a room
 
-1. Open the link your host sent you, type your name and press **Join room**. To study alone, open the site, choose **Practice solo** and pick a unit.
-2. Write your answer and press **Run** to see what it does.
-3. Press **Submit** when you are ready. In a room, you can then open **Compare**.
+1. Open the link your host sent you, type your name and press **Join room**. Studying alone? Open the site, choose **Practice solo** and pick a unit.
+2. Write your answer and press **Run** to see what it does. You can run it as often as you like.
+3. Press **Submit** when you're ready. In a room, you can then open **Compare** to see how others solved it.
 
 ## Host a room
+
+Anyone can host: a teacher, a tutor, or a few friends the night before an exam.
 
 1. Choose **Host a room**, pick a unit, a language and a difficulty, then press **Create room**.
 2. Press **Invite** and share the link, the code or the QR code.
 3. Open **Difficulty & room settings** to change the unit, set a timer, turn hints on or off, or submit for everyone.
-4. To use your own material, press **Custom study** there and add your files. You check every question before your class sees it.
+4. To use your own material, press **Custom study** there and add your files. You check every question before anyone else sees it. If you add code in a language people can't type here, it asks which one they should answer in.
 
 <p>
   <img src="docs/media/lobby.png" width="49%" alt="The start page, where you choose a course, unit, language and difficulty">
   <img src="docs/media/settings.png" width="49%" alt="Room settings, with difficulty, course, unit, timer and hints">
 </p>
+
+![Choosing the language people will answer in, after adding a file](docs/media/language-choice.png)
 
 ## Put it online for free
 
