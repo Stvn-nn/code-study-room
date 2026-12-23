@@ -90,7 +90,6 @@
   }
   .csr-work-settings > .csr-btn { margin-block: var(--s3); }
 
-  /* Examples in the question: input and output in one white box. */
   /* The arrow and Review later reach past the text column, so what is drawn in them meets its edges.
      The arrow also adds no height to its line. Both keep the full target. */
   .csr-btn.csr-work-next {
@@ -98,6 +97,7 @@
   }
   .csr-btn.csr-work-review { margin-inline-start: calc((var(--s4) + var(--hairline)) * -1); }
   .csr-btn.csr-work-next:focus-visible, .csr-btn.csr-work-review:focus-visible { outline-offset: calc(var(--ring) * -1); }
+  /* Examples in the question: input and output in one white box. */
   .csr-work-example {
     display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s3);
     border: var(--hairline) solid var(--line); border-radius: var(--radius-field); background: var(--surface);
