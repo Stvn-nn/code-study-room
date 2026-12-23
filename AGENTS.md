@@ -52,7 +52,8 @@ The assembled browser suite must exercise solo practice in two languages, code a
 ## Product contracts
 
 - **Units and execution.** Seed at least two beginner units with meaningful problems and test cases, including edge cases. In docs/units/ store versioned problem IDs, concept, invariant, public examples, private tests, common-bug signatures and graduated hints. Test that each fixture maps to a real invariant. Serve only a public projection. Let users choose from the runner's tested language allowlist, initially at least two languages. Bundle Monaco and its workers for the browser. Retain separate drafts per room, problem, participant and language.
-- **Rooms.** Support solo, create, join by short expiring code and QR for the same public join URL with manual fallback. Never embed owner credentials in links. Show a green dot immediately left of a labeled active count plus a visible list of active names, including the owner. Derive both from one versioned server roster keyed by participant ID. Handle duplicate names, tabs, join, leave, timeout, reconnect and stale events. Mark stale presence visibly.
+- **Rooms.** Support solo, create, join by short expiring code and QR for the same public join URL with manual fallback. Never embed owner credentials in links. Show a green dot immediately left of a labeled active count plus a visible list of active names, including the owner. Above three active people, show the first three and a More (N) disclosure for the rest. People who are reconnecting stay visible and are never part of N. Derive both from one versioned server roster keyed by participant ID. Handle duplicate names, tabs, join, leave, timeout, reconnect and stale events. Mark stale presence visibly.
+- **Removal.** Only the authenticated host of a live room removes participants, by their public roster ID. The server cancels the membership and its way back before it closes that person's connections, tells them privately, and sends everyone else a new roster. It never touches the round, timer, drafts, languages or earlier submissions of anyone. It is not a ban: joining again with the code creates a new membership. The dialog stays open across removals and never opens or closes with the participant list.
 - **Protocol.** Freeze event names, payload schemas, role checks, acknowledgments, error codes, heartbeat interval, timeout, backoff with jitter, rejoin, revision ordering, room expiry and retention. Use server-issued identity, room-scoped authorization on every operation, origin checks, secure transport in production, payload validation and rate limits. Keep tokens, source and private tests out of logs. Treat code and output as untrusted text.
 - **Submit.** Bind requests to room, round, participant and unique submission ID. Allow individual submission. Owner-only force-submit starts one server round for all eligible participants. Request each connected editor's current buffer immediately, including unsaved changes. Acknowledge, deduplicate retries and freeze one snapshot per participant per round. Preserve prior individual submissions. On deadline explicitly mark missing responses or clearly identify a last acknowledged draft with its revision and age. Never claim an offline buffer is current. Document retry and late-join policy. Show pending, submitted and unavailable states without scores.
 - **Execution boundary.** Use a server-side adapter for a hosted sandbox such as Judge0 or a compatible API. Never run student code on the app host. Keep credentials server-side. Enforce CPU, memory, wall-time, output, network and request limits through the provider and gateway. Normalize compiler, runtime, timeout, test and provider errors. Never confuse infrastructure failures with learning difficulties.
@@ -67,23 +68,26 @@ Agent 3 must put the following block in client/src/styles/theme.css verbatim bef
 :root {
   --surface: #FFFFFF;
   --surface-muted: #F5F8FA;
-  --surface-selected: #E3F6FE;
+  --surface-selected: #EAF4FF;
   --ink: #102033;
   --ink-muted: #526478;
   --line: #DCE5EB;
   --control-line: #697D90;
-  --capri: #00BFFF;
-  --capri-hover: #00B1ED;
-  --capri-pressed: #00A4DC;
-  --on-capri: var(--ink);
-  --link: #006485;
-  --focus: var(--link);
+  --accent: #007AFF;
+  --primary: #0071E3;
+  --primary-hover: #0066CC;
+  --primary-pressed: #005BB8;
+  --on-primary: #FFFFFF;
+  --link: #0066CC;
+  --focus: var(--primary);
   --presence: #007A4B;
   --success: var(--presence);
   --issue: #A13C27;
+  --danger: #AF3337;
+  --danger-hover: #90292C;
   --diff-add: #E4F6EE;
   --diff-remove: #FCEDE8;
-  --scrim: rgb(16 32 51 / 28%);
+  --scrim: rgb(16 32 51 / 40%);
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --caption: 500 0.8125rem/1.4 var(--sans);
@@ -91,6 +95,9 @@ Agent 3 must put the following block in client/src/styles/theme.css verbatim bef
   --label: 600 0.9375rem/1.4 var(--sans);
   --section: 600 1.25rem/1.3 var(--sans);
   --title: 700 2rem/1.15 var(--sans);
+  --display: 700 clamp(3rem, 8vw, 7rem)/1 var(--sans);
+  --lead: 400 clamp(1.25rem, 2.75vw, 2.5rem)/1.3 var(--sans);
+  --tight: -0.03em;
   --code: 400 0.9375rem/1.6 var(--mono);
   --s0: 0;
   --s1: 4px;
@@ -104,14 +111,16 @@ Agent 3 must put the following block in client/src/styles/theme.css verbatim bef
   --s12: 48px;
   --s16: 64px;
   --radius-field: 12px;
-  --radius-panel: 18px;
+  --radius-panel: 22px;
   --radius-pill: 999px;
   --hairline: 1px;
   --ring: 2px;
   --hit: 44px;
   --rail: 18rem;
+  --sidebar: 23rem;
   --measure: 68ch;
   --lift: 0 3px 10px rgb(16 32 51 / 12%);
+  --float: 0 20px 70px rgb(16 32 51 / 20%);
   --quick: 120ms;
   --settle: 180ms;
   --ease: cubic-bezier(.2, .7, .2, 1);
@@ -120,7 +129,7 @@ Agent 3 must put the following block in client/src/styles/theme.css verbatim bef
 ```
 
 - No extra authored colors, fonts, spacing, radii, shadows or timing literals in components, inline styles, SVGs or utility classes. Allow currentColor, transparent, inheritance, zero, intrinsic sizing, fluid layout math, measured geometry and structural breakpoints at 48rem and 72rem. Allow native forced colors and third-party geometry. Map Monaco theme, syntax, diff and font options from the resolved tokens through one adapter. No hard-coded second palette. If Tailwind v4 is already used, reset defaults with `@theme { --*: initial; }` and map only approved tokens via `@theme inline`. Ban arbitrary-value utilities. Enforce through lint plus a token parity test.
-- White canvas, restrained cool secondary surfaces, generous spacing, hairline separators. No purple gradients, glass effects, Inter defaults, dashboard card grids, oversized marketing hero, decorative blobs, floating badges or ornamental shadows. Prioritize actual work and readable instructions.
-- Primary buttons use Capri with dark ink, pill radius, minimum 44px target and a distinguishable edge. Shift to hover color and lift on hover, pressed color and scale on active. Soft secondary buttons, visible keyboard focus with offset, labeled icons, disabled and busy states, reduced-motion support. Use dark links on white and visible non-color cues. Require WCAG AA text contrast and 3:1 meaningful controls. Hairlines are decorative only.
-- Lobby leads with unit choice, solo, create and join. Workspace reserves the largest pane for code, a compact action bar for run/submit, and a visible roster rail. Keep feedback next to the relevant evidence. Preserve the editor and focus when panes resize. On narrow screens stack or disclose secondary panes, keep presence readable, and prevent page-level horizontal scrolling. QR modal traps then restores focus, supports Escape and offers a copyable link.
+- White canvas, restrained cool secondary surfaces, generous spacing, hairline separators, monochrome line icons from `client/src/Icon.jsx`. No illustration, purple gradients, glass effects, Inter defaults, dashboard card grids, decorative blobs, floating badges or ornamental shadows. Only dialogs float. Prioritize actual work and readable instructions.
+- Primary buttons use `--primary` with white text, the field radius and a minimum 44px target. Shift to the hover color and lift on hover, pressed color and scale on active. `--accent` is for active marks only, never for text. `--danger` with white text is only for confirming a removal. The compact Remove launcher is a soft red pill. Secondary buttons are white with a visible edge. Keep visible keyboard focus with offset, labeled icons, disabled and busy states, reduced-motion support and non-color cues. Require WCAG AA text contrast and 3:1 meaningful controls. Hairlines are decorative only.
+- The lobby is a split layout: the project title and “Let’s get started.” on the left, a compact picker on the right, and Join with code in the header. The workspace has two columns and no right rail. The sidebar holds participants above the question, with Difficulty & room settings pinned at its bottom. The editor fills the rest, with output, Run and Submit anchored below it. Output and feedback open in a drawer above that bar, so nothing empty stays on screen. Preserve the editor and focus when panes resize. On narrow screens the question stacks above the editor, participants open from the count in the header, and the page never scrolls sideways. Dialogs trap then restore focus and support Escape. The QR dialog offers a copyable link.
 - Prove the design on lobby, editor, long-name roster, all feedback levels, peer diff, modal, loading, empty, offline, error and success states. Check 390, 768 and 1440px widths, 200% zoom, keyboard navigation and reduced motion. Check clipping, overflow, hover, press, contrast, focus and stale status. Use browser checks when available. The user supplies screenshots for follow-up fixes. Never require screenshots to start.

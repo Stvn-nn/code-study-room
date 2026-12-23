@@ -20,15 +20,18 @@
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
   --color-control-line: var(--control-line);
-  --color-capri: var(--capri);
-  --color-capri-hover: var(--capri-hover);
-  --color-capri-pressed: var(--capri-pressed);
-  --color-on-capri: var(--on-capri);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-on-primary: var(--on-primary);
   --color-link: var(--link);
   --color-focus: var(--focus);
   --color-presence: var(--presence);
   --color-success: var(--success);
   --color-issue: var(--issue);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
   --color-diff-add: var(--diff-add);
   --color-diff-remove: var(--diff-remove);
   --color-scrim: var(--scrim);
@@ -49,11 +52,13 @@
   --spacing-16: var(--s16);
   --spacing-hit: var(--hit);
   --spacing-rail: var(--rail);
+  --spacing-sidebar: var(--sidebar);
   --container-measure: var(--measure);
   --radius-field: var(--radius-field);
   --radius-panel: var(--radius-panel);
   --radius-pill: var(--radius-pill);
   --shadow-lift: var(--lift);
+  --shadow-float: var(--float);
   --ease-settle: var(--ease);
   --default-transition-duration: var(--quick);
   --default-transition-timing-function: var(--ease);
@@ -67,6 +72,8 @@
 @utility type-label { font: var(--label); }
 @utility type-section { font: var(--section); }
 @utility type-title { font: var(--title); }
+@utility type-display { font: var(--display); letter-spacing: var(--tight); }
+@utility type-lead { font: var(--lead); }
 @utility type-code { font: var(--code); }
 @utility duration-quick { transition-duration: var(--quick); }
 @utility duration-settle { transition-duration: var(--settle); }
@@ -80,14 +87,42 @@
 @layer components {
   .csr-page { min-height: 100dvh; display: flex; flex-direction: column; }
   .csr-header {
-    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3);
-    padding: var(--s3) var(--s5); border-bottom: var(--hairline) solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4);
+    min-height: var(--s16); padding: var(--s2) var(--s5); border-bottom: var(--hairline) solid var(--line);
   }
-  .csr-main { flex: 1; min-width: 0; width: 100%; padding: var(--s5); }
-  .csr-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); align-items: start; }
+  .csr-mark { color: var(--accent); }
+  .csr-mark > .csr-icon { inline-size: var(--s8); block-size: var(--s8); }
+  .csr-header-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+  .csr-divided { padding-inline-start: var(--s4); border-inline-start: var(--hairline) solid var(--line); }
+  .csr-icon { flex: none; inline-size: var(--s5); block-size: var(--s5); }
+  .csr-main { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; }
+  .csr-main:focus { outline: none; }
+  .csr-news { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5) var(--s0); }
+  .csr-news:not(:has(*)) { display: none; }
+
+  /* The room: one column on small screens, a sidebar and the editor from 48rem. */
+  .csr-room { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
   .csr-room > * { min-width: 0; }
-  @media (min-width: 72rem) {
-    .csr-room { grid-template-columns: minmax(0, 1fr) var(--rail); }
-    .csr-rail { border-left: var(--hairline) solid var(--line); padding-left: var(--s6); }
+  .csr-sidebar { display: flex; flex-direction: column; background: var(--surface-muted); }
+  .csr-people, .csr-question { padding: var(--s5); }
+  .csr-people { border-bottom: var(--hairline) solid var(--line); }
+  .csr-sidebar-foot { padding: var(--s2); border-top: var(--hairline) solid var(--line); }
+  @media (width < 48rem) {
+    .csr-people:not([data-open="true"]) { display: none; }
+  }
+  @media (min-width: 48rem) {
+    /* The page itself never scrolls here. The question, the names and the editor do. */
+    .csr-page[data-view="room"] { height: 100dvh; min-height: 0; }
+    .csr-page[data-view="room"] .csr-main { min-height: 0; }
+    .csr-room {
+      align-content: stretch; grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: clamp(calc(var(--sidebar) * .75), 24%, var(--sidebar)) minmax(0, 1fr);
+    }
+    .csr-room[data-expanded="true"] { grid-template-columns: minmax(0, 1fr); }
+    .csr-room[data-expanded="true"] > .csr-sidebar { display: none; }
+    .csr-sidebar { min-height: 0; border-inline-end: var(--hairline) solid var(--line); }
+    .csr-people { flex: none; }
+    .csr-question { flex: 1; min-height: 0; overflow: auto; }
+    .csr-header [data-people-toggle]:not([data-always="true"]) { display: none; }
   }
 }
