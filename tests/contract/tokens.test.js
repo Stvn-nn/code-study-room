@@ -5,7 +5,7 @@ import { findViolations, tokenBlock } from '../../scripts/check-tokens.mjs';
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
 test('fixture tokens equal the approved block, and the kit keeps its original one', () => {
-  const approved = tokenBlock(read('AGENTS.md'));
+  const approved = tokenBlock(read('docs/design.md'));
   expect(approved).toContain('--primary: #0071E3;');
   expect(tokenBlock(read('tests/fixtures/modules/styles/theme.css'))).toBe(approved);
   // The kit is a read-only reference, so its palette is pinned to a frozen copy instead.
@@ -15,7 +15,7 @@ test('fixture tokens equal the approved block, and the kit keeps its original on
 });
 test('every color token is mapped for utilities', () => {
   const css = read('client/src/index.css');
-  for (const [, name] of tokenBlock(read('AGENTS.md')).matchAll(/--([\w-]+): (?:#|rgb|var\(--(?:ink|link|presence|primary)\))/g)) {
+  for (const [, name] of tokenBlock(read('docs/design.md')).matchAll(/--([\w-]+): (?:#|rgb|var\(--(?:ink|link|presence|primary)\))/g)) {
     expect(css).toContain(`--color-${name}: var(--${name});`);
   }
   expect(css).toMatch(/--\*: initial/);

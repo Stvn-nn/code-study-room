@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { applyMonacoTheme, baseEditorOptions, buildTheme, editorFont, parseFont, THEME_NAME, toHex } from './monacoTheme.js';
 
 // The approved token block is the source of every expected value here.
-const approved = readFileSync(path.resolve(process.cwd(), 'AGENTS.md'), 'utf8').replace(/\r\n/g, '\n')
+const approved = readFileSync(path.resolve(process.cwd(), 'docs/design.md'), 'utf8').replace(/\r\n/g, '\n')
   .match(/^:root \{\n[\s\S]*?^\}/m)[0];
 const token = (name) => approved.match(new RegExp(`--${name}: ([^;]+);`))[1];
 

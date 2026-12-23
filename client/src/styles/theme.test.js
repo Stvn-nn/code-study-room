@@ -27,8 +27,8 @@ const contrast = (a, b) => {
 };
 
 describe('closed tokens', () => {
-  test('the token block equals the one in AGENTS.md', () => {
-    expect(block).toBe(tokenBlock(read('../../../AGENTS.md')));
+  test('the token block equals the one in docs/design.md', () => {
+    expect(block).toBe(tokenBlock(read('../../../docs/design.md')));
   });
   test('the token block is outside every layer and there are no Tailwind directives', () => {
     expect(theme.indexOf(':root {')).toBeLessThan(theme.indexOf('@layer'));

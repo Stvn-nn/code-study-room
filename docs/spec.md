@@ -39,7 +39,7 @@ Status is one of: verified, verified with fixtures, blocked. Evidence names the 
 <!-- evidence:start -->
 | # | Requirement | Owner | Acceptance test | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Closed tokens match AGENTS.md and nothing else is authored | Features | `tests/contract/tokens.test.js`, `npm run lint` | verified |
+| 1 | Closed tokens match [design.md](design.md) and nothing else is authored | Features | `tests/contract/tokens.test.js`, `npm run lint` | verified |
 | 2 | 33 units, 132 distinct judged exercises, known bugs mapped to invariants | Orchestrator | `npm run units:check`, `tests/contract/content.test.js` | verified |
 | 3 | Only the public projection of an exercise leaves the server | Backend | `shared/test/units.test.js`, `server/src/index.test.js` | verified |
 | 4 | Solo practice in two languages | All | `tests/e2e/solo.spec.js` | verified with fixtures: Python and JavaScript ran through the fake sandbox |

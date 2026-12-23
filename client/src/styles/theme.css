@@ -1,4 +1,4 @@
-/* The closed token set from AGENTS.md, verbatim, followed by the shared csr-* classes.
+/* The closed token set from docs/design.md, verbatim, followed by the shared csr-* classes.
    Plain CSS only. Tailwind wiring lives in client/src/index.css. */
 :root {
   --surface: #FFFFFF;

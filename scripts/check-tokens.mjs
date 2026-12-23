@@ -63,10 +63,10 @@ async function* walk(directory) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [];
-  const approved = tokenBlock(await readFile(path.join(root, 'AGENTS.md'), 'utf8'));
+  const approved = tokenBlock(await readFile(path.join(root, 'docs/design.md'), 'utf8'));
   const themes = ['client/src/styles/theme.css', 'tests/fixtures/modules/styles/theme.css'].filter((f) => existsSync(path.join(root, f)));
   for (const theme of themes) {
-    if (tokenBlock(await readFile(path.join(root, theme), 'utf8')) !== approved) problems.push(`${theme}: tokens differ from AGENTS.md`);
+    if (tokenBlock(await readFile(path.join(root, theme), 'utf8')) !== approved) problems.push(`${theme}: tokens differ from docs/design.md`);
   }
   let count = 0;
   for await (const file of walk(path.join(root, 'client/src'))) {
