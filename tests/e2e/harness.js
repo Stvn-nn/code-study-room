@@ -7,7 +7,7 @@ import { expect, test as base } from '@playwright/test';
 import WebSocket from 'ws';
 import { createApp } from '../../server/src/index.js';
 import { startFakeJudge0 } from '../fakes/judge0.mjs';
-import { findPython, root } from '../../scripts/python.mjs';
+import { root } from '../../scripts/python.mjs';
 
 export { expect };
 export const SHOTS = path.join(root, '.verify', 'shots');
@@ -32,7 +32,7 @@ async function startApp({ timings = {}, env = {} } = {}) {
   const logs = [];
   const keep = (...parts) => logs.push(parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' '));
   const app = createApp({
-    env: { NODE_ENV: 'test', PUBLIC_ORIGIN: url, STUDY_PYTHON: findPython(), UPLOADS_ENABLED: 'true', ...judge.env, ...env },
+    env: { NODE_ENV: 'test', PUBLIC_ORIGIN: url, ...judge.env, ...env },
     timings: { ...FAST, ...timings }, limits: ROOMY, clientDir,
     logger: { info: keep, warn: keep, error: keep, debug: keep },
   });

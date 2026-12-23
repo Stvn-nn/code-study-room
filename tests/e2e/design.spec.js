@@ -234,3 +234,24 @@ test('the editor keeps its text, undo history and place while everything around 
   const sent = owner.sent.filter((m) => m.payload?.source).at(-1);
   expect(sent.payload.source).toContain('x80 = 80');
 });
+
+test('menus open under their box with logos, fit on a phone and work from the keyboard', async ({ person }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { page } = await person({ viewport });
+    const language = page.getByRole('combobox', { name: 'Language', exact: true });
+    await language.focus();
+    await page.keyboard.press('Enter');
+    const option = language.getByRole('option', { name: /^Java\b(?!Script)/ });
+    await expect(option).toBeVisible();
+    const logo = await option.evaluate((e) => getComputedStyle(e, '::before').backgroundImage);
+    expect(logo).toMatch(/java\.svg/);
+    const [box, first, last] = await Promise.all([language, language.getByRole('option').first(), option].map((l) => l.boundingBox()));
+    expect(first.y >= box.y + box.height || last.y + last.height <= box.y, 'the menu does not cover its box').toBe(true);
+    expect(first.x).toBeGreaterThanOrEqual(0);
+    expect(first.x + first.width).toBeLessThanOrEqual(viewport.width);
+    await page.keyboard.type('Rust');
+    await page.keyboard.press('Enter');
+    await expect(language).toHaveValue('Rust');
+    await expect(language).toBeFocused();
+  }
+});
