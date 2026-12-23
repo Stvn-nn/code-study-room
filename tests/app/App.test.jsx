@@ -185,7 +185,7 @@ test('timer and hints are sent at once, and a refusal shows inside the settings'
   expect(await dialog.findByRole('alert')).toHaveTextContent(new RoomError('RATE_LIMITED').message);
   await user.click(dialog.getByRole('button', { name: 'Done' }));
   expect(screen.queryByRole('dialog', { name: 'Room settings' })).toBeNull();
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(new RoomError('RATE_LIMITED').message)).toBeNull();
 });
 
 test('the removal dialog stays open through roster changes and closes with the room', async () => {

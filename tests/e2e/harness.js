@@ -147,7 +147,7 @@ export async function closeSettings(page) {
 export const host = (page) => page.getByRole('region', { name: 'Host controls' });
 export const people = (page) => page.getByRole('region', { name: 'Participants' });
 export const names = (page) => people(page).getByRole('list', { name: 'Participant names' }).getByRole('listitem');
-export const feedback = (page) => page.getByRole('region', { name: 'Feedback' });
+export const feedback = (page) => page.getByRole('region', { name: 'Feedback', exact: true });
 export const compare = (page) => page.getByRole('region', { name: 'Compare approaches' });
 export const openCompare = (page) => page.getByRole('tab', { name: /^Compare/ }).click();
 export const removal = (page) => page.getByRole('dialog', { name: 'Remove participants' });
