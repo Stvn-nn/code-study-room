@@ -1,4 +1,4 @@
-// Monaco with only what the six practice languages and plain text need, bundled by Vite.
+// Monaco with only what the practice languages and plain text need, bundled by Vite.
 // Loaded on demand through monacoLoader.js so the lobby stays light. No CDN.
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 import EditorWorker from './monacoWorker.js?worker';

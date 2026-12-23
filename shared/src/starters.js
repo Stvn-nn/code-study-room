@@ -14,6 +14,9 @@ export const RESERVED_FIELD_NAMES = [
   'line', 'input', 'in', 'numbers', 'row', 'part', 'parts', 'args', 'main', 'count', 'list', 'string', 'int', 'long',
   'char', 'float', 'double', 'short', 'class', 'new', 'max', 'min', 'sum', 'map', 'set', 'next', 'end', 'left', 'right',
   'vector', 'string', 'object', 'params', 'ref', 'out', 'base', 'event', 'lock', 'checked', 'fixed', 'index', 'y',
+  // Also taken in TypeScript, Go, Ruby, PHP, Kotlin, Swift or Rust.
+  'func', 'type', 'var', 'let', 'const', 'fn', 'match', 'mod', 'use', 'val', 'fun', 'when', 'then', 'range', 'self', 'nil', 'do',
+  'def', 'loop', 'impl', 'trait', 'enum', 'struct', 'where', 'case', 'super', 'err', 'gets', 'puts', 'len', 'fmt', 'io',
   'time', 'swap', 'move', 'plus', 'minus', 'data', 'size', 'empty', 'begin', 'find', 'sort', 'queue', 'stack', 'array',
 ];
 
@@ -144,7 +147,131 @@ function csharp(fields) {
   ].join('\n');
 }
 
-const BUILDERS = { Python: python, Java: java, 'C++': cpp, C: c, JavaScript: javascript, 'C#': csharp };
+function typescript(fields) {
+  const read = {
+    int: (n) => `const ${n}: number = Number(input.shift());`,
+    ints: (n) => `const ${n}: number[] = (input.shift() ?? "").split(" ").filter(Boolean).map(Number);`,
+    line: (n) => `const ${n}: string = input.shift() ?? "";`,
+    lines: (n) => `const ${n}: string[] = input;`,
+    rows: (n) => `const ${n}: number[][] = input.map((row) => row.split(" ").filter(Boolean).map(Number));`,
+  };
+  return [
+    'import { readFileSync } from "node:fs";', '',
+    'const input: string[] = readFileSync(0, "utf8").split(/\\r?\\n/);',
+    'if (input[input.length - 1] === "") input.pop();',
+    ...fields.map((f) => read[f.type](f.name)), '', `// ${TODO}`, '',
+  ].join('\n');
+}
+
+function go(fields) {
+  const has = (...types) => fields.some((f) => types.includes(f.type));
+  const read = {
+    int: (n) => [`${n}, _ := strconv.Atoi(strings.TrimSpace(readLine()))`],
+    ints: (n) => [`${n} := numbers(readLine())`],
+    line: (n) => [`${n} := readLine()`],
+    lines: (n) => [`${n} := readLines()`],
+    rows: (n) => [`${n} := [][]int{}`, 'for _, row := range readLines() {', `\t${n} = append(${n}, numbers(row))`, '}'],
+  };
+  const imports = [
+    ...(fields.length ? ['bufio'] : []), 'fmt', ...(fields.length ? ['os'] : []), ...(has('int', 'ints', 'rows') ? ['strconv'] : []),
+    ...(fields.length ? ['strings'] : []),
+  ];
+  const helpers = [
+    ...(fields.length ? ['var in = bufio.NewReader(os.Stdin)', ''] : []),
+    ...(has('int', 'ints', 'line') ? [
+      'func readLine() string {', "\tline, _ := in.ReadString('\\n')", '\treturn strings.TrimRight(line, "\\r\\n")', '}', '',
+    ] : []),
+    ...(has('lines', 'rows') ? [
+      'func readLines() []string {', '\tall := []string{}', '\tfor {', "\t\tline, err := in.ReadString('\\n')", '\t\tif line != "" {',
+      '\t\t\tall = append(all, strings.TrimRight(line, "\\r\\n"))', '\t\t}', '\t\tif err != nil {', '\t\t\treturn all', '\t\t}', '\t}', '}', '',
+    ] : []),
+    ...(has('ints', 'rows') ? [
+      'func numbers(line string) []int {', '\tall := []int{}', '\tfor _, part := range strings.Fields(line) {',
+      '\t\tvalue, _ := strconv.Atoi(part)', '\t\tall = append(all, value)', '\t}', '\treturn all', '}', '',
+    ] : []),
+  ];
+  return [
+    'package main', '', 'import (', ...imports.map((name) => `\t"${name}"`), ')', '', ...helpers, 'func main() {',
+    ...fields.flatMap((f) => read[f.type](f.name)).map((l) => `\t${l}`), '', `\t// ${TODO}`, '\tfmt.Println()', '}', '',
+  ].join('\n');
+}
+
+function ruby(fields) {
+  const read = {
+    int: (n) => `${n} = gets.to_i`,
+    ints: (n) => `${n} = gets.to_s.split.map(&:to_i)`,
+    line: (n) => `${n} = gets.to_s.chomp`,
+    lines: (n) => `${n} = $stdin.readlines(chomp: true)`,
+    rows: (n) => `${n} = $stdin.readlines.map { |row| row.split.map(&:to_i) }`,
+  };
+  return [...fields.map((f) => read[f.type](f.name)), '', `# ${TODO}`, ''].join('\n');
+}
+
+function php(fields) {
+  const read = {
+    int: (n) => [`$${n} = (int) fgets(STDIN);`],
+    ints: (n) => [`$${n} = numbers((string) fgets(STDIN));`],
+    line: (n) => [`$${n} = rtrim((string) fgets(STDIN), "\\r\\n");`],
+    lines: (n) => [`$${n} = [];`, `while (($row = fgets(STDIN)) !== false) $${n}[] = rtrim($row, "\\r\\n");`],
+    rows: (n) => [`$${n} = [];`, `while (($row = fgets(STDIN)) !== false) $${n}[] = numbers($row);`],
+  };
+  const helper = fields.some((f) => f.type === 'ints' || f.type === 'rows') ? [
+    'function numbers(string $line): array {', "    return array_map('intval', preg_split('/\\s+/', $line, -1, PREG_SPLIT_NO_EMPTY));", '}', '',
+  ] : [];
+  return ['<?php', ...helper, ...fields.flatMap((f) => read[f.type](f.name)), '', `// ${TODO}`, ''].join('\n');
+}
+
+function kotlin(fields) {
+  const read = {
+    int: (n) => `val ${n} = readln().trim().toLong()`,
+    ints: (n) => `val ${n} = numbers(readLine() ?: "")`,
+    line: (n) => `val ${n} = readLine() ?: ""`,
+    lines: (n) => `val ${n} = generateSequence(::readLine).toList()`,
+    rows: (n) => `val ${n} = generateSequence(::readLine).map { numbers(it) }.toList()`,
+  };
+  const helper = fields.some((f) => f.type === 'ints' || f.type === 'rows') ? [
+    'fun numbers(line: String): List<Long> = line.split(" ").filter { it.isNotBlank() }.map { it.trim().toLong() }', '',
+  ] : [];
+  return [...helper, 'fun main() {', ...fields.map((f) => `    ${read[f.type](f.name)}`), '', `    // ${TODO}`, '}', ''].join('\n');
+}
+
+function swift(fields) {
+  const read = {
+    int: (n) => [`let ${n} = Int(readLine() ?? "") ?? 0`],
+    ints: (n) => [`let ${n} = numbers(readLine() ?? "")`],
+    line: (n) => [`let ${n} = readLine() ?? ""`],
+    lines: (n) => [`var ${n}: [String] = []`, `while let row = readLine() { ${n}.append(row) }`],
+    rows: (n) => [`var ${n}: [[Int]] = []`, `while let row = readLine() { ${n}.append(numbers(row)) }`],
+  };
+  const helper = fields.some((f) => f.type === 'ints' || f.type === 'rows') ? [
+    'func numbers(_ line: String) -> [Int] {', '    return line.split(separator: " ").compactMap { Int($0) }', '}', '',
+  ] : [];
+  return [...helper, ...fields.flatMap((f) => read[f.type](f.name)), '', `// ${TODO}`, ''].join('\n');
+}
+
+function rust(fields) {
+  const read = {
+    int: (n) => `let ${n}: i64 = input.next().unwrap().trim().parse().unwrap();`,
+    ints: (n) => `let ${n}: Vec<i64> = numbers(&input.next().unwrap_or_default());`,
+    line: (n) => `let ${n}: String = input.next().unwrap_or_default();`,
+    lines: (n) => `let ${n}: Vec<String> = input.collect();`,
+    rows: (n) => `let ${n}: Vec<Vec<i64>> = input.map(|row| numbers(&row)).collect();`,
+  };
+  const helper = fields.some((f) => f.type === 'ints' || f.type === 'rows') ? [
+    'fn numbers(line: &str) -> Vec<i64> {', '    line.split_whitespace().map(|part| part.parse().unwrap()).collect()', '}', '',
+  ] : [];
+  const mutable = fields.some((f) => f.type !== 'lines' && f.type !== 'rows') ? 'mut ' : '';
+  return [
+    ...(fields.length ? ['use std::io::{self, BufRead};', ''] : []), ...helper, 'fn main() {',
+    ...(fields.length ? [`    let ${mutable}input = io::stdin().lock().lines().map(|line| line.unwrap());`] : []),
+    ...fields.map((f) => `    ${read[f.type](f.name)}`), '', `    // ${TODO}`, '}', '',
+  ].join('\n');
+}
+
+const BUILDERS = {
+  Python: python, JavaScript: javascript, Java: java, 'C++': cpp, C: c, 'C#': csharp,
+  TypeScript: typescript, Go: go, Ruby: ruby, PHP: php, Kotlin: kotlin, Swift: swift, Rust: rust,
+};
 
 export function buildStarter(language, fields) {
   if (!Object.hasOwn(BUILDERS, language)) throw new Error(`No starter for ${language}`);

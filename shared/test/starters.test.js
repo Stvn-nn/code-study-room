@@ -17,7 +17,7 @@ describe.each(FIELD_TYPES)('%s input', (type) => {
   const fields = [{ name: 'value', type }];
   test('is read by the Python starter', () => expect(python(buildStarter('Python', fields), input[type])).toEqual(value[type]));
   test('is read by the JavaScript starter', () => expect(node(buildStarter('JavaScript', fields), input[type])).toEqual(value[type]));
-  test('has a starter in all six languages', () => {
+  test('has a starter in every language', () => {
     for (const language of LANGUAGES) expect(buildStarter(language, fields)).toContain('Write your solution here');
   });
 });
@@ -30,5 +30,5 @@ test('rejects reserved names, unknown types and a rest field before the end', ()
   expect(() => buildStarter('C', [{ name: 'line', type: 'int' }])).toThrow(/reserved/);
   expect(() => buildStarter('C', [{ name: 'n', type: 'float' }])).toThrow(/Unknown field/);
   expect(() => buildStarter('C', [{ name: 'a', type: 'lines' }, { name: 'b', type: 'int' }])).toThrow(/last field/);
-  expect(() => buildStarter('Ruby', [{ name: 'n', type: 'int' }])).toThrow(/No starter/);
+  expect(() => buildStarter('Perl', [{ name: 'n', type: 'int' }])).toThrow(/No starter/);
 });

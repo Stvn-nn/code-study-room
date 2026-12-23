@@ -1,7 +1,7 @@
 // Decides whether a generated question may be offered as a checked exercise. Every check must pass.
 // A check that cannot run counts as failed. Reference programs only ever run in the hosted sandbox.
 import {
-  buildStarter, LANGUAGES, LIMITS, normalizeOutput, RoomError,
+  buildStarter, LANGUAGES, LIMITS, normalizeOutput, RoomError, SANDBOX_LANGUAGES,
 } from '@codestudy/shared';
 import { solutionStart } from './conceptExtractor.js';
 
@@ -22,7 +22,7 @@ export function shapeProblem(candidate, level) {
     || !text(c.inputDescription, 500) || !text(c.outputDescription, 500)) return 'The question is incomplete.';
   if (!between(c.examples, BOUNDS.examples) || !c.examples.every(caseShape)) return 'It has no usable example.';
   if (!between(c.tests, BOUNDS.tests) || !c.tests.every((t) => caseShape(t) && typeof t.boundary === 'boolean')) return 'It has too few test cases.';
-  if (!between(c.references, [1, LANGUAGES.length]) || !c.references.every((r) => LANGUAGES.includes(r?.language) && text(r.source, BOUNDS.source))) return 'It has no reference program.';
+  if (!between(c.references, [1, SANDBOX_LANGUAGES.length]) || !c.references.every((r) => SANDBOX_LANGUAGES.includes(r?.language) && text(r.source, BOUNDS.source))) return 'It has no reference program.';
   return null;
 }
 

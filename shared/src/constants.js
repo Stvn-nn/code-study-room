@@ -6,7 +6,12 @@ export const CLOSE_CODES = Object.freeze({ removed: 4001 });
 
 export const COURSES = ['Programming Fundamentals', 'Data Structures', 'Algorithms'];
 export const LEVELS = ['Foundation', 'Practice', 'Application', 'Challenge'];
-export const LANGUAGES = ['Python', 'Java', 'C++', 'C', 'JavaScript', 'C#'];
+// Everything people can type in, submit and compare.
+export const LANGUAGES = [
+  'Python', 'JavaScript', 'Java', 'C++', 'C', 'C#', 'TypeScript', 'Go', 'Ruby', 'PHP', 'Kotlin', 'Swift', 'Rust',
+];
+// Languages a hosted sandbox can run. The others are for writing and comparing only.
+export const SANDBOX_LANGUAGES = ['Python', 'JavaScript', 'Java', 'C++', 'C', 'C#'];
 // Languages the learner's own browser can run. The others need a hosted sandbox.
 export const BROWSER_LANGUAGES = ['Python', 'JavaScript'];
 // The editor language used only for code tracing answers. It never reaches the sandbox.

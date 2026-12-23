@@ -2,7 +2,7 @@
 // or in the learner's own browser. Learner code never runs on this computer. Expected outputs are compared
 // on this server and are never sent to either.
 import { setTimeout as delay } from 'node:timers/promises';
-import { LANGUAGES, LIMITS, RoomError, SANDBOX_LIMITS } from '@codestudy/shared';
+import { SANDBOX_LANGUAGES, LIMITS, RoomError, SANDBOX_LIMITS } from '@codestudy/shared';
 import { readJson, serviceUrl } from './http.js';
 
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
@@ -43,7 +43,7 @@ export function readRunnerConfig(env) {
   }
   const languageIds = new Map();
   for (const [language, id] of Object.entries(parseObject(env.JUDGE0_LANGUAGE_IDS, 'JUDGE0_LANGUAGE_IDS'))) {
-    if (!LANGUAGES.includes(language)) throw new Error('JUDGE0_LANGUAGE_IDS names a language this app does not offer.');
+    if (!SANDBOX_LANGUAGES.includes(language)) throw new Error('JUDGE0_LANGUAGE_IDS names a language this app does not offer.');
     if (!Number.isInteger(id) || id < 1) throw new Error('JUDGE0_LANGUAGE_IDS needs a positive whole number for each language.');
     languageIds.set(language, id);
   }
@@ -235,7 +235,7 @@ export function createCodeRunner({ env = {}, fetchImpl = fetch, logger = { warn(
 
   return {
     configured: Boolean(config),
-    languages: config ? LANGUAGES.filter((l) => config.languageIds.has(l)) : [],
+    languages: config ? SANDBOX_LANGUAGES.filter((l) => config.languageIds.has(l)) : [],
     /**
      * Run one program once per input. Throws a RoomError at once when the job cannot be accepted.
      * The promise never rejects. It gives { status: 'ok', cases }, 'compile_error' or 'provider_error'.

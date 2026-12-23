@@ -1,6 +1,6 @@
 // Optional calls to the Claude API, only after the host agrees to share one question. The question is
 // untrusted data. A separate second request reviews every result, and anything unclear is discarded.
-import { FIELD_TYPES, LANGUAGES, LEVELS, RoomError } from '@codestudy/shared';
+import { FIELD_TYPES, SANDBOX_LANGUAGES, LEVELS, RoomError } from '@codestudy/shared';
 import { readJson } from '../http.js';
 
 const ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -22,7 +22,7 @@ const VARIANTS = object({
     fields: list(object({ name: STRING, type: { type: 'string', enum: FIELD_TYPES } })), hint: STRING,
     examples: list(object({ input: STRING, output: STRING })),
     tests: list(object({ input: STRING, output: STRING, boundary: FLAG })),
-    references: list(object({ language: { type: 'string', enum: LANGUAGES }, source: STRING })),
+    references: list(object({ language: { type: 'string', enum: SANDBOX_LANGUAGES }, source: STRING })),
   })),
 });
 const VARIANTS_AUDIT = object({ reviews: list(object({ level: { type: 'string', enum: LEVELS }, approved: FLAG, issues: list(STRING) })) });

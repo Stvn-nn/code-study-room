@@ -9,6 +9,13 @@ const definition = vi.hoisted(() => (name) => ({ conf: { name }, language: { nam
 vi.mock('monaco-editor/languages/definitions/cpp/cpp.js', () => definition('cpp'));
 vi.mock('monaco-editor/languages/definitions/csharp/csharp.js', () => definition('csharp'));
 vi.mock('monaco-editor/languages/definitions/java/java.js', () => definition('java'));
+vi.mock('monaco-editor/languages/definitions/go/go.js', () => definition('go'));
+vi.mock('monaco-editor/languages/definitions/kotlin/kotlin.js', () => definition('kotlin'));
+vi.mock('monaco-editor/languages/definitions/php/php.js', () => definition('php'));
+vi.mock('monaco-editor/languages/definitions/ruby/ruby.js', () => definition('ruby'));
+vi.mock('monaco-editor/languages/definitions/rust/rust.js', () => definition('rust'));
+vi.mock('monaco-editor/languages/definitions/swift/swift.js', () => definition('swift'));
+vi.mock('monaco-editor/languages/definitions/typescript/typescript.js', () => definition('typescript'));
 vi.mock('monaco-editor/languages/definitions/javascript/javascript.js', () => definition('javascript'));
 vi.mock('monaco-editor/languages/definitions/python/python.js', () => definition('python'));
 

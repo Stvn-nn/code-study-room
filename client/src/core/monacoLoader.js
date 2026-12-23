@@ -3,6 +3,7 @@ import { TRACE_LANGUAGE } from '@codestudy/shared';
 
 export const MONACO_LANGUAGE = {
   Python: 'python', Java: 'java', 'C++': 'cpp', C: 'c', JavaScript: 'javascript', 'C#': 'csharp',
+  TypeScript: 'typescript', Go: 'go', Ruby: 'ruby', PHP: 'php', Kotlin: 'kotlin', Swift: 'swift', Rust: 'rust',
   [TRACE_LANGUAGE]: 'plaintext',
 };
 
