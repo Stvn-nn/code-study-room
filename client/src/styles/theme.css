@@ -65,6 +65,8 @@
 @layer base {
   :root { color-scheme: light; }
   *, ::before, ::after { box-sizing: border-box; }
+  /* Layout classes set `display`, and a hidden element must stay hidden through all of them. */
+  [hidden]:not([hidden="until-found"]) { display: none !important; }
   :focus-visible { outline: var(--ring) solid var(--focus); outline-offset: var(--ring); }
   a { color: var(--link); text-decoration: underline; }
   h3, h4 { font: var(--label); }
@@ -77,21 +79,32 @@
 }
 
 @layer components {
-  /* Buttons. Order matters: base, variants, selected, hover, active, unavailable. */
+  /* Buttons. Order matters: base, shapes, variants, selected, hover, active, unavailable. */
   .csr-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
     min-height: var(--hit); min-width: var(--hit); max-width: 100%; padding: var(--s2) var(--s5);
-    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-pill);
+    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-field);
     background: var(--surface); color: var(--ink); font: var(--label); text-align: center; cursor: pointer;
     transition: background-color var(--quick) var(--ease), box-shadow var(--quick) var(--ease),
       transform var(--quick) var(--ease);
   }
+  .csr-btn-icon { flex: none; inline-size: var(--hit); padding: var(--s0); background: transparent; border-color: transparent; }
+  .csr-btn-wide { inline-size: 100%; min-height: var(--s16); font: var(--section); }
+  .csr-btn-row { justify-content: flex-start; inline-size: 100%; gap: var(--s3); padding: var(--s2) var(--s4); text-align: start; }
+  .csr-btn-row > span { flex: 1; min-width: 0; }
+  .csr-btn-row > .csr-icon:last-child { margin-inline-start: auto; }
+
   .csr-btn-primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-  .csr-btn-secondary { background: var(--surface-muted); }
-  .csr-btn-quiet {
-    background: transparent; border-color: transparent; color: var(--link);
-    padding-inline: var(--s2); text-decoration: underline;
+  .csr-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--control-line); }
+  .csr-btn-quiet { background: transparent; border-color: transparent; color: var(--link); padding-inline: var(--s2); }
+  .csr-btn-plain { background: transparent; border-color: transparent; color: var(--ink); padding-inline: var(--s3); }
+  .csr-btn-danger { background: var(--danger); color: var(--on-primary); border-color: var(--danger); }
+  /* A compact pill inside a full-height target: the transparent edges are part of the button. */
+  .csr-btn-danger-soft {
+    padding: var(--s1) var(--s4); border: solid transparent; border-width: var(--s1) var(--s0);
+    border-radius: var(--radius-pill); background: var(--diff-remove) padding-box; color: var(--danger);
   }
+
   .csr-btn[aria-pressed="true"] {
     background: var(--surface-selected); border-color: var(--link); color: var(--ink);
     box-shadow: inset 0 0 0 var(--hairline) var(--link);
@@ -101,14 +114,29 @@
     content: ""; flex: none; inline-size: var(--s2); block-size: var(--s3); border: solid currentColor;
     border-width: 0 var(--ring) var(--ring) 0; transform: rotate(45deg);
   }
-  .csr-btn:hover { box-shadow: var(--lift); background: var(--surface-selected); }
-  .csr-btn-primary:hover { background: var(--primary-hover); }
-  .csr-btn[aria-pressed="true"]:hover { box-shadow: var(--lift); }
+  /* An icon button has its edge as the cue, and no room for a second mark. */
+  .csr-btn-icon[aria-pressed="true"]::before { content: none; }
+
+  .csr-btn:hover { background: var(--surface-muted); box-shadow: var(--lift); }
+  .csr-btn-icon:hover { box-shadow: none; border-color: var(--line); background: var(--surface); }
+  .csr-btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .csr-btn-quiet:hover { background: transparent; box-shadow: none; text-decoration: underline; }
+  .csr-btn-plain:hover { background: var(--surface); border-color: var(--line); box-shadow: none; }
+  .csr-btn-danger:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
+  .csr-btn-danger-soft:hover {
+    background: var(--diff-remove) padding-box; box-shadow: inset 0 0 0 var(--hairline) var(--danger);
+  }
+  .csr-btn[aria-pressed="true"]:hover { background: var(--surface-selected); border-color: var(--link); }
   .csr-btn:active { transform: var(--press); box-shadow: none; }
-  .csr-btn-primary:active { background: var(--primary-pressed); }
+  .csr-btn-primary:active { background: var(--primary-pressed); border-color: var(--primary-pressed); }
+  .csr-btn-danger:active { background: var(--danger-hover); }
+
   .csr-btn:disabled, .csr-btn[aria-disabled="true"] {
     background: var(--surface-muted); border-color: var(--control-line); border-style: dashed;
-    color: var(--ink-muted); box-shadow: none; transform: none; cursor: default;
+    color: var(--ink-muted); box-shadow: none; transform: none; text-decoration: none; cursor: default;
+  }
+  .csr-btn-danger-soft:disabled, .csr-btn-danger-soft[aria-disabled="true"] {
+    border: var(--hairline) dashed var(--control-line); background: var(--surface-muted);
   }
   .csr-btn[aria-pressed="true"]:disabled {
     background: var(--surface-selected); border-color: var(--link); color: var(--ink);
@@ -121,12 +149,153 @@
     animation: csr-spin calc(var(--settle) * 5) linear infinite;
   }
 
-  /* A button that is a row in a list of choices. */
-  .csr-btn-row {
-    justify-content: flex-start; inline-size: 100%; padding: var(--s2) var(--s4);
-    border-radius: var(--radius-field); text-align: start;
+  /* Segmented controls: joined segments with hairlines between them. */
+  .csr-segments {
+    display: flex; flex-wrap: wrap; min-width: 0; gap: var(--hairline); overflow: hidden;
+    border: var(--hairline) solid var(--line); border-radius: var(--radius-field); background: var(--line);
   }
-  .csr-btn-row > :last-child { flex: 1; min-width: 0; }
+  /* Four share one row while there is space, and become two by two when there is not. Never three and one. */
+  .csr-segment {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    flex: 1 1 max(calc(25% - var(--hairline)), min(calc(50% - var(--hairline)), calc((var(--rail) * 1.6 - 100%) * 999)));
+    min-width: 0; min-height: var(--s12); padding: var(--s2) var(--s3); background: var(--surface);
+    color: var(--ink); font: var(--label); text-align: center; overflow-wrap: anywhere; cursor: pointer;
+  }
+  .csr-segment.csr-btn { border: 0; border-radius: 0; }
+  /* The native radio covers its segment, unseen, so the whole segment is the control. */
+  .csr-segment > input[type="radio"] {
+    position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer;
+  }
+  .csr-segment:hover { background: var(--surface-selected); box-shadow: none; }
+  .csr-segment[aria-pressed="true"], .csr-segment:has(> input:checked) {
+    background: var(--primary); color: var(--on-primary); box-shadow: none;
+  }
+  .csr-segment[aria-pressed="true"]:hover { background: var(--primary-hover); box-shadow: none; }
+  .csr-segment:has(> input:checked):hover { background: var(--primary-hover); }
+  /* The fill and its contrast mark the selection here, so the drawn check mark is not needed. */
+  .csr-segment.csr-btn[aria-pressed="true"]::before { content: none; }
+  .csr-segment:disabled, .csr-segment:has(> input:disabled) { background: var(--surface-muted); color: var(--ink-muted); cursor: default; }
+  .csr-segment[aria-pressed="true"]:disabled, .csr-segment:has(> input:checked:disabled) {
+    background: var(--ink-muted); color: var(--on-primary); box-shadow: none;
+  }
+  /* The ring is drawn inside, where the joined edges cannot clip it. */
+  .csr-segment:focus-visible, .csr-segment:has(> input:focus-visible) {
+    outline: var(--ring) solid var(--focus); outline-offset: calc(var(--ring) * -2);
+  }
+  .csr-segment[aria-pressed="true"]:focus-visible, .csr-segment:has(> input:checked:focus-visible) {
+    outline-color: var(--on-primary);
+  }
+
+  /* The gray track with a raised white segment. */
+  .csr-segments-quiet { gap: var(--s1); padding: var(--s1); border-color: transparent; background: var(--surface-muted); }
+  .csr-segments-quiet > .csr-segment {
+    flex-basis: max(calc(25% - var(--s1)), min(calc(50% - var(--s1)), calc((var(--rail) * 1.6 - 100%) * 999)));
+    border: var(--hairline) solid transparent; border-radius: var(--radius-field);
+    background: transparent; color: var(--ink-muted); font: var(--body);
+  }
+  .csr-segments-quiet > .csr-segment:hover { background: var(--surface); color: var(--ink); }
+  .csr-segments-quiet > .csr-segment[aria-pressed="true"], .csr-segments-quiet > .csr-segment:has(> input:checked) {
+    border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--lift); font: var(--label);
+  }
+  .csr-segments-quiet > .csr-segment:disabled, .csr-segments-quiet > .csr-segment:has(> input:disabled) {
+    background: transparent; color: var(--ink-muted);
+  }
+  .csr-segments-quiet > .csr-segment:has(> input:checked:disabled) { background: var(--surface); }
+  .csr-segments-quiet > .csr-segment:focus-visible, .csr-segments-quiet > .csr-segment:has(> input:focus-visible) {
+    outline-color: var(--focus);
+  }
+
+  /* Setting rows. */
+  .csr-rows { display: flex; flex-direction: column; min-width: 0; }
+  .csr-row {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-width: 0;
+    min-height: var(--s12); padding: var(--s2) var(--s1); border-bottom: var(--hairline) solid var(--line);
+  }
+  label.csr-row { cursor: pointer; }
+  .csr-row > .csr-icon:first-child { inline-size: var(--s8); block-size: var(--s8); }
+  .csr-row-label { flex: 1 1 auto; min-width: 0; color: var(--ink); font: var(--label); overflow-wrap: anywhere; }
+  .csr-row-value { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; }
+  .csr-row > .csr-field { inline-size: auto; max-width: 100%; margin-inline-start: auto; }
+  /* A native select stretched over its row: the whole row is the target and phones show their own picker. */
+  .csr-row-select {
+    position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0;
+    appearance: none; color: var(--ink); background: var(--surface); font: var(--body); cursor: pointer;
+  }
+  .csr-row-select:disabled { cursor: default; }
+  .csr-row:has(> .csr-row-select:enabled):hover { background: var(--surface-muted); }
+  .csr-row:has(> .csr-row-select:disabled) > .csr-row-value { color: var(--ink-muted); }
+  .csr-row:has(> .csr-row-select:focus-visible) {
+    outline: var(--ring) solid var(--focus); outline-offset: calc(var(--ring) * -1); border-radius: var(--radius-field);
+  }
+  .csr-row-note { flex: 0 0 100%; color: var(--ink-muted); font: var(--caption); }
+  /* Lobby rows: a small label above a large value. */
+  .csr-rows-lobby > .csr-row { flex-wrap: nowrap; min-height: calc(var(--s16) + var(--s4)); gap: var(--s5); }
+  .csr-row-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+  .csr-row-stack > .csr-row-label { flex: none; color: var(--ink-muted); font: var(--caption); }
+  .csr-row-stack > .csr-row-value { margin: 0; font: var(--section); text-align: start; }
+
+  .csr-switch {
+    position: relative; flex: none; margin: 0 0 0 auto; appearance: none; cursor: pointer;
+    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-pill); background: var(--control-line);
+    transition: background-color var(--settle) var(--ease);
+  }
+  input[type="checkbox"].csr-switch { inline-size: calc(var(--s12) + var(--s2)); block-size: var(--s8); }
+  .csr-switch::before {
+    content: ""; position: absolute; inline-size: var(--s6); block-size: var(--s6);
+    inset-block-start: calc(var(--s1) - var(--hairline)); inset-inline-start: calc(var(--s1) - var(--hairline));
+    border-radius: var(--radius-pill); background: var(--surface); transition: transform var(--settle) var(--ease);
+  }
+  .csr-switch:checked { border-color: var(--primary); background: var(--primary); }
+  .csr-switch:checked::before { transform: translateX(var(--s6)); }
+  .csr-switch:disabled { border-style: dashed; background: var(--surface-muted); cursor: default; }
+  .csr-switch:disabled::before { background: var(--control-line); }
+  .csr-switch:checked:disabled { background: var(--ink-muted); }
+  .csr-switch:checked:disabled::before { background: var(--surface); }
+
+  .csr-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--s2); min-width: 0; border-bottom: var(--hairline) solid var(--line); }
+  .csr-tab {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    min-height: var(--s12); min-width: var(--hit); padding: var(--s2) var(--s4); border: 0;
+    border-bottom: calc(var(--ring) + var(--hairline)) solid transparent; border-radius: 0;
+    background: transparent; color: var(--ink-muted); font: var(--label); cursor: pointer;
+  }
+  .csr-tab:hover { background: var(--surface-muted); box-shadow: none; color: var(--ink); }
+  .csr-tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); }
+  .csr-tab:focus-visible { outline-offset: calc(var(--ring) * -1); }
+
+  .csr-avatar {
+    display: inline-flex; flex: none; align-items: center; justify-content: center;
+    inline-size: var(--s10); block-size: var(--s10); border: var(--hairline) solid transparent;
+    border-radius: var(--radius-pill); background: var(--line); color: var(--ink); font: var(--label);
+  }
+  .csr-tag {
+    display: inline-block; flex: none; padding: var(--s0) var(--s2); border: var(--hairline) solid transparent;
+    border-radius: var(--radius-field); background: var(--line); color: var(--ink); font: var(--caption);
+  }
+
+  /* The participant list. Only the names scroll, so the question and the settings button stay in place. */
+  .csr-names {
+    display: flex; flex-direction: column; gap: var(--s1); min-width: 0; overflow: auto; overscroll-behavior: contain;
+    max-block-size: min(var(--rail), calc(100dvh / 3));
+  }
+  .csr-names:focus-visible { outline-offset: calc(var(--ring) * -1); }
+  .csr-name { display: flex; flex: none; align-items: center; gap: var(--s3); min-width: 0; padding-block: var(--s1); }
+
+  /* People to pick: the whole row is the target and a picked row is tinted as well as ticked. */
+  .csr-picklist { display: flex; flex-direction: column; min-width: 0; margin-inline: calc(var(--s3) * -1); padding-block: var(--s1); }
+  .csr-picklist > li { position: relative; }
+  .csr-picklist > li:not(:last-child)::after {
+    content: ""; position: absolute; inset-inline: var(--s3); inset-block-end: 0; border-bottom: var(--hairline) solid var(--line);
+  }
+  .csr-pick {
+    display: flex; align-items: center; gap: var(--s4); min-width: 0; min-height: var(--hit); padding: var(--s2) var(--s3);
+    border-radius: var(--radius-field); cursor: pointer;
+  }
+  .csr-pick:hover { background: var(--surface-muted); }
+  .csr-pick:has(> input:checked) { background: var(--surface-selected); }
+  .csr-pick:has(> input:disabled) { color: var(--ink-muted); cursor: default; }
+  .csr-pick > input[type="checkbox"] { inline-size: var(--s6); block-size: var(--s6); }
+
   .csr-scroll { max-height: calc(var(--rail) * 1.25); overflow: auto; padding: var(--s1); }
 
   /* Fields. */
@@ -137,6 +306,7 @@
     border: var(--hairline) solid var(--control-line); border-radius: var(--radius-field);
     background: var(--surface); color: var(--ink); font: var(--body);
   }
+  .csr-field-compact { display: inline-block; inline-size: auto; max-width: 100%; }
   textarea.csr-field { resize: vertical; }
   .csr-field-code { font: var(--code); tab-size: 4; }
   input.csr-field[readonly], textarea.csr-field[readonly] { background: var(--surface-muted); }
@@ -150,13 +320,13 @@
   .csr-file { inline-size: 100%; min-height: var(--hit); font: var(--body); }
   .csr-file::file-selector-button {
     min-height: var(--hit); margin-inline-end: var(--s3); padding: var(--s2) var(--s5);
-    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-pill);
+    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-field);
     background: var(--surface); color: var(--ink); font: var(--label); cursor: pointer;
   }
-  .csr-file::file-selector-button:hover { background: var(--surface-selected); box-shadow: var(--lift); }
+  .csr-file::file-selector-button:hover { background: var(--surface-muted); box-shadow: var(--lift); }
   .csr-drop {
     min-width: 0; padding: var(--s4); border: var(--hairline) dashed var(--control-line);
-    border-radius: var(--radius-panel); background: var(--surface-muted);
+    border-radius: var(--radius-field); background: var(--surface-muted);
   }
   .csr-drop[data-over="true"] { background: var(--surface-selected); border-color: var(--link); border-style: solid; }
   .csr-summary { min-height: var(--hit); padding-block: var(--s2); color: var(--link); font: var(--label); }
@@ -184,15 +354,46 @@
   .csr-diff-remove { background: var(--diff-remove); }
   .csr-page-image { inline-size: 100%; border: var(--hairline) solid var(--line); border-radius: var(--radius-field); }
 
-  /* Dialogs. No display rule here: a closed dialog must stay hidden. */
+  /* Dialogs. No display rule on the dialog itself: a closed dialog must stay hidden. */
   .csr-dialog {
     inline-size: calc(100% - var(--s4)); max-inline-size: var(--measure); max-block-size: calc(100dvh - var(--s4));
     margin: auto; padding: var(--s5); overflow: auto; overscroll-behavior: contain;
-    border: var(--hairline) solid var(--line); border-radius: var(--radius-panel);
-    background: var(--surface); color: var(--ink);
+    border: var(--hairline) solid transparent; border-radius: var(--radius-panel);
+    background: var(--surface); color: var(--ink); box-shadow: var(--float);
   }
   .csr-dialog-wide { max-inline-size: calc(var(--rail) * 4); }
+  .csr-dialog-settings { max-inline-size: calc(var(--rail) * 2.375); }
+  .csr-dialog-remove { max-inline-size: calc(var(--rail) * 2); }
   .csr-dialog::backdrop { background: var(--scrim); }
+  /* With a head, a body and a foot, only the body scrolls. A very short window scrolls the whole dialog. */
+  .csr-dialog[open]:has(> .csr-dialog-body) { display: flex; flex-direction: column; padding: var(--s0); }
+  .csr-dialog-head {
+    display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3);
+    padding: var(--s5) var(--s5) var(--s3);
+  }
+  .csr-dialog-head > h2 { flex: 1; min-width: 0; }
+  .csr-dialog-head > p { flex: 0 0 100%; color: var(--ink-muted); }
+  .csr-dialog-head > .csr-icon { inline-size: var(--s8); block-size: var(--s8); }
+  .csr-dialog-head > .csr-btn-icon > .csr-icon { inline-size: var(--s6); block-size: var(--s6); }
+  /* Lines the X up with the right edge of the content. */
+  .csr-dialog-head > .csr-btn-icon { margin-inline-end: calc(var(--s2) * -1); }
+  .csr-dialog-body {
+    flex: 0 1 auto; min-width: 0; min-height: var(--s16); overflow: auto; overscroll-behavior: contain;
+    padding: var(--s1) var(--s5) var(--s4);
+  }
+  .csr-dialog-note { flex: none; padding: var(--s2) var(--s5); }
+  .csr-dialog-note:empty { padding-block: var(--s0); }
+  .csr-dialog-foot {
+    display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3);
+    margin-inline: var(--s5); padding-block: var(--s4) var(--s5); border-top: var(--hairline) solid var(--line);
+  }
+  @media (min-width: 48rem) {
+    .csr-dialog-head { padding: var(--s8) var(--s8) var(--s4); }
+    .csr-dialog-head > h2 { font: var(--title); }
+    .csr-dialog-body { padding-inline: var(--s8); }
+    .csr-dialog-note { padding-inline: var(--s8); }
+    .csr-dialog-foot { margin-inline: var(--s8); padding-block: var(--s5) var(--s8); }
+  }
 
   /* Join code and QR. The code stays dark on light in every color mode so cameras can read it. */
   .csr-qr {
@@ -215,17 +416,32 @@
   }
   .csr-skip:focus {
     z-index: 1; top: var(--s2); left: var(--s2); inline-size: auto; block-size: auto; clip-path: none;
-    padding: var(--s3) var(--s4); border: var(--hairline) solid var(--link); border-radius: var(--radius-pill);
+    padding: var(--s3) var(--s4); border: var(--hairline) solid var(--link); border-radius: var(--radius-field);
     background: var(--surface); font: var(--label);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .csr-btn, .csr-file::file-selector-button { transition: none; }
+    .csr-btn, .csr-file::file-selector-button, .csr-switch, .csr-switch::before { transition: none; }
     .csr-btn:active { transform: none; }
     .csr-btn[aria-busy="true"]::after { animation: none; }
   }
   @media (forced-colors: active) {
     .csr-btn[aria-pressed="true"] { border-width: var(--ring); }
+    .csr-btn-danger-soft { border: var(--hairline) solid ButtonText; }
+    .csr-segments { border-color: CanvasText; background: CanvasText; }
+    .csr-segments-quiet { background: Canvas; }
+    .csr-segment[aria-pressed="true"], .csr-segment:has(> input:checked),
+    .csr-segments-quiet > .csr-segment[aria-pressed="true"], .csr-segments-quiet > .csr-segment:has(> input:checked) {
+      forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText;
+    }
+    .csr-tab[aria-selected="true"] { border-bottom-color: Highlight; }
+    .csr-switch { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
+    .csr-switch::before { background: CanvasText; }
+    .csr-switch:checked { border-color: Highlight; background: Highlight; }
+    .csr-switch:checked::before { background: HighlightText; }
+    .csr-switch:disabled { border-color: GrayText; }
+    .csr-switch:disabled::before { background: GrayText; }
+    .csr-pick:has(> input:checked) { outline: var(--hairline) solid Highlight; outline-offset: calc(var(--hairline) * -1); }
     .csr-dot { forced-color-adjust: none; border-color: CanvasText; }
     .csr-dot-active { background: CanvasText; }
     .csr-diff-add, .csr-diff-remove { border-inline-start: var(--ring) solid CanvasText; }
