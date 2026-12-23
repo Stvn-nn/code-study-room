@@ -107,7 +107,7 @@ export default function FeedbackPanel({ run, revealed = [], busy = false, hintsA
   };
 
   return (
-    <section aria-labelledby={headingId} className="csr-section flex min-w-0 flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <h2 id={headingId} className="type-section">Feedback</h2>
 
       {run.stale && run.status === 'done' && (
