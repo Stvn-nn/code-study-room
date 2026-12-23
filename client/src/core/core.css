@@ -37,6 +37,7 @@
   .csr-btn.csr-work-wide { display: none; }
   /* The icon itself changes shape, so the pressed state needs no check mark beside it. */
   .csr-work-wide[aria-pressed="true"]::before { content: none; }
+  .csr-work-tools > .csr-field { inline-size: auto; max-width: 100%; }
   .csr-work-strip {
     display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s3) var(--s6);
     padding: var(--s3) var(--s4); background: var(--surface-muted); border-bottom: var(--hairline) solid var(--line);
@@ -57,7 +58,10 @@
     display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: var(--s2) var(--s4);
     padding: var(--s3) var(--s4); border-top: var(--hairline) solid var(--line);
   }
-  .csr-work-lead { display: flex; flex-wrap: wrap; flex: 1 1 var(--rail); align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
+  /* The wide basis moves the actions to their own row before the result is squeezed. */
+  .csr-work-lead {
+    display: flex; flex-wrap: wrap; flex: 1 1 calc(var(--rail) * 1.5); align-items: center; gap: var(--s2) var(--s4); min-width: 0;
+  }
   /* The whole row of the result opens the drawer: the button's target stretches over its status. */
   .csr-work-output { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; cursor: pointer; }
   .csr-work-output > .csr-btn { flex: none; }
@@ -65,13 +69,18 @@
   /* A scaled button would pull its stretched target out from under the pointer. */
   .csr-work-output > .csr-btn:active { transform: none; }
   .csr-work-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .csr-work-output[data-open="true"] .csr-work-status { white-space: normal; overflow-wrap: anywhere; }
+  /* Open, the whole message is read. Words stay whole. */
+  .csr-work-output[data-open="true"] .csr-work-status {
+    min-width: calc(var(--s16) * 2); white-space: normal; overflow-wrap: break-word;
+  }
   .csr-work-custom { flex: none; }
   .csr-work-actions {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s3);
     margin-inline-start: auto; min-width: 0;
   }
-  .csr-work-actions > .csr-btn { flex: none; }
+  /* Run and Submit stay side by side at their full size. */
+  .csr-work-buttons { display: flex; flex: none; gap: var(--s2); }
+  .csr-work-buttons > .csr-btn { flex: none; }
   .csr-work-submission { min-width: 0; overflow-wrap: anywhere; }
   .csr-work-reason { flex-basis: 100%; }
 
@@ -86,9 +95,10 @@
   @media (min-width: 48rem) {
     .csr-work { overflow: hidden auto; }
     .csr-btn.csr-work-wide { display: inline-flex; }
-    .csr-work-panel { flex: 1 1 0; overflow: auto; }
+    /* A short window shrinks the drawer, not the editor. */
+    .csr-work-panel { flex: 1 1 0; min-height: calc(var(--s16) * 2 + var(--s2)); overflow: auto; }
     .csr-work-editor { flex: 1 1 0; height: auto; min-height: calc(var(--s16) * 2); }
-    .csr-work-drawer { max-height: 50%; }
+    .csr-work-drawer { min-height: var(--s16); max-height: 50%; }
     .csr-work-lead { flex-wrap: nowrap; }
     .csr-work-custom { padding-inline-start: var(--s3); border-inline-start: var(--hairline) solid var(--line); }
   }

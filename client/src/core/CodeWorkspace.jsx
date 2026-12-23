@@ -532,20 +532,22 @@ export default function CodeWorkspace({
           <p role="status" aria-label="Submission status" className="csr-work-submission type-caption text-ink-muted">
             {submissionText(mine, participantId)}
           </p>
-          <button
-            type="button" className="csr-btn csr-btn-secondary" aria-busy={running}
-            aria-describedby={runBlock ? `${id}-blocked` : undefined}
-            disabled={Boolean(runBlock) || running} onClick={() => send(false)}
-          >
-            <Icon name="play" /> Run
-          </button>
-          <button
-            type="button" className="csr-btn csr-btn-primary" disabled={Boolean(shared) || submitted}
-            aria-describedby={shared ? `${id}-blocked` : undefined}
-            onClick={() => onSubmit({ language: editorLanguage, source: currentSource() })}
-          >
-            Submit <Icon name="arrow-right" />
-          </button>
+          <div className="csr-work-buttons">
+            <button
+              type="button" className="csr-btn csr-btn-secondary" aria-busy={running}
+              aria-describedby={runBlock ? `${id}-blocked` : undefined}
+              disabled={Boolean(runBlock) || running} onClick={() => send(false)}
+            >
+              <Icon name="play" /> Run
+            </button>
+            <button
+              type="button" className="csr-btn csr-btn-primary" disabled={Boolean(shared) || submitted}
+              aria-describedby={shared ? `${id}-blocked` : undefined}
+              onClick={() => onSubmit({ language: editorLanguage, source: currentSource() })}
+            >
+              Submit <Icon name="arrow-right" />
+            </button>
+          </div>
         </div>
         {runBlock && <p id={`${id}-blocked`} className="csr-work-reason type-caption text-ink-muted">{runBlock}</p>}
       </div>
