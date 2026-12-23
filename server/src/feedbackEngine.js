@@ -206,6 +206,14 @@ export function createFeedbackEngine({ retriever, newId }) {
       return new Set([...units].filter(([, entries]) => !entries.at(-1).passed).map(([unitId]) => unitId));
     },
 
+    /** The same person under a new public ID keeps their private help and history. */
+    transfer(roomId, fromId, toId) {
+      const { attempts, history } = roomOf(roomId);
+      for (const attempt of attempts.values()) if (attempt.participantId === fromId) attempt.participantId = toId;
+      if (history.has(fromId)) history.set(toId, history.get(fromId));
+      history.delete(fromId);
+    },
+
     deleteRoom: (roomId) => rooms.delete(roomId),
     size: () => rooms.size,
   };

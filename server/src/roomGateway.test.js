@@ -1,15 +1,29 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { LIMITS, normalizeOutput } from '@codestudy/shared';
+import { clientMessage, CLOSE_CODES, LIMITS, normalizeOutput, TIMINGS } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
-import { units } from './testing/content.js';
-import { FAST, passTime, PROGRAM_MS, PROGRAM_TEST_MS, startServer, stopTimers, until } from './testing/harness.js';
+import { createFeedbackEngine } from './feedbackEngine.js';
+import { createContent } from './content.js';
+import { createRetriever } from './materials/knowledgeRetriever.js';
+import { createRoomGateway } from './roomGateway.js';
+import { createSubmissionStore } from './submissionStore.js';
+import { content, units } from './testing/content.js';
+import { FAST, passTime, PROGRAM_MS, PROGRAM_TEST_MS, startServer, stopTimers, until, wait } from './testing/harness.js';
 
 vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 const [first, second] = units;
 const settings = (overrides = {}) => ({ mode: 'Practice', activity: 'Implementation', source: 'Mixed', count: 10, minutes: 0, shuffle: false, hints: true, ...overrides });
 const names = (client) => client.roster().participants.map((p) => p.displayName);
 const stateOf = (client, who) => client.last('submission.status')?.participants.find((p) => p.participantId === who.self.participantId)?.state;
+
+const idOf = (target) => target.self?.participantId ?? target;
+/** The host's request to remove clients or plain IDs. */
+const askRemoval = (owner, targets, fields) => owner.send('room.removeParticipants', { participantIds: targets.map(idOf) }, fields);
+const remove = async (owner, targets, fields) => { const reply = await askRemoval(owner, targets, fields); expect(reply.type).toBe('ack'); return reply.result; };
+
+/** What a client was told since an earlier length of its log, without the heartbeat. */
+const news = (client, from) => client.log.slice(from).map((m) => m.type).filter((type) => type !== 'presence.ping');
 
 const open = [];
 const start = async (options) => { const server = await startServer(options); open.push(server); return server; };
@@ -251,12 +265,35 @@ describe('presence', () => {
     expect(await tab.next('room.closed')).toEqual({ reason: 'left' });
     expect((await ada.send('room.leave', {}, { requestId })).type).toBe('ack');
   });
+  test('leaving ends a membership: whoever joins again has a new ID, their own work and their name', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const roundId = ada.round().id;
+    const old = ada.self.participantId;
+    const { submission } = (await ada.submit('print("ada")')).result;
+    await bo.submit('print("bo")');
+    await ada.ok('room.leave');
+    const snapshot = await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(snapshot.self.participantId).not.toBe(old);
+    expect(snapshot.submission.mine).toEqual({ ...submission, participantId: snapshot.self.participantId });
+    expect(snapshot.submittedRounds.map((r) => r.roundId)).toEqual([roundId]);
+    await until(() => owner.roster().activeCount === 3);
+    expect(names(owner)).toEqual(['Host', 'Bo', 'Ada']);
+    expect(stateOf(owner, ada)).toBe('submitted');
+    expect(JSON.stringify(owner.last('submission.status'))).not.toContain(old);
+    expect((await ada.submit('print("again")')).error.code).toBe('ALREADY_SUBMITTED');
+    expect((await bo.ok('peers.open', { submissionId: submission.id }, { roundId })).submission).toMatchObject({ participantId: snapshot.self.participantId, source: 'print("ada")' });
+    expect((await ada.ok('peers.list', {}, { roundId })).submissions).toHaveLength(2);
+    // The host is one person for as long as the room is open.
+    const { participantId } = owner.self;
+    await owner.ok('room.leave');
+    expect((await owner.enter('room.join', { name: 'Host', code: ada.room.code })).self.participantId).toBe(participantId);
+  });
 });
 
 describe('authorization', () => {
   test.each([
     ['room.rotateCode', {}], ['session.setDifficulty', { level: 'Practice' }], ['session.select', { unitId: second.id }], ['session.next', {}],
-    ['session.configure', settings()], ['session.publishSet', { packId: 'p', reviewed: true }], ['session.removeSet', { setId: 's' }], ['owner.forceSubmit', {}],
+    ['session.configure', settings()], ['session.adjust', { minutes: 5, hints: false }], ['room.removeParticipants', { participantIds: ['x'] }], ['session.publishSet', { packId: 'p', reviewed: true }], ['session.removeSet', { setId: 's' }], ['owner.forceSubmit', {}],
   ])('%s is refused for a participant and an outsider, and changes nothing', async (type, payload) => {
     const [owner, ada] = await shared.room(['Ada']);
     const before = owner.session();
@@ -345,6 +382,26 @@ describe('session changes', () => {
     expect(third.result.session.position).toBe(2);
     await until(() => ada.session().position === 2);
     expect(ada.events('round.changed')).toHaveLength(1);
+  });
+  test('an adjusted timer or hints reach everyone at once, and the question and its count stay', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    await owner.change('session.next');
+    const before = owner.session();
+    const timed = await owner.change('session.adjust', { minutes: 15 });
+    expect(timed).toEqual({ ...before, revision: before.revision + 1, minutes: 15, timerEndsAt: shared.clock.now() + 900_000 });
+    const quiet = await owner.change('session.adjust', { hints: false });
+    expect(quiet).toEqual({ ...timed, revision: timed.revision + 1, hintsAllowed: false });
+    const { host: _host, ...seen } = quiet;
+    expect((await ada.next('round.changed', (e) => e.session.revision === quiet.revision)).session).toEqual(seen);
+
+    // The same values are accepted without a change, and an old revision is refused as for any host command.
+    const events = ada.events('round.changed').length;
+    expect((await owner.ok('session.adjust', { minutes: 15, hints: false }, { baseRevision: quiet.revision })).session).toEqual(quiet);
+    expect(await owner.refused('session.adjust', { minutes: 30 }, { baseRevision: timed.revision })).toBe('STALE_REVISION');
+    expect(await owner.refused('session.adjust', {}, { baseRevision: quiet.revision })).toBe('PAYLOAD_INVALID');
+    await ada.settle();
+    expect(ada.events('round.changed')).toHaveLength(events);
+    expect((await ada.ok('room.resume')).snapshot.session).toEqual(seen);
   });
   test('people joining never invalidate a host command', async () => {
     const [owner] = await shared.room();
@@ -508,6 +565,87 @@ describe('submit for everyone', () => {
     const back = await patient.client(ada.cookie);
     await back.enter('room.resume', {}, { roomId: owner.room.id });
     expect((await answer(back, await back.next('submission.collect'), 'back in time')).result.submission.origin).toBe('collected');
+  });
+  test('someone who left and joined again is asked again under the new ID', async () => {
+    const [owner, ada] = await patient.room(['Ada']);
+    await force(owner);
+    const { submissionId } = await ada.next('submission.collect');
+    await ada.ok('room.leave');
+    await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    const request = await ada.next('submission.collect', (r) => r.attempt === 2);
+    expect(request.submissionId).toBe(submissionId);
+    expect((await answer(ada, request, 'back again')).result.submission).toMatchObject({ participantId: ada.self.participantId, origin: 'collected' });
+    await until(() => stateOf(owner, ada) === 'submitted');
+    expect(owner.last('submission.status').participants).toHaveLength(2);
+  });
+  test('removing the last person who is waited for completes it at once, without their name', async () => {
+    const [owner, ada, bo] = await patient.room(['Ada', 'Bo']);
+    await force(owner);
+    await answer(owner, await owner.next('submission.collect'), 'host');
+    const request = await ada.next('submission.collect');
+    await answer(bo, await bo.next('submission.collect'), 'bo');
+    const from = bo.log.length;
+    ada.ws.pause();
+    await remove(owner, [ada]);
+    // Sent before the removal reached her, and refused all the same.
+    ada.raw(clientMessage('collect.reply', { requestId: 'late', roomId: ada.room.id, roundId: request.roundId, payload: { collectionId: request.collectionId, submissionId: request.submissionId, language: 'Python', source: 'late' } }));
+    ada.ws.resume();
+    expect(await ada.closed).toBe(CLOSE_CODES.removed);
+    await until(() => owner.last('submission.status').collection?.status === 'complete');
+    await bo.settle();
+    for (const client of [owner, bo]) {
+      const { participants } = client.last('submission.status');
+      expect(participants.map((p) => [p.displayName, p.state])).toEqual([['Host', 'submitted'], ['Bo', 'submitted']]);
+    }
+    expect(news(bo, from)).toEqual(['presence.roster', 'submission.status']);
+    expect((await bo.ok('peers.list', {}, { roundId: bo.round().id })).submissions.map((s) => s.authorName).sort()).toEqual(['Bo', 'Host']);
+  });
+  test('it goes on for the others, and its retries and deadline leave the removed person out', async () => {
+    const server = await start();
+    const [owner, ada, bo] = await server.room(['Ada', 'Bo']);
+    await owner.submit('host');
+    stopTimers();
+    await force(owner);
+    await bo.next('submission.collect');
+    await remove(owner, [ada]);
+    await owner.settle();
+    expect(owner.last('submission.status').collection.status).toBe('collecting');
+    const asked = ada.events('submission.collect').length;
+    passTime(FAST.collectRetryAtMs[1]);
+    await bo.settle();
+    expect(bo.events('submission.collect').map((r) => r.attempt)).toEqual([1, 2, 3]);
+    expect(ada.events('submission.collect')).toHaveLength(asked);
+    passTime(FAST.collectDeadlineMs);
+    await owner.settle();
+    expect(owner.last('submission.status')).toMatchObject({ collection: { status: 'complete' }, participants: [{ displayName: 'Host', state: 'submitted' }, { displayName: 'Bo', state: 'unavailable' }] });
+    // Bo could still answer, so pressing again starts another one, for Bo only.
+    const { collection } = await force(owner);
+    expect(collection.status).toBe('collecting');
+    expect((await answer(bo, await bo.next('submission.collect', (r) => r.collectionId === collection.id), 'bo')).type).toBe('ack');
+    await until(() => owner.last('submission.status').collection.status === 'complete');
+    expect(server.lines.filter((l) => l.level === 'error')).toEqual([]);
+  });
+  test('a finished one stops reporting a removed person as missing', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    await owner.submit('host');
+    await ada.drop();
+    await force(owner);
+    await until(() => stateOf(owner, ada) === 'unavailable');
+    await remove(owner, [ada]);
+    await until(() => stateOf(owner, ada) === undefined);
+    expect(owner.last('submission.status')).toMatchObject({ collection: { status: 'complete' }, participants: [{ displayName: 'Host', state: 'submitted' }] });
+    expect((await owner.ok('room.resume')).snapshot.submission).toEqual(owner.last('submission.status'));
+  });
+  test('one that still runs for an earlier question completes there too', async () => {
+    const [owner, ada] = await patient.room(['Ada']);
+    const old = owner.round();
+    await owner.submit('host');
+    await force(owner);
+    await owner.change('session.setDifficulty', { level: 'Practice' });
+    await remove(owner, [ada]);
+    const done = await owner.next('submission.status', (s) => s.roundId === old.id && s.collection?.status === 'complete');
+    expect(done.participants.map((p) => [p.displayName, p.state])).toEqual([['Host', 'submitted']]);
+    expect(owner.events('submission.status').some((s) => s.roundId === owner.round().id && s.participants.length === 1)).toBe(true);
   });
   test('moving the editor moves the request', async () => {
     const [owner, ada] = await patient.room(['Ada']);
@@ -680,6 +818,9 @@ describe('running code', () => {
     expect((await bo.run(...instant)).type).toBe('ack');
     server.clock.advance(30_000);
     expect((await ada.run(...instant)).type).toBe('ack');
+    expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
+    await ada.ok('room.leave');
+    await ada.enter('room.join', { name: 'Ada', code: ada.room.code });
     expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
     const capped = await start({ env: fake.env, limits: { runsPerRoomLifetime: 1 } });
     const [host] = await capped.room();
@@ -1017,6 +1158,387 @@ describe('running in the learner\'s own browser', () => {
     const heavy = Math.floor((LIMITS.messageBytes - 5000) / cases.length / 2);
     await report(ada, full, { status: 'ok', cases: cases.map(() => ended('error', 'y'.repeat(Math.min(heavy, LIMITS.outputLength)), `SyntaxError: ${' \u00a0\t'.repeat(heavy)}`.slice(0, Math.min(heavy / 2, 8000)))) });
     expect((await ada.next('execution.result', (r) => r.runId === full)).status).toMatch(/_error$/);
+  });
+});
+
+describe('removing participants', () => {
+  const closings = (client) => client.events('room.closed');
+  /** Wait until the server has ended every connection of a removed client. */
+  const gone = async (...clients) => {
+    for (const client of clients) {
+      expect(await client.closed).toBe(CLOSE_CODES.removed);
+      expect(closings(client)).toEqual([{ reason: 'removed' }]);
+      expect(client.log.at(-1).type).toBe('room.closed');
+    }
+  };
+  const joinRequest = (client, name, code, requestId = randomUUID()) => client.send('room.join', { name, code }, { requestId });
+
+  test('several people at once lose every tab, and everyone else gets the same new list', async () => {
+    const [owner, ada, bo, cy] = await shared.room(['Ada', 'Bo', 'Cy']);
+    const tab = await shared.client(ada.cookie);
+    await tab.enter('room.resume', {}, { roomId: owner.room.id });
+    const before = owner.roster().revision;
+    const from = cy.log.length;
+    const requestId = randomUUID();
+    const result = await remove(owner, [ada, bo, ada, bo], { requestId });
+    expect(result).toMatchObject({ removed: [idOf(ada), idOf(bo)], unavailable: [], roster: { revision: before + 1, activeCount: 2 } });
+    expect(result.roster.participants.map((p) => p.displayName)).toEqual(['Host', 'Cy']);
+    await gone(ada, tab, bo);
+    await Promise.all([owner.settle(), cy.settle()]);
+    for (const client of [owner, cy]) {
+      expect(client.roster()).toEqual(result.roster);
+      expect(client.last('submission.status').participants.map((p) => p.displayName)).toEqual(['Host', 'Cy']);
+      expect(closings(client)).toEqual([]);
+    }
+    expect(news(cy, from)).toEqual(['presence.roster', 'submission.status']);
+    // The answer comes first, so the host never sees the list change without knowing why.
+    const at = (match) => owner.log.findIndex(match);
+    expect(at((m) => m.requestId === requestId)).toBeLessThan(at((m) => m.payload?.revision === result.roster.revision));
+  });
+  test('the host cannot be removed, alone or among others, and then nobody is', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    for (const targets of [[owner], [ada, owner], [owner, ada, 'unknown']]) {
+      expect((await askRemoval(owner, targets)).error.code).toBe('PAYLOAD_INVALID');
+    }
+    const { snapshot } = await ada.ok('room.resume');
+    expect(snapshot.roster).toEqual(owner.roster());
+    expect(snapshot.roster.activeCount).toBe(2);
+    expect(closings(ada)).toEqual([]);
+  });
+  test('only the host of this room can ask, whatever the request claims', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const [stranger] = await shared.room();
+    const payload = { participantIds: [idOf(bo)] };
+    expect(await ada.refused('room.removeParticipants', payload)).toBe('FORBIDDEN_ROLE');
+    expect(await ada.refused('room.removeParticipants', { ...payload, isOwner: true })).toBe('PAYLOAD_INVALID');
+    expect(await stranger.refused('room.removeParticipants', payload, { roomId: owner.room.id })).toBe('UNAUTHENTICATED');
+    expect(await (await shared.client()).refused('room.removeParticipants', payload, { roomId: owner.room.id })).toBe('UNAUTHENTICATED');
+    // The host of another room does not find them there either.
+    expect(await remove(stranger, [bo])).toMatchObject({ removed: [], unavailable: [idOf(bo)] });
+    expect((await bo.ok('room.resume')).snapshot.roster.activeCount).toBe(3);
+  });
+  test('unknown, already gone and foreign IDs are unavailable, beside those that worked', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const [, far] = await shared.room(['Far']);
+    await ada.ok('room.leave');
+    await until(() => owner.roster().activeCount === 2);
+    const from = bo.log.length;
+    const { revision } = owner.roster();
+    const missing = [idOf(ada), idOf(far), 'unknown', '__proto__', 'constructor'];
+    expect(await remove(owner, missing)).toEqual({ removed: [], unavailable: missing, roster: owner.roster() });
+    await bo.settle();
+    expect(news(bo, from)).toEqual([]);
+    expect(await remove(owner, [...missing, bo])).toMatchObject({ removed: [idOf(bo)], unavailable: missing, roster: { revision: revision + 1, activeCount: 1 } });
+    await gone(bo);
+    expect((await far.ok('room.resume')).snapshot.roster.activeCount).toBe(2);
+  });
+  test('whoever left and came back under the same name is not reached by the old ID', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    const old = idOf(ada);
+    await ada.ok('room.leave');
+    await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(await remove(owner, [old])).toMatchObject({ removed: [], unavailable: [old] });
+    expect((await ada.ok('room.resume')).snapshot.roster.participants.map((p) => p.displayName)).toEqual(['Host', 'Ada']);
+    expect(await remove(owner, [ada])).toMatchObject({ removed: [idOf(ada)] });
+  });
+  test('someone reconnecting, or gone for longer, loses the way back', async () => {
+    const server = await start({ timings: { reconnectGraceMs: 150 } });
+    const [owner, ada, bo] = await server.room(['Ada', 'Bo']);
+    const cookie = await server.cookie();
+    stopTimers();
+    await ada.drop();
+    await until(() => owner.roster().participants.find((p) => p.name === 'Ada').connection === 'reconnecting');
+    const { roster } = await remove(owner, [ada]);
+    expect(roster).toMatchObject({ activeCount: 2, participants: [{ name: 'Host' }, { name: 'Bo' }] });
+    const back = await server.client(ada.cookie);
+    expect(await back.refused('room.resume', {}, { roomId: owner.room.id })).toBe('REMOVED');
+    // The timer that would have taken her off the list has nothing left to do.
+    passTime(1000);
+    await owner.settle();
+    expect(owner.roster()).toEqual(roster);
+
+    await bo.drop();
+    await until(() => owner.roster().activeCount === 1);
+    passTime(150);
+    await until(() => owner.roster().participants.length === 1);
+    expect(await remove(owner, [bo])).toMatchObject({ removed: [idOf(bo)], unavailable: [] });
+    const late = await server.client(bo.cookie);
+    expect(await late.refused('room.resume', {}, { roomId: owner.room.id })).toBe('REMOVED');
+    // Somebody who was never here is only unknown.
+    expect(await (await server.client(cookie)).refused('room.resume', {}, { roomId: owner.room.id })).toBe('UNAUTHENTICATED');
+  });
+  test('a repeated request gives the first answer and removes nobody new', async () => {
+    const [owner, ada, bo, cy] = await shared.room(['Ada', 'Bo', 'Cy']);
+    const requestId = randomUUID();
+    const one = await askRemoval(owner, [ada], { requestId });
+    await remove(owner, [bo]);
+    expect(await askRemoval(owner, [cy], { requestId })).toEqual(one);
+    // Also from the connection that replaces the one on which the answer was lost.
+    await owner.drop();
+    const back = await shared.client(owner.cookie);
+    await back.enter('room.resume', {}, { roomId: owner.room.id });
+    expect(await askRemoval(back, [ada], { requestId })).toEqual(one);
+    expect((await cy.ok('room.resume')).snapshot.roster.participants.map((p) => p.displayName)).toEqual(['Host', 'Cy']);
+    expect(closings(cy)).toEqual([]);
+  });
+  test('two requests at the same time remove each person once', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const replies = await Promise.all([askRemoval(owner, [ada]), askRemoval(owner, [ada, bo])]);
+    expect(replies.map(({ result }) => [result.removed, result.unavailable])).toEqual([[[idOf(ada)], []], [[idOf(bo)], [idOf(ada)]]]);
+    await gone(ada, bo);
+  });
+  test('the last guest can go, and the room stays open for the next one', async () => {
+    const server = await start({ limits: { roomParticipants: 2 } });
+    const [owner, ada] = await server.room(['Ada']);
+    const bo = await server.client();
+    expect((await joinRequest(bo, 'Bo', owner.room.code)).error.code).toBe('ROOM_FULL');
+    expect((await remove(owner, [ada])).roster).toMatchObject({ activeCount: 1, participants: [{ name: 'Host' }] });
+    await bo.enter('room.join', { name: 'Bo', code: owner.room.code });
+    await until(() => owner.roster().activeCount === 2);
+    await remove(owner, [bo]);
+    await until(() => owner.roster().activeCount === 1);
+  });
+  test('a solo session has nobody to remove', async () => {
+    const [owner] = await shared.room([], { solo: true });
+    for (const target of [owner, 'x']) expect((await askRemoval(owner, [target])).error.code).toBe('NOT_FOUND');
+    expect((await owner.ok('room.resume')).snapshot.roster.activeCount).toBe(1);
+  });
+  test('what a removed connection had already sent takes no effect', async () => {
+    const server = await start();
+    const [owner, ada] = await server.room(['Ada']);
+    const roundId = ada.round().id;
+    const from = ada.log.length;
+    // Her browser has not read the news yet, so these arrive after the removal.
+    ada.ws.pause();
+    await remove(owner, [ada]);
+    for (const [type, payload, fields] of [
+      ['submission.submit', { submissionId: 's', language: 'Python', source: 'late' }, { roomId: ada.room.id, roundId }],
+      ['execution.run', { runId: 'r', language: 'Python', source: 'late' }, { roomId: ada.room.id, roundId }],
+      ['editor.claim', {}, { roomId: ada.room.id }], ['room.resume', {}, { roomId: ada.room.id }],
+      ['room.join', { name: 'Ada', code: owner.room.code }, {}], ['room.create', { name: 'Ada', solo: false }, {}],
+    ]) ada.raw(clientMessage(type, { requestId: randomUUID(), payload, ...fields }));
+    ada.ws.resume();
+    await gone(ada);
+    expect(news(ada, from)).toEqual(['room.closed']);
+    const { snapshot } = await owner.ok('room.resume');
+    expect(snapshot.roster.participants.map((p) => p.name)).toEqual(['Host']);
+    await owner.submit('host');
+    expect((await owner.ok('peers.list', {}, { roundId })).submissions.map((s) => s.authorName)).toEqual(['Host']);
+    expect(server.lines.filter((l) => l.level === 'error')).toEqual([]);
+  });
+  test('neither the old join request nor a saved room leads back, in any tab and after any delay', async () => {
+    const server = await start();
+    const [owner] = await server.room();
+    const ada = await server.client();
+    const requestId = randomUUID();
+    await ada.enter('room.join', { name: 'Ada', code: owner.room.code }, { requestId });
+    await remove(owner, [ada]);
+    await gone(ada);
+    // Long enough for the server to forget the requests of browsers that are not connected.
+    server.clock.advance(60 * 60_000);
+    await wait(FAST.sweepIntervalMs * 4);
+    const tabs = [await server.client(ada.cookie), await server.client(ada.cookie)];
+    for (const tab of [...tabs, ...tabs]) {
+      expect((await joinRequest(tab, 'Ada', owner.room.code, requestId)).error.code).toBe('REMOVED');
+      expect(await tab.refused('room.resume', {}, { roomId: owner.room.id })).toBe('REMOVED');
+      expect(await tab.refused('peers.list', {}, { roomId: owner.room.id, roundId: owner.round().id })).toBe('UNAUTHENTICATED');
+    }
+    expect((await owner.ok('room.resume')).snapshot.roster.participants).toHaveLength(1);
+
+    // A new request with the code is a new membership, and the old request still belongs to the old one.
+    const [tab, other] = tabs;
+    await tab.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(tab.self).toMatchObject({ name: 'Ada', isOwner: false, holdsEditor: true });
+    expect(idOf(tab)).not.toBe(idOf(ada));
+    expect((await joinRequest(other, 'Ada', owner.room.code, requestId)).error.code).toBe('REMOVED');
+    expect((await other.enter('room.resume', {}, { roomId: owner.room.id })).self.participantId).toBe(idOf(tab));
+    await until(() => owner.roster().activeCount === 2);
+    expect(names(owner)).toEqual(['Host', 'Ada']);
+    expect(await remove(owner, [ada])).toMatchObject({ removed: [], unavailable: [idOf(ada)] });
+    // Without the code there is no way in.
+    await remove(owner, [tab]);
+    await owner.ok('room.rotateCode');
+    const last = await server.client(ada.cookie);
+    expect((await joinRequest(last, 'Ada', owner.room.code)).error.code).toBe('ROOM_NOT_FOUND');
+  });
+  test('submitted work stays comparable, and its author keeps the name on it', async () => {
+    const [owner, ada, bo, cy] = await shared.room(['Ada', 'Bo', 'Cy']);
+    const roundId = owner.round().id;
+    const sent = (await ada.submit('print("ada")')).result.submission;
+    await bo.submit('print("bo")');
+    await remove(owner, [ada]);
+    await gone(ada);
+    expect((await bo.ok('peers.open', { submissionId: sent.id }, { roundId })).submission).toEqual({ ...sent, source: 'print("ada")' });
+    expect(await cy.refused('peers.open', { submissionId: sent.id }, { roundId })).toBe('NOT_SUBMITTED');
+    await cy.submit('print("cy")');
+    for (const client of [bo, cy]) await client.next('peers.available', (p) => p.submissions.map((s) => s.authorName).join() === 'Ada,Bo,Cy');
+    expect((await cy.ok('peers.open', { submissionId: sent.id }, { roundId })).submission.source).toBe('print("ada")');
+
+    const back = await shared.client(ada.cookie);
+    const snapshot = await back.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(snapshot).toMatchObject({ submission: { mine: null }, submittedRounds: [] });
+    expect(await back.refused('peers.open', { submissionId: sent.id }, { roundId })).toBe('NOT_SUBMITTED');
+    await until(() => names(owner).includes('Ada (2)'));
+    expect((await back.submit('print("new")')).result.submission).toMatchObject({ authorName: 'Ada (2)', origin: 'individual' });
+    expect((await bo.ok('peers.list', {}, { roundId })).submissions.map((s) => s.authorName)).toEqual(['Ada', 'Bo', 'Cy', 'Ada (2)']);
+    // Nobody can take over the name by changing their own.
+    const tab = await shared.client(cy.cookie);
+    await tab.enter('room.join', { name: 'ada', code: owner.room.code });
+    await until(() => names(owner).includes('ada (3)'));
+  });
+  test('the question, the timer and the work of everyone else stay as they are', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    await owner.change('session.next');
+    const { revision } = await owner.change('session.adjust', { minutes: 25 });
+    await bo.next('round.changed', (e) => e.session.revision === revision);
+    await bo.submit('int main(void) { return 0; }', { language: 'C' });
+    const view = async (client) => {
+      const { snapshot: { serverTime: _time, roster: _roster, submission: { participants: _people, ...submission }, ...rest } } = await client.ok('room.resume');
+      return { ...rest, submission };
+    };
+    const before = [await view(owner), await view(bo)];
+    expect(before[1].submission.mine.language).toBe('C');
+    const changes = bo.events('round.changed').length;
+    shared.clock.advance(5000);
+    await remove(owner, [ada]);
+    expect([await view(owner), await view(bo)]).toEqual(before);
+    expect(bo.events('round.changed')).toHaveLength(changes);
+    expect(bo.events('editor.lease')).toEqual([]);
+    expect(stateOf(bo, bo)).toBe('submitted');
+    // Host commands go on from the revision the host already had.
+    expect((await owner.send('session.setDifficulty', { level: 'Practice' }, { baseRevision: revision })).type).toBe('ack');
+  });
+  test('programs in the sandbox are stopped, and no late result is recorded or delivered', async () => {
+    const signals = [];
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const server = await start({
+      env: fake.env,
+      fetchImpl: async (url, init) => { signals.push(init.signal); await held; return fetch(url, init); },
+    });
+    const [owner, ada] = await server.room(['Ada']);
+    const runId = randomUUID();
+    await ada.run('fake:prints 1', { language: 'C', runId });
+    await until(() => signals.length === 1);
+    await remove(owner, [ada]);
+    expect(signals[0].aborted).toBe(true);
+    release();
+    await until(() => server.lines.some((l) => l.event === 'runner.unavailable'));
+    const back = await server.client(ada.cookie);
+    await back.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect((await back.result('fake:prints 1', { language: 'C' })).runId).not.toBe(runId);
+    expect(back.events('execution.result')).toHaveLength(1);
+    for (const client of [owner, ada]) expect(client.events('execution.result')).toEqual([]);
+    expect(server.lines.filter((l) => l.level === 'error')).toEqual([]);
+  });
+  test('runs in the removed browser are forgotten at once, and those of others go on', async () => {
+    const server = await start({ timings: { browserJobMs: 1000 } });
+    const [owner, ada, bo] = await server.room(['Ada', 'Bo']);
+    const cookie = ada.cookie;
+    stopTimers();
+    const [runId, theirs] = [randomUUID(), randomUUID()];
+    const { inputs } = (await ada.run('print(1)', { runId })).result;
+    await bo.run('print(1)', { runId: theirs });
+    const outcome = { status: 'ok', cases: inputs.map(() => ({ exit: 'ok', stdout: 'x', stderr: '' })) };
+    const roundId = owner.round().id;
+    await remove(owner, [ada]);
+    await gone(ada);
+    const back = await server.client(cookie);
+    expect(await back.refused('execution.report', { runId, outcome }, { roomId: owner.room.id, roundId })).toBe('UNAUTHENTICATED');
+    await back.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(await back.refused('execution.report', { runId, outcome }, { roundId })).toBe('NOT_FOUND');
+    expect((await bo.send('execution.report', { runId: theirs, outcome }, { roundId })).type).toBe('ack');
+    expect((await bo.next('execution.result')).runId).toBe(theirs);
+    passTime(5000);
+    await Promise.all([back.settle(), owner.settle()]);
+    for (const client of [owner, ada, back]) expect(client.events('execution.result')).toEqual([]);
+  });
+  test('a tab of the same browser in another room stays there', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    const tab = await shared.client(ada.cookie);
+    const [other] = await shared.room();
+    await tab.enter('room.join', { name: 'Ada', code: other.room.code });
+    await remove(owner, [ada]);
+    await gone(ada);
+    expect((await tab.submit('print(1)')).type).toBe('ack');
+    expect(closings(tab)).toEqual([]);
+    await until(() => other.roster().activeCount === 2);
+  });
+  test('no part of the server still counts them as a member, not even a sandbox that ignores being stopped', async () => {
+    // The gateway alone, with sockets and a sandbox that this test controls.
+    const errors = [];
+    const waiting = [];
+    const feedback = createFeedbackEngine({ retriever: createRetriever(units), newId: randomUUID });
+    const recorded = vi.spyOn(feedback, 'record');
+    const gateway = createRoomGateway({
+      content: createContent({ units, runnerLanguages: ['Python'] }), feedback, submissions: createSubmissionStore(), materials: { deleteRoom() {} },
+      runner: { configured: true, run: () => new Promise((resolve) => { waiting.push(resolve); }) },
+      timings: TIMINGS, limits: LIMITS, logger: { error: (...details) => { errors.push(details); } },
+    });
+    const connect = (session) => {
+      const ws = Object.assign(new EventEmitter(), {
+        readyState: 1, bufferedAmount: 0, sent: [], send(text) { this.sent.push(JSON.parse(text)); }, close(code) { this.readyState = 2; this.code = code; },
+      });
+      gateway.accept(ws, { session, origin: 'http://localhost', address: 'local' });
+      return ws;
+    };
+    const send = (ws, type, payload, fields = {}) => {
+      const requestId = randomUUID();
+      ws.emit('message', Buffer.from(JSON.stringify(clientMessage(type, { requestId, payload, ...fields }))), false);
+      return ws.sent.find((m) => m.requestId === requestId).result;
+    };
+    try {
+      const [host, ada] = [connect('host-session'), connect('ada-session')];
+      const { room, session: { round } } = send(host, 'room.create', { name: 'Host', solo: false }).snapshot;
+      const { self } = send(ada, 'room.join', { name: 'Ada', code: room.code }).snapshot;
+      for (const ws of [ada, host]) send(ws, 'execution.run', { runId: 'r', language: 'Python', source: 'x' }, { roomId: room.id, roundId: round.id });
+      expect(gateway.member('ada-session', room.id).participant.id).toBe(self.participantId);
+
+      const { removed } = send(host, 'room.removeParticipants', { participantIds: [self.participantId] }, { roomId: room.id });
+      expect(removed).toEqual([self.participantId]);
+      expect([ada.code, ada.sent.at(-1).payload]).toEqual([CLOSE_CODES.removed, { reason: 'removed' }]);
+      expect(gateway.member('ada-session', room.id)).toBeNull();
+      expect(gateway.hasSession('ada-session')).toBe(false);
+      expect(gateway.member('host-session', room.id).participant.isOwner).toBe(true);
+
+      const { cases } = content.exercise(round.exercise.unitId, round.exercise.level);
+      for (const finish of waiting) finish({ status: 'ok', cases: cases.map(() => ({ status: 'completed', stdout: 'x', stderr: '', compilerOutput: '', line: null, signal: null })) });
+      await until(() => host.sent.some((m) => m.type === 'execution.result'));
+      expect(recorded.mock.calls.map(([attempt]) => attempt.participantId)).toEqual([host.sent[0].result.snapshot.self.participantId]);
+      expect(ada.sent.filter((m) => m.type === 'execution.result')).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { gateway.close(); }
+  });
+  test('the private sources stay closed to someone removed and open to the host', async () => {
+    const [owner, bo] = await shared.room(['Bo']);
+    await remove(owner, [bo]);
+    const status = async (cookie) => (await shared.fetch(`/api/rooms/${owner.room.id}/materials`, { cookie })).status;
+    expect([await status(owner.cookie), await status(bo.cookie)]).toEqual([200, 403]);
+  });
+  test('one roster revision always means one list, and no message or log holds anything private', async () => {
+    const server = await start();
+    const [owner, ada, bo, cy] = await server.room(['Ada', 'Bo', 'Cy']);
+    await ada.submit('SOURCEMARK');
+    await ada.ok('review.request', { needed: true }, { roundId: ada.round().id });
+    const acks = [await remove(owner, [ada]), await remove(owner, [ada, 'unknown'])];
+    const back = await server.client(ada.cookie);
+    await back.enter('room.join', { name: 'Ada', code: owner.room.code });
+    await until(() => owner.roster().activeCount === 4);
+    acks.push(await remove(owner, [bo, back]));
+    await Promise.all([owner.settle(), cy.settle()]);
+    const everyone = [owner, ada, bo, cy, back];
+    const lists = new Map();
+    for (const view of [...acks.map((a) => a.roster), ...everyone.flatMap((c) => [c.snapshot.roster, ...c.events('presence.roster')])]) {
+      expect(view).toEqual(lists.get(view.revision) ?? view);
+      lists.set(view.revision, view);
+    }
+    expect(owner.roster()).toEqual(acks.at(-1).roster);
+    const sent = JSON.stringify([everyone.map((c) => c.log), server.lines]);
+    expect(sent).not.toMatch(/SOURCEMARK|reviewRequested":true/);
+    for (const token of everyone.map((c) => c.cookie.split('=')[1])) {
+      for (const secret of [token, createHash('sha256').update(token).digest('base64url')]) expect(sent).not.toContain(secret);
+    }
+    expect(JSON.stringify(server.lines)).not.toMatch(/Ada|Bo|Cy/);
   });
 });
 

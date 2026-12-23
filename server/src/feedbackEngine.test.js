@@ -207,6 +207,17 @@ describe('attempt history', () => {
     record(attempt(countUp, (c) => done(c.output)));
     expect(engine.openUnits('room', 'ada').size).toBe(0);
   });
+  test('a person under a new ID keeps their help and history, and the old ID opens nothing', () => {
+    const { attemptId } = record(attempt(countUp, () => done('x')));
+    const other = record(attempt(countUp, () => done('x')), 'bo').attemptId;
+    const hint = reveal(attemptId, 'hint');
+    engine.transfer('room', 'ada', 'ada-2');
+    expect(reveal(attemptId, 'hint', { participantId: 'ada-2' })).toEqual(hint);
+    expect([...engine.openUnits('room', 'ada-2')]).toEqual([loops.id]);
+    expect(codeOf(() => reveal(attemptId, 'hint'))).toBe('NOT_FOUND');
+    expect(engine.openUnits('room', 'ada').size).toBe(0);
+    expect(codeOf(() => reveal(other, 'hint', { participantId: 'ada-2' }))).toBe('NOT_FOUND');
+  });
   test('deleting a room removes attempts and history', () => {
     const { attemptId } = record(attempt(countUp, () => done('x')));
     engine.deleteRoom('room');
