@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { BROWSER_LIMITS, CatalogSchema, ConfigSchema, LANGUAGES } from '@codestudy/shared';
+import { BROWSER_LIMITS, CatalogSchema, ConfigSchema, LANGUAGES, SANDBOX_LANGUAGES } from '@codestudy/shared';
 import { startFakeJudge0 } from '../../tests/fakes/judge0.mjs';
 import { createApp } from './index.js';
 import { originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
@@ -55,7 +55,7 @@ describe('public information', () => {
     const live = await start({ env: { ...fake.env, ANTHROPIC_API_KEY: 'sk-secret-value' } });
     const text = await (await live.fetch('/api/config')).text();
     const config = ConfigSchema.parse(JSON.parse(text));
-    expect(config.runner).toEqual({ configured: true, languages: LANGUAGES, browser: [] });
+    expect(config.runner).toEqual({ configured: true, languages: SANDBOX_LANGUAGES, browser: [] });
     expect(config.loopbackOnly).toBe(true);
     expect(text).not.toMatch(/sk-secret|judge0|127\.0\.0\.1/i);
     const off = await start({ env: { BROWSER_RUN: 'off' } });
@@ -303,14 +303,17 @@ describe('configuration', () => {
     expect(read({ NODE_ENV: 'production', PUBLIC_ORIGIN: 'http://localhost:4180' })).toMatchObject({ production: true, loopbackOnly: true });
     expect(read({ NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://study.example' }).loopbackOnly).toBe(false);
   });
-  test('uploads need an explicit promise of isolation in production', () => {
+  test('uploads are on unless they are turned off, in production too', () => {
     const production = { NODE_ENV: 'production', PUBLIC_ORIGIN: 'https://study.example' };
-    expect(read({}).uploadsEnabled).toBe(true);
-    expect(read({ UPLOADS_ENABLED: 'false' }).uploadsEnabled).toBe(false);
-    expect(read(production).uploadsEnabled).toBe(false);
-    expect(read({ ...production, UPLOADS_ENABLED: 'true' }).uploadsEnabled).toBe(false);
-    expect(read({ ...production, UPLOADS_ISOLATED: 'true' }).uploadsEnabled).toBe(false);
-    expect(read({ ...production, UPLOADS_ENABLED: 'true', UPLOADS_ISOLATED: 'true' }).uploadsEnabled).toBe(true);
+    for (const env of [{}, production]) {
+      expect(read(env).uploadsEnabled).toBe(true);
+      expect(read({ ...env, UPLOADS_ENABLED: '' }).uploadsEnabled).toBe(true);
+      expect(read({ ...env, UPLOADS_ENABLED: 'true' }).uploadsEnabled).toBe(true);
+      expect(read({ ...env, UPLOADS_ENABLED: 'false' }).uploadsEnabled).toBe(false);
+    }
+  });
+  test.each(['off', 'FALSE', '0', ' false'])('UPLOADS_ENABLED=%j stops the server instead of leaving uploads on', (value) => {
+    expect(() => read({ UPLOADS_ENABLED: value })).toThrow(/^UPLOADS_ENABLED must be "true" or "false"\.$/);
   });
   test('in production only the public address is a valid origin', () => {
     const production = { production: true, publicOrigin: 'https://study.example' };

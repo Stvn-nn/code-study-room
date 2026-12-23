@@ -106,6 +106,9 @@ export default function App({ createClient = createRoomClient, createMaterials =
   if (invite && room?.code === invite) setInvite('');
   const roundId = session?.round.id ?? null;
   const catalog = server.catalog;
+  // A question from the host's own files can allow fewer languages. The learner's own choice waits for the next one.
+  const allowed = session ? LANGUAGES.filter((name) => session.round.exercise.languages[name]) : LANGUAGES;
+  const language = allowed.includes(choice.language) ? choice.language : allowed[0];
 
   useEffect(() => {
     try { window.localStorage.setItem(LANGUAGE_KEY, choice.language); } catch { /* Storage is blocked: it lasts until a reload. */ }
@@ -117,8 +120,8 @@ export default function App({ createClient = createRoomClient, createMaterials =
   const browserLanguages = server.config?.runner.browser;
   useEffect(() => { if (browserLanguages) client.setBrowserLanguages(browserLanguages); }, [client, browserLanguages]);
   useEffect(() => {
-    if (roomId && browserLanguages?.includes(choice.language)) client.prepareLanguage(choice.language);
-  }, [client, roomId, browserLanguages, choice.language]);
+    if (roomId && browserLanguages?.includes(language)) client.prepareLanguage(language);
+  }, [client, roomId, browserLanguages, language]);
 
   // The join code is consumed once, so it does not linger in history or a later reload.
   useEffect(() => {
@@ -282,7 +285,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
               </div>
               <div className="csr-question">
                 <QuestionPanel
-                  session={session} language={picked.language} live={live} busy={busy === 'session'}
+                  session={session} language={language} live={live} busy={busy === 'session'}
                   reviewRequested={self.reviewRequested}
                   onRequestReview={(needed) => perform('session', () => client.requestReview(needed))}
                   onNext={isOwner ? () => perform('session', () => client.next()) : null}
@@ -303,8 +306,8 @@ export default function App({ createClient = createRoomClient, createMaterials =
               roomId={room.id}
               participantId={self.participantId}
               session={session}
-              language={picked.language}
-              onLanguageChange={(language) => setChoice((c) => ({ ...c, language }))}
+              language={language}
+              onLanguageChange={(next) => setChoice((c) => ({ ...c, language: next }))}
               connection={connection}
               holdsEditor={self.holdsEditor}
               onClaimEditor={() => perform('editor', () => client.claimEditor())}
@@ -374,7 +377,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
                 onForceSubmit={() => perform('collect', () => client.forceSubmit())}
                 onSelectSet={(setId) => perform('session', () => client.select({ setId }))}
                 onRemoveSet={(setId) => perform('session', () => client.removeSet(setId))}
-                onOpenUpload={() => openDialog('upload')}
+                onOpenUpload={server.config?.uploads.enabled ? () => openDialog('upload') : null}
               >
                 <UnitPicker
                   variant="settings"
@@ -403,7 +406,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
           )}
           {isOwner && (
             <StudyUpload
-              open={dialog === 'upload'} uploads={server.config?.uploads ?? { enabled: false, ocr: false }} state={study}
+              open={dialog === 'upload'} uploads={server.config?.uploads ?? { enabled: false }} state={study} language={picked.language}
               onAddFiles={materials.addFiles} onPaste={materials.paste} onRetry={materials.retry}
               onDelete={materials.remove} onClear={materials.clear} onClose={close} fallbackRef={settingsRef}
             >

@@ -85,7 +85,7 @@ export const feedback = (level = 'hint', overrides = {}) => ({
   confident: true, next: { hint: 'concept', concept: 'repair', repair: null }[level], ...overrides,
 });
 export const config = (overrides = {}) => ({
-  runner: { configured: true, languages: [...LANGUAGES], browser: [] }, ai: { review: false, generate: false }, uploads: { enabled: true, ocr: false }, loopbackOnly: true, ...overrides,
+  runner: { configured: true, languages: [...LANGUAGES], browser: [] }, ai: { review: false, generate: false }, uploads: { enabled: true }, loopbackOnly: true, ...overrides,
 });
 export const catalog = () => ({
   courses: ['Programming Fundamentals', 'Data Structures', 'Algorithms'], levels: [...LEVELS], languages: [...LANGUAGES],
@@ -95,13 +95,20 @@ export const catalog = () => ({
   })),
 });
 export const materialItem = (overrides = {}) => ({
-  id: 'item-1', materialId: 'mat-1', status: 'needs-review', reasons: ['A Python line may be missing a colon.'], startPage: 1, endPage: 1, method: 'text',
+  id: 'item-1', materialId: 'mat-1', status: 'needs-review', reasons: ['A Python line may be missing a colon.'], startPage: 1, endPage: 1, method: 'text', plain: false,
   original: '1. Complete this function.\ndef total(values)\n    return 0', working: '1. Complete this function.\ndef total(values)\n    return 0',
   suggestion: { text: '1. Complete this function.\ndef total(values):\n    return 0', reason: 'Adds the missing colon.', origin: 'local' },
   decision: 'pending', excluded: false, restrictions: 'Do not use sum().', unitId: 'u4', level: 'Foundation', language: 'Python', ...overrides,
 });
 export const material = (overrides = {}) => ({
-  id: 'mat-1', name: 'notes.txt', bytes: 120, status: 'done', error: null, pages: [{ number: 1, hasImage: false, warning: '' }], items: [materialItem()], ...overrides,
+  id: 'mat-1', name: 'notes.txt', bytes: 120, pages: [{ number: 1, hasImage: false, warning: '' }], items: [materialItem()], ...overrides,
+});
+/** What the host's browser found in a file, as the reader returns it. */
+export const readItem = (overrides = {}) => ({
+  text: '1. Print n.', startPage: 1, endPage: 1, method: 'text', notes: [], answers: false, heading: false, broken: false, fix: null, ...overrides,
+});
+export const reading = (overrides = {}) => ({
+  pages: [{ number: 1, text: '1. Print n.', notes: [], image: null }], items: [readItem()], ...overrides,
 });
 export const pack = (overrides = {}) => ({
   id: 'pack-1', title: 'Loops, custom', unitId: 'u4', kind: 'Hybrid', restrictions: 'Do not use sum().', itemId: 'item-1',

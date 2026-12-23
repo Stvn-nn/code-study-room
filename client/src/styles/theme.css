@@ -318,6 +318,22 @@
     .csr-field optgroup > option { margin-block-start: var(--s1); }
   }
 
+  /* Languages to pick from, drawn like the rows of a menu. */
+  .csr-languages { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--rail) * .8)), 1fr)); }
+  .csr-language {
+    position: relative; display: flex; align-items: center; gap: var(--s4); min-width: 0; min-height: var(--s12); padding: var(--s2) var(--s3);
+    border: var(--hairline) solid var(--line); border-radius: var(--radius-field); font: var(--label); cursor: pointer;
+  }
+  .csr-language::after { content: attr(data-extension) / ""; margin-inline-start: auto; color: var(--ink-muted); font: var(--code); }
+  .csr-language > input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .csr-language:hover { background: var(--surface-muted); }
+  .csr-language:has(> input:checked) { border-color: var(--accent); background: var(--surface-selected); color: var(--primary-pressed); }
+  .csr-language:has(> input:checked)::after {
+    content: ""; inline-size: var(--s2); block-size: var(--s3); margin-inline: auto var(--s1);
+    border: solid var(--accent); border-width: 0 var(--ring) var(--ring) 0; transform: rotate(45deg);
+  }
+  .csr-language:has(> input:focus-visible) { outline: var(--ring) solid var(--focus); outline-offset: var(--ring); }
+
   .csr-switch {
     position: relative; flex: none; margin: 0 0 0 auto; appearance: none; cursor: pointer;
     border: var(--hairline) solid var(--control-line); border-radius: var(--radius-pill); background: var(--control-line);
@@ -462,7 +478,7 @@
   .csr-dialog-remove { max-inline-size: calc(var(--rail) * 2); }
   .csr-dialog::backdrop { background: var(--scrim); }
   /* With a head, a body and a foot, only the body scrolls. A very short window scrolls the whole dialog. */
-  .csr-dialog[open]:has(> .csr-dialog-body) { display: flex; flex-direction: column; padding: var(--s0); }
+  .csr-dialog[open]:has(.csr-dialog-body) { display: flex; flex-direction: column; padding: var(--s0); }
   .csr-dialog-head {
     display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3);
     padding: var(--s5) var(--s5) var(--s3);

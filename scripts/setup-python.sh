@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create .venv with the pinned document-extraction packages. Pass a Python 3.12 path to override.
+# Create .venv for the tests, with the pinned packages that make sample documents. The app itself does not use it. Pass a Python 3.12 path to override.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [ -n "${1:-}" ]; then "$1" -m venv .venv

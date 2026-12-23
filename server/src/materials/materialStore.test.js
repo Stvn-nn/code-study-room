@@ -1,15 +1,27 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ConfigSchema, LANGUAGES, LEVELS, MaterialItemSchema, MaterialSchema, MaterialsViewSchema, PackSchema, TIMINGS } from '@codestudy/shared';
+import { nodeReader } from '../../../client/src/core/testing/nodeReader.js';
+import { createDocuments } from '../../../tests/fixtures/documents.js';
+import { readItem } from '../../../tests/fixtures/views.js';
 import { startFakeJudge0 } from '../../../tests/fakes/judge0.mjs';
 import { AI_ENV, approval, candidate, scriptedAi } from '../testing/ai.js';
 import { units } from '../testing/content.js';
-import { createDocuments } from '../testing/documents.js';
-import { PROGRAM_MS, PROGRAM_TEST_MS, startServer, until, wait } from '../testing/harness.js';
+import { PROGRAM_TEST_MS, startServer, until } from '../testing/harness.js';
 
 vi.setConfig({ testTimeout: PROGRAM_TEST_MS });
 const [unit] = units;
 const open = [];
 const start = async (options) => { const s = await startServer(options); open.push(s); return s; };
+// The host's browser reads the files, so these tests read them with the same code and send the result.
+const readFile = nodeReader();
+async function readingOf(name, bytes, options) {
+  const { pages, items } = await readFile({ name, bytes: new Uint8Array(Buffer.from(bytes)), ...options });
+  return { pages: pages.map((p) => ({ ...p, image: p.image && Buffer.from(p.image).toString('base64') })), items };
+}
+/** An upload that no reader made. */
+const raw = (overrides = {}) => ({
+  name: 'a.txt', bytes: 8, language: null, pages: [{ number: 1, text: 'Print n.', notes: [], image: null }], items: [readItem({ text: 'Print n.' })], ...overrides,
+});
 let documents;
 let fake;
 let server;
@@ -24,9 +36,8 @@ afterAll(async () => { await server.close(); await fake.close(); });
 /** The host's view of the material endpoints, with every reply checked against the contract. */
 function hostOf(owner) {
   const call = async (method, path, body, schema) => {
-    const raw = Buffer.isBuffer(body);
     const response = await owner.server.fetch(`/api/rooms/${owner.room.id}/${path}`, {
-      method, cookie: owner.cookie, ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
+      method, cookie: owner.cookie, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const value = await response.json();
     if (!response.ok) return { status: response.status, code: value.error.code, message: value.error.message };
@@ -35,12 +46,14 @@ function hostOf(owner) {
   const host = {
     call, cookie: owner.cookie,
     view: () => call('GET', 'materials', undefined, MaterialsViewSchema),
-    /** Looks until the check holds. The limit is 300 requests a minute, so the clock pays 200 ms for each look, however many a slow reader needs. */
-    watch: (check, what) => until(async () => { owner.server.clock.advance(200); return check(await host.view()); }, what, PROGRAM_MS),
-    upload: (name, bytes) => call('POST', `materials?name=${encodeURIComponent(name)}`, Buffer.from(bytes), MaterialSchema),
-    async read(name, bytes) {
-      const { id } = await host.upload(name, bytes);
-      return host.watch(({ materials }) => materials.find((m) => m.id === id && ['done', 'failed'].includes(m.status)), 'the file');
+    send: (upload) => call('POST', 'materials', upload, MaterialSchema),
+    async read(name, bytes, language = null) {
+      const size = Buffer.from(bytes).length;
+      return host.send({ name, bytes: size, language, ...await readingOf(name, bytes) });
+    },
+    async reread(item, name, bytes) {
+      const { items } = await readingOf(name, bytes, { first: item.startPage, last: item.endPage, plain: !item.plain });
+      return call('POST', `items/${item.id}/reparse`, { plain: !item.plain, items }, MaterialItemSchema);
     },
     patch: (id, patch) => call('PATCH', `items/${id}`, patch, MaterialItemSchema),
     prepare: (id, options = {}) => call('POST', `items/${id}/packs`, { kind: 'Hybrid', useAi: false, consent: false, language: 'Python', ...options }, PackSchema),
@@ -65,13 +78,13 @@ describe('access', () => {
     const [, stranger] = await room();
     const consent = { consent: true, language: 'Python' };
     const endpoints = [
-      ['GET', 'materials'], ['POST', 'materials?name=a.txt', 'x'], ['DELETE', 'materials'], ['DELETE', `materials/${id}`], ['POST', `materials/${id}/reparse`], ['GET', `materials/${id}/pages/1`],
-      ['PATCH', `items/${item.id}`, { excluded: true }], ['POST', `items/${item.id}/reparse`], ['POST', `items/${item.id}/review`, consent],
+      ['GET', 'materials'], ['POST', 'materials', raw()], ['DELETE', 'materials'], ['DELETE', `materials/${id}`], ['GET', `materials/${id}/pages/1`],
+      ['PATCH', `items/${item.id}`, { excluded: true }], ['POST', `items/${item.id}/reparse`, { plain: true, items: [readItem()] }], ['POST', `items/${item.id}/review`, consent],
       ['POST', `items/${item.id}/packs`, { kind: 'Hybrid', useAi: false, ...consent }], ['PATCH', `packs/${pack.id}`, { title: 'Mine' }], ['POST', `packs/${pack.id}/regenerate`, { level: 'Practice', ...consent }],
     ];
     for (const [method, path, body] of endpoints) {
       for (const [who, cookie, status] of [['nobody', undefined, 401], ['participant', ada.cookie, 403], ['stranger', stranger.cookie, 403]]) {
-        const response = await server.fetch(`/api/rooms/${owner.room.id}/${path}`, { method, cookie, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
+        const response = await server.fetch(`/api/rooms/${owner.room.id}/${path}`, { method, cookie, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
         expect(response.status, `${who} ${method} ${path}`).toBe(status);
         expect(await response.text()).not.toMatch(/integers|exam\.pdf/);
       }
@@ -86,7 +99,7 @@ describe('access', () => {
   test('a host who left, an ended room and a foreign origin are refused', async () => {
     const [host, owner] = await room(['Ada']);
     const url = `/api/rooms/${owner.room.id}/materials`;
-    expect((await server.fetch(`${url}?name=a.txt`, { method: 'POST', cookie: owner.cookie, body: 'x', headers: { origin: 'https://evil.example' } })).status).toBe(403);
+    expect((await server.fetch(url, { method: 'POST', cookie: owner.cookie, body: JSON.stringify(raw()), headers: { origin: 'https://evil.example' } })).status).toBe(403);
     await owner.ok('room.leave');
     expect(await host.view()).toMatchObject({ status: 403 });
     expect((await server.fetch('/api/rooms/unknown/materials', { cookie: owner.cookie })).status).toBe(403);
@@ -94,7 +107,7 @@ describe('access', () => {
   });
   test('unknown paths, methods and bodies are refused', async () => {
     const [host] = await room();
-    for (const [method, path] of [['GET', 'other'], ['PUT', 'materials'], ['GET', 'materials/x/pages/one'], ['GET', 'materials/x/pages/1/2'], ['DELETE', 'packs/x'], ['DELETE', 'materials/__proto__']]) {
+    for (const [method, path] of [['GET', 'other'], ['PUT', 'materials'], ['GET', 'materials/x/pages/one'], ['GET', 'materials/x/pages/1/2'], ['DELETE', 'packs/x'], ['POST', 'materials/x/reparse'], ['DELETE', 'materials/__proto__']]) {
       expect(await host.call(method, path), `${method} ${path}`).toMatchObject({ status: 404, code: 'NOT_FOUND' });
     }
     const item = await host.question();
@@ -106,49 +119,105 @@ describe('access', () => {
 });
 
 describe('uploads', () => {
-  test('a file is queued, read, shown with its pages and never announced to the room', async () => {
+  test('a file is shown with its pages at once and never announced to the room', async () => {
     const [host, , ada] = await room(['Ada']);
     const seen = ada.log.length;
-    expect(await host.upload('exam.pdf', documents['exam.pdf'])).toMatchObject({ name: 'exam.pdf', status: 'queued', items: [], error: null });
-    const material = await host.watch(({ materials }) => materials.find((m) => m.status === 'done'));
+    const material = await host.read('exam.pdf', documents['exam.pdf']);
+    expect(material).toMatchObject({ name: 'exam.pdf', bytes: documents['exam.pdf'].length });
     expect(material.pages).toEqual([{ number: 1, hasImage: true, warning: '' }, { number: 2, hasImage: true, warning: '' }]);
     expect(material.items[0]).toMatchObject({ status: 'ready', startPage: 1, endPage: 2, restrictions: 'Do not use the sum function.', decision: 'pending', excluded: false });
+    expect((await host.view()).materials).toEqual([material]);
     const image = await server.fetch(`/api/rooms/${ada.room.id}/materials/${material.id}/pages/2`, { cookie: host.cookie });
     expect([image.headers.get('content-type'), image.headers.get('cache-control')]).toEqual(['image/jpeg', 'no-store']);
+    expect([...new Uint8Array(await image.arrayBuffer()).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
     expect(ada.log).toHaveLength(seen);
   });
   test('names are cleaned and types, sizes and counts are limited', async () => {
     const small = await start({ env: fake.env, limits: { materialsPerRoom: 2, materialBytes: 1000 } });
     const [host] = await room([], small);
-    expect((await host.upload('..\\..\\etc/\u202enotes.txt', 'Print n.')).name).toBe('notes.txt');
-    expect(await host.upload('run.exe', 'x')).toMatchObject({ status: 400, code: 'MATERIAL_REJECTED' });
-    expect(await host.upload('a.txt', '')).toMatchObject({ status: 400, code: 'MATERIAL_REJECTED' });
-    expect(await host.upload('a.txt', 'x'.repeat(1001))).toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' });
-    await host.upload('b.txt', 'Print m.');
-    expect(await host.upload('c.txt', 'Print k.')).toMatchObject({ status: 429 });
+    expect((await host.send(raw({ name: '..\\..\\etc/\u202enotes.txt' }))).name).toBe('notes.txt');
+    expect(await host.send(raw({ name: 'run.exe' }))).toMatchObject({ status: 400, code: 'MATERIAL_REJECTED' });
+    expect(await host.send(raw({ items: [] }))).toMatchObject({ status: 400, code: 'PAYLOAD_INVALID' });
+    expect(await host.send(raw({ items: [readItem({ text: 'x'.repeat(1001) })] }))).toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' });
+    await host.send(raw({ name: 'b.txt' }));
+    expect(await host.send(raw({ name: 'c.txt' }))).toMatchObject({ status: 429 });
   });
-  test('a file that cannot be read says why, and can be tried again', async () => {
+  test('the space for pictures is limited for a whole room', async () => {
     const [host] = await room();
-    const failed = await host.read('broken.pdf', 'not a pdf');
-    expect(failed).toMatchObject({ status: 'failed', error: 'This is not a PDF file.', items: [] });
-    expect(await host.call('POST', `materials/${failed.id}/reparse`, undefined, MaterialSchema)).toMatchObject({ status: 'queued', error: null });
-    await host.watch(({ materials }) => materials[0].status === 'failed');
+    const image = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(1_100_000)]).toString('base64');
+    const big = raw({ pages: [1, 2, 3, 4, 5].map((number) => ({ number, text: '', notes: [], image })) });
+    let sent = 0;
+    let last;
+    do { last = await host.send(big); sent += 1; } while (!last.code && sent < 20);
+    expect(last).toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' });
+    const each = 5 * 1_100_003; // the one that reaches the limit still fits
+    expect((sent - 1) * each).toBeLessThan(64 * 1024 * 1024 + each);
+  });
+  test('what a browser sends is not trusted', async () => {
+    const [host] = await room();
+    const page = raw().pages[0];
+    const image = (bytes) => ({ pages: [{ ...page, image: Buffer.from(bytes).toString('base64') }] });
+    const bad = [
+      image('<html><script>alert(1)</script>'), image([0x89, 0x50, 0x4e, 0x47]), { pages: [{ ...page, image: 'not base64!' }] }, { pages: [] },
+      { pages: Array.from({ length: 13 }, (_, i) => ({ ...page, number: i + 1 })) }, { pages: [{ ...page, number: 0 }] }, { pages: [{ ...page, text: 'x'.repeat(18_001) }] },
+      { items: Array.from({ length: 61 }, () => readItem()) }, { items: [readItem({ startPage: 2 })] }, { items: [readItem({ method: 'magic' })] }, { items: [{ ...readItem(), status: 'ready' }] },
+      { language: 'Lua' }, { bytes: 9 * 1024 * 1024 }, { name: '' }, { ownerId: 'x' },
+    ];
+    for (const change of bad) expect(await host.send(raw(change)), JSON.stringify(change).slice(0, 60)).toMatchObject({ status: 400, code: 'PAYLOAD_INVALID' });
+    expect(await host.view()).toEqual({ materials: [], packs: [] });
   });
   test('uploads can be off while the rest keeps working', async () => {
     const off = await start({ env: { UPLOADS_ENABLED: 'false' } });
     const [host] = await room([], off);
     expect(ConfigSchema.parse(await (await off.fetch('/api/config')).json()).uploads.enabled).toBe(false);
     expect(await host.view()).toEqual({ materials: [], packs: [] });
-    expect(await host.upload('a.txt', 'Print n.')).toMatchObject({ status: 403, code: 'UPLOADS_DISABLED' });
+    expect(await host.send(raw())).toMatchObject({ status: 403, code: 'UPLOADS_DISABLED' });
   });
-  test('deleting a source while it is read leaves nothing behind', async () => {
+  test('a room that ends while a file arrives keeps nothing of it', async () => {
+    const [host, owner] = await room(['Ada']);
+    const text = JSON.stringify(raw());
+    let rest;
+    const body = new ReadableStream({ start(stream) {
+      stream.enqueue(Buffer.from(text.slice(0, 20)));
+      rest = () => { stream.enqueue(Buffer.from(text.slice(20))); stream.close(); };
+    } });
+    const answer = server.fetch(`/api/rooms/${owner.room.id}/materials`, { method: 'POST', cookie: host.cookie, body, duplex: 'half' });
+    await owner.ok('room.leave');
+    rest();
+    expect((await answer).status).toBe(403);
+  });
+  test('deleting sources leaves nothing behind', async () => {
     const [host] = await room();
-    const one = await host.upload('exam.pdf', documents['exam.pdf']);
-    await host.upload('columns.pdf', documents['columns.pdf']);
+    const one = await host.read('exam.pdf', documents['exam.pdf']);
+    const two = await host.read('columns.pdf', documents['columns.pdf']);
     expect(await host.call('DELETE', `materials/${one.id}`)).toEqual({ ok: true });
+    expect(await host.call('GET', `materials/${one.id}/pages/1`)).toMatchObject({ status: 404 });
+    expect((await host.view()).materials.map((m) => m.id)).toEqual([two.id]);
     expect(await host.call('DELETE', 'materials')).toEqual({ ok: true });
-    await wait(900);
     expect(await host.view()).toEqual({ materials: [], packs: [] });
+  });
+});
+
+describe('code files', () => {
+  const FILES = [
+    ['a.py', 'Python', '# Print the total of a list.\nprint(0)'], ['Main.java', 'Java', '// Print the total of a list.\nclass Main {}'], ['a.ts', 'TypeScript', '// Print the total of a list.\nlet n: number = 1;'],
+    ['a.go', 'Go', '// Print the total of a list.\npackage main'], ['a.rs', 'Rust', '// Print the total of a list.\nfn main() {}'], ['a.kt', 'Kotlin', '// Print the total of a list.\nfun main() {}'],
+  ];
+  test.each(FILES)('%s becomes a question to answer in %s', async (name, language, code) => {
+    const [host] = await room();
+    const { items } = await host.read(name, code);
+    expect(items).toMatchObject([{ language, status: 'ready', original: code }]);
+  });
+  test('code nobody can type here is answered in the language the host chose, all the way to the room', async () => {
+    const [host, owner, ada] = await room(['Ada']);
+    const { items: [item] } = await host.read('total.lua', '-- Print the total of a list.\nlocal total = 0', 'Go');
+    expect(item).toMatchObject({ language: 'Go', status: 'needs-review', reasons: [expect.stringContaining('written in Lua. Learners answer in Go')] });
+    await host.patch(item.id, { unitId: unit.id, level: 'Foundation', decision: 'accepted' });
+    const pack = await host.prepare(item.id);
+    expect(pack.languages).toEqual(['Go']);
+    await publish(owner, pack.id);
+    await until(() => ada.session().setId);
+    expect(Object.keys(ada.round().exercise.starters)).toEqual(['Go']);
   });
 });
 
@@ -189,8 +258,10 @@ describe('reviewing a question', () => {
     expect(await host.patch(item.id, { working: 'Print n.\nAnswer: print(n)' })).toMatchObject({ status: 'needs-review' });
     expect(await host.patch(item.id, { working: '' })).toMatchObject({ status: 'unavailable' });
     const scan = await host.read('scan.pdf', documents['scan.pdf']);
-    const blank = scan.items.find((i) => i.status === 'unavailable');
-    if (!blank) { expect(scan.items.some((i) => i.method === 'ocr')).toBe(true); return; }
+    expect(scan.items.some((i) => i.method === 'ocr' && i.status === 'needs-review')).toBe(true);
+    const page = (number) => ({ number, text: '', notes: [], image: null });
+    const { items: [, blank] } = await host.send(raw({ pages: [page(1), page(2)], items: [readItem(), readItem({ text: '', startPage: 2, endPage: 2, method: 'ocr', notes: ['Type the question.'] })] }));
+    expect(blank.status).toBe('unavailable');
     expect(await host.patch(blank.id, { working: 'Sum two integers. You must read one line.' })).toMatchObject({ status: 'ready', restrictions: 'You must read one line.', startPage: 2 });
   });
   test('a rule of the source stays when the host rewrites the question without it', async () => {
@@ -203,12 +274,14 @@ describe('reviewing a question', () => {
   test('one question can be read again from its page, both ways', async () => {
     const [host] = await room();
     const { items } = await host.read('table.pdf', documents['table.pdf']);
-    const again = await host.call('POST', `items/${items[0].id}/reparse`, undefined, MaterialItemSchema);
-    expect(again).toMatchObject({ id: items[0].id, startPage: 1 });
+    const again = await host.reread(items[0], 'table.pdf', documents['table.pdf']);
+    expect(again).toMatchObject({ id: items[0].id, startPage: 1, plain: true });
     expect(again.original).not.toBe('');
-    const back = await host.call('POST', `items/${items[0].id}/reparse`, undefined, MaterialItemSchema);
-    expect(back).toMatchObject({ original: items[0].original, reasons: items[0].reasons });
+    const back = await host.reread(again, 'table.pdf', documents['table.pdf']);
+    expect(back).toMatchObject({ plain: false, original: items[0].original, reasons: items[0].reasons });
     expect((await host.view()).materials[0].items[1]).toEqual(items[1]);
+    const other = await host.call('POST', `items/${items[1].id}/reparse`, { plain: true, items: [readItem({ text: 'Bake bread.' })] });
+    expect(other).toMatchObject({ status: 400, message: expect.stringContaining('was not found again') });
   });
 });
 

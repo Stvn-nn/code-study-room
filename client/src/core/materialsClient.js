@@ -1,9 +1,9 @@
-// Host-only upload and review requests. These are plain HTTP calls: no room state arrives this way.
+// Host-only study material. Files are read here, in the host's browser, and only their pages and questions are
+// sent. These are plain HTTP calls: no room state arrives this way.
 import {
-  ERRORS, LIMITS, MaterialItemSchema, MaterialSchema, MaterialsViewSchema, PackSchema, RoomError,
+  ERRORS, LIMITS, MATERIAL_EXTENSIONS, MaterialItemSchema, MaterialSchema, MaterialsViewSchema, otherLanguage, PackSchema, RoomError,
+  extensionOf,
 } from '@codestudy/shared';
-
-export const POLL_MS = 1500;
 
 const idle = Object.freeze({ status: 'idle', uploads: [], materials: [], packs: [], error: null });
 const STATUS_CODES = {
@@ -22,18 +22,31 @@ async function failureFrom(response) {
   return new RoomError(STATUS_CODES[response.status] ?? 'INTERNAL');
 }
 
-export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.fetch(input, init) } = {}) {
+/** Bytes as base64. In pieces, because one call cannot take a whole picture. */
+function encode(bytes) {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(text);
+}
+
+// The reader is large, so it loads with the first file.
+async function loadReader() {
+  const { createMaterialReader } = await import('./materialReader.js');
+  return createMaterialReader();
+}
+
+export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.fetch(input, init), openReader = loadReader } = {}) {
   let state = idle;
   const listeners = new Set();
   let roomId = null;
   let epoch = 0; // changes when the room changes or everything is cleared
-  let version = 0; // changes with every local update, so an older poll cannot undo it
-  let pollTimer = null;
+  let version = 0; // changes with every local update, so an older answer cannot undo it
+  let opening = null;
   let draining = null;
   let counter = 0;
   const queue = [];
-  const files = new Map(); // upload id -> { name, body, controller }
-  const rereading = new Set(); // failed materials with a reparse request on its way
+  const files = new Map(); // upload id -> { file, language, controller }
+  const originals = new Map(); // material id -> its file, for reading a question again
 
   function set(patch) {
     state = { ...state, ...patch };
@@ -61,16 +74,16 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     }
   }
 
-  const sendJson = (path, method, value, schema) => request(path, {
-    method, schema, type: 'application/json', body: JSON.stringify(value),
+  const sendJson = (path, method, value, schema, signal) => request(path, {
+    method, schema, signal, type: 'application/json', body: JSON.stringify(value),
   });
 
-  const unfinished = () => state.materials.some((m) => m.status === 'queued' || m.status === 'reading');
-
-  function schedulePoll() {
-    clearTimeout(pollTimer);
-    pollTimer = null;
-    if (roomId && unfinished()) pollTimer = setTimeout(refresh, POLL_MS);
+  function reader() {
+    opening ??= openReader().catch(() => {
+      opening = null;
+      throw new RoomError('INTERNAL', 'The parts that read files did not load. Check your connection and try again.');
+    });
+    return opening;
   }
 
   async function refresh() {
@@ -84,7 +97,6 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       if (started.epoch !== epoch) return;
       set({ status: state.status === 'loading' ? 'error' : state.status, error: error.message });
     }
-    schedulePoll();
   }
 
   function upsert(list, value) {
@@ -106,8 +118,7 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     for (const item of files.values()) item.controller?.abort();
     files.clear();
     queue.length = 0;
-    clearTimeout(pollTimer);
-    pollTimer = null;
+    originals.clear();
   }
 
   async function sendOne(id) {
@@ -115,23 +126,28 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     if (!item) return;
     const started = epoch;
     item.controller = new AbortController();
-    setUpload(id, { status: 'sending', error: null });
+    setUpload(id, { status: 'reading', error: null });
     try {
-      const material = await request(`/materials?name=${encodeURIComponent(item.name)}`, {
-        method: 'POST', body: item.body, type: 'application/octet-stream', signal: item.controller.signal, schema: MaterialSchema,
-      });
+      const { signal } = item.controller;
+      const { pages, items } = await (await reader()).read(item.file, { signal });
+      if (started !== epoch || !files.has(id)) return;
+      setUpload(id, { status: 'sending' });
+      const material = await sendJson('/materials', 'POST', {
+        name: item.file.name, bytes: item.file.size, language: item.language, items,
+        pages: pages.map((page) => ({ ...page, image: page.image && encode(page.image) })),
+      }, MaterialSchema, signal);
       if (started !== epoch || !files.has(id)) return;
       files.delete(id);
+      originals.set(material.id, item.file);
       version += 1;
       set({ status: 'ready', uploads: state.uploads.filter((u) => u.id !== id), materials: upsert(state.materials, material) });
-      schedulePoll();
     } catch (error) {
       if (started !== epoch || !files.has(id)) return;
       setUpload(id, { status: 'failed', error: error.message });
     }
   }
 
-  // One upload at a time.
+  // One file at a time.
   function drain() {
     draining ??= (async () => {
       // Yield first, so `draining` is assigned before an empty queue could clear it.
@@ -142,25 +158,27 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     return draining;
   }
 
-  function refusal(body) {
+  function refusal(file) {
     const held = state.materials.length + state.uploads.filter((u) => u.status !== 'failed').length;
-    if (body.size === 0) return 'This file is empty.';
-    if (body.size > LIMITS.materialBytes) return `This file is larger than ${MEGABYTES} MiB.`;
+    if (!MATERIAL_EXTENSIONS.includes(extensionOf(file.name))) return 'This file type is not supported.';
+    if (file.size === 0) return 'This file is empty.';
+    if (file.size > LIMITS.materialBytes) return `This file is larger than ${MEGABYTES} MiB.`;
     if (held >= LIMITS.materialsPerRoom) return `A room holds up to ${LIMITS.materialsPerRoom} sources. Delete one first.`;
     return null;
   }
 
-  function add(name, body) {
+  function add(file, language) {
     counter += 1;
     const id = `upload-${counter}`;
-    const error = refusal(body);
-    files.set(id, { name, body, controller: null });
-    set({ uploads: [...state.uploads, { id, name, status: error ? 'failed' : 'waiting', error }] });
+    const error = refusal(file);
+    files.set(id, { file, language, controller: null });
+    set({ uploads: [...state.uploads, { id, name: file.name, status: error ? 'failed' : 'waiting', error }] });
     if (!error) queue.push(id);
   }
 
   // The upload actions never reject: the upload view calls them directly and reads errors from state.
-  function addFiles(list) {
+  // `language` is the one to answer in, for code in a language that cannot be typed here.
+  function addFiles(list, { language = null } = {}) {
     const chosen = Array.from(list ?? []);
     if (!roomId) {
       set({ error: noRoom().message });
@@ -171,7 +189,7 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       return Promise.resolve();
     }
     set({ error: null });
-    for (const file of chosen) add(file.name, file);
+    for (const file of chosen) add(file, otherLanguage(file.name) ? language : null);
     return drain();
   }
 
@@ -200,28 +218,18 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     return pack;
   }
 
-  // The server still has the file, so a source that failed to read is read again rather than resent.
-  async function reparseMaterial(id) {
-    if (rereading.has(id) || !state.materials.some((m) => m.id === id && m.status === 'failed')) return;
-    rereading.add(id);
-    const started = epoch;
-    set({ error: null });
-    try {
-      const material = await request(`/materials/${encodeURIComponent(id)}/reparse`, { method: 'POST', schema: MaterialSchema });
-      if (started === epoch) {
-        version += 1;
-        set({ materials: upsert(state.materials, material) });
-        schedulePoll();
-      }
-    } catch (error) {
-      if (started === epoch) set({ error: error.message });
-    } finally {
-      rereading.delete(id);
-    }
-  }
-
   const itemPath = (id) => `/items/${encodeURIComponent(id)}`;
   const packPath = (id) => `/packs/${encodeURIComponent(id)}`;
+
+  /** Read one question again from its own pages, switching between the two ways of reading a page. */
+  async function readAgain(itemId) {
+    const item = state.materials.flatMap((m) => m.items).find((i) => i.id === itemId);
+    const file = item && originals.get(item.materialId);
+    if (!file) throw new RoomError('MATERIAL_REJECTED', 'This page was reloaded, so it no longer has the file. Add the file again to read it again.');
+    const plain = !item.plain;
+    const { items } = await (await reader()).read(file, { first: item.startPage, last: item.endPage, plain });
+    return sendJson(`${itemPath(itemId)}/reparse`, 'POST', { plain, items }, MaterialItemSchema);
+  }
 
   return {
     getState: () => state,
@@ -257,20 +265,17 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       return addFiles([new File([text], name, { type: 'text/plain' })]);
     },
 
-    /** A failed upload is sent again. A source the server could not read is read again. */
+    /** Read and send a failed upload again. */
     retry(id) {
-      const item = files.get(id);
-      if (!item) return reparseMaterial(id);
-      const uploadId = id;
-      const upload = state.uploads.find((u) => u.id === uploadId);
+      const upload = state.uploads.find((u) => u.id === id);
       if (upload?.status !== 'failed') return Promise.resolve();
-      const error = refusal(item.body);
+      const error = refusal(files.get(id).file);
       if (error) {
-        setUpload(uploadId, { error });
+        setUpload(id, { error });
         return Promise.resolve();
       }
-      setUpload(uploadId, { status: 'waiting', error: null });
-      queue.push(uploadId);
+      setUpload(id, { status: 'waiting', error: null });
+      queue.push(id);
       return drain();
     },
 
@@ -288,13 +293,13 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       }
       if (started !== epoch) return;
       version += 1;
+      originals.delete(id);
       const gone = new Set(state.materials.find((m) => m.id === id)?.items.map((i) => i.id));
       set({
         error: null,
         materials: state.materials.filter((m) => m.id !== id),
         packs: state.packs.filter((p) => !gone.has(p.itemId)),
       });
-      schedulePoll();
     },
 
     async clear() {
@@ -306,7 +311,6 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
       } catch (error) {
         if (started === epoch) {
           set({ error: error.message });
-          schedulePoll();
         }
         return;
       }
@@ -316,7 +320,7 @@ export function createMaterialsClient({ fetchImpl = (input, init) => globalThis.
     },
 
     patchItem: (itemId, patch) => changeItem(sendJson(itemPath(itemId), 'PATCH', patch, MaterialItemSchema)),
-    reparseItem: (itemId) => changeItem(request(`${itemPath(itemId)}/reparse`, { method: 'POST', schema: MaterialItemSchema })),
+    reparseItem: (itemId) => changeItem(readAgain(itemId)),
     reviewItem: (itemId, options) => changeItem(sendJson(`${itemPath(itemId)}/review`, 'POST', options, MaterialItemSchema)),
     preparePack: (itemId, options) => changePack(sendJson(`${itemPath(itemId)}/packs`, 'POST', options, PackSchema)),
     patchPack: (packId, patch) => changePack(sendJson(packPath(packId), 'PATCH', patch, PackSchema)),

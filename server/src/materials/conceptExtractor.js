@@ -1,11 +1,11 @@
 // Suggestions about an extracted question: concept, level, language, restrictions, and signs that it
 // holds an answer or an intentional defect. Nothing here changes the text.
-import { LANGUAGES, LEVELS, LIMITS } from '@codestudy/shared';
+import { fileLanguage, LANGUAGES, LEVELS, LIMITS } from '@codestudy/shared';
 import { clearWinner } from './knowledgeRetriever.js';
 
-const BY_EXTENSION = { '.py': 'Python', '.java': 'Java', '.c': 'C', '.cc': 'C++', '.cpp': 'C++', '.cs': 'C#', '.js': 'JavaScript' };
 const FENCES = {
   python: 'Python', py: 'Python', java: 'Java', cpp: 'C++', 'c++': 'C++', cc: 'C++', c: 'C', javascript: 'JavaScript', js: 'JavaScript', csharp: 'C#', cs: 'C#', 'c#': 'C#',
+  typescript: 'TypeScript', ts: 'TypeScript', go: 'Go', golang: 'Go', ruby: 'Ruby', rb: 'Ruby', php: 'PHP', kotlin: 'Kotlin', kt: 'Kotlin', swift: 'Swift', rust: 'Rust', rs: 'Rust',
 };
 const CODE_SIGNS = [
   ['Python', /^\s*(?:def \w+\(.*\)\s*:?|(?:from \w+ )?import \w+\s*$|print\(.*\)$|elif .*:)/m],
@@ -14,25 +14,37 @@ const CODE_SIGNS = [
   ['C++', /\bstd::|\bcout\s*<<|#include\s*<(?:iostream|vector|string|map|algorithm)>/],
   ['C', /#include\s*<(?:stdio|stdlib|string)\.h>|\bprintf\s*\(|\bscanf\s*\(/],
   ['JavaScript', /\bconsole\.log\(|\b(?:const|let)\s+\w+\s*=|=>\s*[{(\w]/],
+  ['TypeScript', /\b(?:const|let|var)\s+\w+\s*:\s*(?:number|string|boolean)\b|\(\w+\s*:\s*(?:number|string|boolean)\b/],
+  ['Go', /^\s*package \w+\s*$|\bfmt\.\w+\(|\b\w+ := /m],
+  ['Ruby', /^\s*puts\b|\bgets\.(?:chomp|to_i)|^\s*def \w+[^:\n]*\n[^]*^\s*end\s*$/m],
+  ['PHP', /<\?php\b/],
+  ['Kotlin', /\bfun \w+\(|\breadln\(\)/],
+  ['Swift', /\bfunc \w+\([^)\n]*\)\s*->|\breadLine\(\)|\blet \w+\s*:\s*(?:Int|String|Double|Bool)\b/],
+  ['Rust', /\bfn \w+\(|\bprintln!\(|\blet mut \w+/],
 ];
-// Names in prose, such as "in Java" or "a Python program". C and C# need care: "C" alone is common.
+// Programs in the first language often also look like the second.
+const LOOKS_LIKE = { 'C++': ['C'], TypeScript: ['JavaScript'], Rust: ['JavaScript'], Swift: ['JavaScript'], Ruby: ['Python'], Kotlin: ['Python', 'Swift'] };
+// Names in prose, such as "in Java" or "a Python program". Some need care: "C", "go" and "Ruby" alone are common.
 const PROSE = [
   ['Python', /\bpython\b/i], ['JavaScript', /\bjava\s?script\b/i], ['Java', /\bjava\b(?!\s?script)/i], ['C#', /\bC#|\bC sharp\b/i],
   ['C++', /\bC\+\+/i], ['C', /\b(?:in|using|a|an ANSI)\s+C\b(?![+#])/],
+  ['TypeScript', /\btypescript\b/i], ['PHP', /\bPHP\b/], ['Kotlin', /\bkotlin\b/i], ['Go', /\bgolang\b|\b(?:in|using) Go\b(?! to\b)|\ba Go (?:program|function)\b/],
+  ['Ruby', /\b(?:in|using|a) Ruby\b/], ['Swift', /\b(?:in|using|a) Swift\b/], ['Rust', /\b(?:in|using|a) Rust\b/],
 ];
 
 const only = (found) => (new Set(found).size === 1 ? found[0] : null);
 
 /** The one language a question clearly asks for, or null. */
 export function languageOf(text, extension) {
-  if (Object.hasOwn(BY_EXTENSION, extension ?? '')) return BY_EXTENSION[extension];
+  const named = fileLanguage(extension ?? '');
+  if (named) return LANGUAGES.includes(named) ? named : null;
   const fences = [...text.matchAll(/^\s*```([a-z+#]+)/gim)].map((m) => FENCES[m[1].toLowerCase()]).filter(Boolean);
   if (fences.length) return only(fences);
   const prose = PROSE.filter(([, pattern]) => pattern.test(text)).map(([language]) => language);
   if (prose.length) return only(prose);
   const signs = CODE_SIGNS.filter(([, pattern]) => pattern.test(text)).map(([language]) => language);
-  // C++ programs often use printf as well.
-  return only(signs.includes('C++') ? signs.filter((l) => l !== 'C') : signs);
+  const others = signs.flatMap((l) => LOOKS_LIKE[l] ?? []);
+  return only(signs.filter((l) => !others.includes(l)));
 }
 
 const HARD = /\b(?:optimal|efficient(?:ly)?|O\((?:n|log n|1|n log n)\)|worst case|prove|design (?:a|an)|constraints?:|amortized|interview|hard|advanced)\b/i;

@@ -166,11 +166,13 @@ export default function OwnerControls({
           <PublishedSets sets={sets} activeId={session.setId} live={live} onSelectSet={onSelectSet} onRemoveSet={onRemoveSet} />
         )}
 
-        <div>
-          <button type="button" className="csr-btn csr-btn-secondary" disabled={!live} onClick={onOpenUpload}>
-            <Icon name="upload" /> Custom study
-          </button>
-        </div>
+        {onOpenUpload && (
+          <div>
+            <button type="button" className="csr-btn csr-btn-secondary" disabled={!live} onClick={onOpenUpload}>
+              <Icon name="upload" /> Custom study
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -6,12 +6,11 @@ import { WebSocketServer } from 'ws';
 import { BROWSER_LANGUAGES, COMMANDS, LANGUAGES, LIMITS, RoomError, TIMINGS } from '@codestudy/shared';
 import { randomUUID } from 'node:crypto';
 import { createCodeRunner } from './codeRunner.js';
-import { commandOnPath, originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
+import { originAllowed, readServerConfig, SERVER_TIMINGS } from './config.js';
 import { createContent, loadUnits } from './content.js';
 import { createFeedbackEngine } from './feedbackEngine.js';
 import { createLogger } from './logger.js';
 import { createRetriever } from './materials/knowledgeRetriever.js';
-import { createMaterialParser } from './materials/materialParser.js';
 import { createMaterialStore } from './materials/materialStore.js';
 import { createProblemGenerator } from './materials/problemGenerator.js';
 import { createProblemValidator } from './materials/problemValidator.js';
@@ -66,10 +65,9 @@ export function createApp({
   const retriever = createRetriever(units);
   const submissions = createSubmissionStore({ now });
   const feedback = createFeedbackEngine({ retriever, newId: randomUUID });
-  const parser = createMaterialParser({ env, wallMs: timings.parserWallMs, logger });
   const generator = createProblemGenerator({ env, fetchImpl, requestMs: timings.aiRequestMs, logger });
   const materials = createMaterialStore({
-    content, retriever, parser, generator, validator: createProblemValidator({ runner }), uploadsEnabled: config.uploadsEnabled, limits, logger,
+    content, retriever, generator, validator: createProblemValidator({ runner }), uploadsEnabled: config.uploadsEnabled, limits,
   });
   const gateway = createRoomGateway({
     content, runner, browserLanguages, feedback, submissions, materials, timings, limits, now, logger, publicOrigin: config.publicOrigin,
@@ -83,7 +81,7 @@ export function createApp({
     runner: { configured: runnable.length > 0, languages: runnable, browser: browserLanguages },
     // A generated question must be checked in the sandbox, so writing one needs both services.
     ai: { review: generator.configured, generate: generator.configured && runner.configured },
-    uploads: { enabled: config.uploadsEnabled, ocr: commandOnPath('tesseract', env) },
+    uploads: { enabled: config.uploadsEnabled },
     loopbackOnly: config.loopbackOnly,
   };
 
@@ -163,7 +161,6 @@ export function createApp({
         clearInterval(housekeeping);
         gateway.close();
         materials.close();
-        parser.close();
         runner.close();
         if (!server.listening) { resolve(); return; }
         const force = setTimeout(() => {

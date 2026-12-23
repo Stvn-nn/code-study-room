@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
-import { LIMITS } from '@codestudy/shared';
+import { LIMITS, MATERIAL_EXTENSIONS, otherLanguage } from '@codestudy/shared';
 import Icon from '../Icon.jsx';
+import LanguageChoice from './LanguageChoice.jsx';
 import { useModal } from './useModal.js';
 
-const ACCEPT = '.pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp,.txt,.md,.py,.java,.cpp,.cc,.cs,.c,.h,.js,.ts,.json,.csv';
+const ACCEPT = MATERIAL_EXTENSIONS.join();
 const MEGABYTES = LIMITS.materialBytes / (1024 * 1024);
-const SENDING = { waiting: 'Waiting to send', sending: 'Sending…', failed: 'Not sent' };
+const PROGRESS = { waiting: 'Waiting to be read', reading: 'Reading…', sending: 'Adding…', failed: 'Not added' };
 const messageOf = (error) => (typeof error === 'string' ? error : error?.message);
 
 function counts(materials) {
@@ -44,18 +45,16 @@ function Source({ name, state, error, warnings = [], onRetry, onDelete }) {
 }
 
 function readingState(material) {
-  if (material.status === 'queued') return 'Waiting to be read';
-  if (material.status === 'reading') return 'Reading…';
-  if (material.status === 'failed') return 'Could not be read';
   const found = material.items.length;
   return found === 0 ? 'No questions found' : `${found} ${found === 1 ? 'question' : 'questions'} found`;
 }
 
-function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onClear, onClose, children, titleId }) {
+function Library({ uploads, state, language, onAddFiles, onPaste, onRetry, onDelete, onClear, onClose, children, titleId }) {
   const id = useId();
   const [text, setText] = useState('');
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState(null);
+  const [asking, setAsking] = useState(null); // files that wait for a language: { files, rest, skipped }
   const { materials } = state;
   const sources = state.uploads.length + materials.length;
   const total = counts(materials);
@@ -71,6 +70,9 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
     }
   };
 
+  const send = (files, note, options) => (files.length ? attempt(() => onAddFiles(files, options)) : Promise.resolve(true))
+    .then((ok) => { if (ok && note) setProblem(note); });
+
   const addFiles = (list) => {
     const files = Array.from(list ?? []);
     if (!files.length || !uploads.enabled) return;
@@ -81,8 +83,17 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
     const large = files.filter((file) => file.size > LIMITS.materialBytes);
     const rest = files.filter((file) => !large.includes(file));
     const skipped = large.map((file) => `${file.name} is over ${MEGABYTES} MB and was not added.`).join(' ');
-    (rest.length ? attempt(() => onAddFiles(rest)) : Promise.resolve(true))
-      .then((ok) => { if (ok && skipped) setProblem(skipped); });
+    const foreign = rest.filter((file) => otherLanguage(file.name));
+    if (foreign.length) {
+      setProblem(null);
+      setAsking({ foreign, rest, skipped });
+    } else send(rest, skipped);
+  };
+  const leaveOut = () => {
+    const { foreign, rest, skipped } = asking;
+    setAsking(null);
+    const left = `${foreign.map((file) => file.name).join(', ')} ${foreign.length === 1 ? 'was' : 'were'} not added.`;
+    send(rest.filter((file) => !foreign.includes(file)), [skipped, left].filter(Boolean).join(' '));
   };
 
   const addText = async (event) => {
@@ -109,18 +120,13 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
         <div className="flex min-w-0 flex-col gap-4">
           <p className="max-w-measure text-ink-muted">
             Only you see your sources. Classmates see only the questions you review and share.
-            Remove names, answers and other private details before sharing.
+            Files are read in this browser. Remove names, answers and other private details before sharing.
           </p>
 
           {!uploads.enabled ? (
             <p className="csr-notice">Uploads are turned off on this server.</p>
           ) : (
             <>
-              {!uploads.ocr && (
-                <p className="type-caption text-ink-muted">
-                  This server cannot read text in photos or scanned pages. Paste that text instead.
-                </p>
-              )}
               <div
                 className="csr-drop flex flex-col gap-2" data-over={over} data-testid="drop-target"
                 onDragOver={(event) => { event.preventDefault(); setOver(true); }}
@@ -139,7 +145,7 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
                   onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }}
                 />
                 <p id={`${id}-help`} className="type-caption text-ink-muted">
-                  Choose files or drop them here: PDF, image, Word, PowerPoint, text or code.
+                  Choose files or drop them here: PDF, photo, Word, PowerPoint, text or almost any code file.
                   Up to {LIMITS.materialsPerBatch} at a time, {MEGABYTES} MB each.
                 </p>
               </div>
@@ -165,16 +171,15 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
               <ul aria-label="Sources" className="flex flex-col">
                 {state.uploads.map((upload) => (
                   <Source
-                    key={upload.id} name={upload.name} state={SENDING[upload.status]} error={messageOf(upload.error)}
+                    key={upload.id} name={upload.name} state={PROGRESS[upload.status]} error={messageOf(upload.error)}
                     onRetry={upload.status === 'failed' ? () => attempt(() => onRetry(upload.id)) : null}
-                    onDelete={upload.status === 'failed' ? () => attempt(() => onDelete(upload.id)) : null}
+                    onDelete={['reading', 'failed'].includes(upload.status) ? () => attempt(() => onDelete(upload.id)) : null}
                   />
                 ))}
                 {materials.map((material) => (
                   <Source
-                    key={material.id} name={material.name} state={readingState(material)} error={material.error}
+                    key={material.id} name={material.name} state={readingState(material)}
                     warnings={material.pages.filter((page) => page.warning).map((page) => `Page ${page.number}: ${page.warning}`)}
-                    onRetry={material.status === 'failed' ? () => attempt(() => onRetry(material.id)) : null}
                     onDelete={() => attempt(() => onDelete(material.id))}
                   />
                 ))}
@@ -191,6 +196,10 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
           {(uploads.enabled || materials.length > 0) && children}
         </div>
       </div>
+      <LanguageChoice
+        files={asking?.foreign.map((file) => ({ name: file.name, language: otherLanguage(file.name) })) ?? []} initial={language}
+        onChoose={(chosen) => { setAsking(null); send(asking.rest, asking.skipped, { language: chosen }); }} onClose={leaveOut}
+      />
       {sources > 0 && (
         <div className="csr-dialog-foot">
           <button type="button" className="csr-btn csr-btn-quiet" onClick={() => attempt(onClear)}>

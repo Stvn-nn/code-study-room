@@ -65,6 +65,10 @@ export const LIMITS = Object.freeze({
   outputLength: 16_000,
   materialBytes: 8 * 1024 * 1024,
   materialsPerBatch: 8,
+  materialPages: 12,
+  materialItems: 60,
+  materialText: 18_000, // characters on one page
+  materialImage: 1_500_000, // characters of one encoded page picture
   materialsPerRoom: 50,
   aiRequestsPerRoom: 8,
   promptLength: 5_000,

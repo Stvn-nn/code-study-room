@@ -3,15 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@codestudy/shared": "0.1.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "monaco-editor": "0.58.0",
     "node-inspect-extracted": "3.3.6",
+    "pdfjs-dist": "6.5.438",
     "pyodide": "314.0.8",
     "qrcode": "1.5.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

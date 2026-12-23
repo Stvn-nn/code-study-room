@@ -66,6 +66,11 @@ test('what is passed in follows Difficulty, and custom study is reachable', asyn
   expect(onOpenUpload).toHaveBeenCalledOnce();
 });
 
+test('a server without uploads shows no custom study button', () => {
+  setup({ onOpenUpload: null });
+  expect(screen.queryByRole('button', { name: 'Custom study' })).not.toBeInTheDocument();
+});
+
 test('moving on and the session options are no longer here', () => {
   setup();
   expect(screen.queryByRole('button', { name: 'Next question' })).not.toBeInTheDocument();

@@ -1,28 +1,22 @@
-"""Read one document and list its questions.
+"""Turn one document into questions. This runs in the host's own browser, inside documentWorker.js.
 
-The document arrives on stdin and options arrive as JSON in argv[1]. One JSON object is written to
-stdout. Code found in a document is only ever parsed as text. It is never run, imported or opened.
+PDF pages and pictures arrive already measured by pdfPages.js. Word, PowerPoint and text files arrive
+as bytes. Only Python's standard library is used. Code found in a document is only ever parsed as text.
+It is never run, imported or opened.
 """
 import ast
-import base64
 import collections
 import io
 import json
-import os
+import posixpath
 import re
-import shutil
-import subprocess
-import sys
 import zipfile
+from xml.etree import ElementTree
 
 MAX_BYTES = 8 * 1024 ** 2
 MAX_PAGES = 12
 MAX_ITEMS = 60
 MAX_TEXT = 18_000
-MAX_PIXELS = 12_000_000
-CODE_FILES = {'.py', '.java', '.c', '.cc', '.cpp', '.h', '.cs', '.js', '.ts'}
-TEXT_FILES = CODE_FILES | {'.txt', '.md', '.json', '.csv'}
-IMAGE_FILES = {'.jpg', '.jpeg', '.png', '.webp'}
 
 TABLE = 'A table was copied as rows. Compare it with the page.'
 PICTURE = 'There is a picture or diagram that text cannot show. Compare it with the page.'
@@ -30,7 +24,6 @@ COLUMNS = 'Two columns were read left to right. Check the order.'
 HIDDEN = 'Hidden text was left out.'
 ROTATED = 'Rotated text was left out.'
 RECOGNIZED = 'The text was recognized from a picture. Check symbols, indentation and numbers.'
-NO_OCR = 'Text recognition is not installed on this server. Type the question from the page.'
 UNREADABLE = 'No readable text was found. Type the question from the page.'
 TRUNCATED = 'The page is longer than this room accepts, so the end is missing.'
 GAP_BEFORE = 'This may continue from a page that could not be read.'
@@ -55,7 +48,7 @@ class Line:
         self.text, self.fixed, self.notes, self.indent = text.rstrip(), fixed, list(notes), indent
 
 
-def make_page(lines, method, notes=(), image=None, unreadable=False):
+def make_page(lines, method, notes=(), unreadable=False):
     kept, size, notes = [], 0, list(notes)
     for line in lines:
         size += len(line.text) + 1
@@ -63,7 +56,7 @@ def make_page(lines, method, notes=(), image=None, unreadable=False):
             notes.append(TRUNCATED)
             break
         kept.append(line)
-    return {'lines': kept, 'method': method, 'notes': notes, 'image': preview(image) if image else '', 'unreadable': unreadable}
+    return {'lines': kept, 'method': method, 'notes': notes, 'unreadable': unreadable}
 
 
 def text_lines(text, fixed=False):
@@ -74,30 +67,11 @@ def text_lines(text, fixed=False):
     return out
 
 
-def preview(image):
-    small = image.convert('RGB')
-    small.thumbnail((1050, 1350))
-    data = io.BytesIO()
-    small.save(data, format='JPEG', quality=68)
-    return base64.b64encode(data.getvalue()).decode('ascii')
-
-
-def recognize(image):
-    """Text from a picture, or None when no recognizer is installed."""
-    program = shutil.which('tesseract')
-    if not program:
-        return None
-    data = io.BytesIO()
-    image.save(data, format='PNG')
-    done = subprocess.run([program, 'stdin', 'stdout', '-l', 'eng'], input=data.getvalue(), capture_output=True, timeout=18)
-    return done.stdout.decode('utf-8', 'replace')
-
-
-def picture_page(image, extra=()):
-    text = recognize(image)
+def picture_page(text, extra=()):
+    """A page known only as a picture. `text` is what the recognizer saw in it."""
     if text and text.strip():
-        return make_page(text_lines(text), 'ocr', [*extra, RECOGNIZED], image)
-    return make_page([], 'ocr', [*extra, NO_OCR if text is None else UNREADABLE], image, unreadable=True)
+        return make_page(text_lines(text), 'ocr', [*extra, RECOGNIZED])
+    return make_page([], 'ocr', [*extra, UNREADABLE], unreadable=True)
 
 
 # --------------------------------------------------------------------------- PDF
@@ -112,66 +86,73 @@ class Piece:
         return (self.y0 + self.y1) / 2
 
 
-def visible_pieces(page, gray, scale):
-    """Spans a reader can see, and whether some text was hidden or rotated."""
-    import pymupdf
-    area = abs(page.rect)
-    scan = any(abs(pymupdf.Rect(i['bbox'])) >= area * 0.6 for i in page.get_image_info())
-    pieces, hidden, rotated, layered, number = [], False, False, False, 0
-
-    def seen(span):
-        nonlocal layered
-        if span['alpha'] == 0:
-            # A transparent layer over a full-page picture is the scan's own recognized text.
-            layered = layered or scan
-            if not scan:
-                return False
-        if span['size'] < 3:
-            return False
-        box = pymupdf.Rect(span['bbox']) * page.rotation_matrix * scale
-        crop = (max(0, int(box.x0)), max(0, int(box.y0)), min(gray.width, int(box.x1) + 1), min(gray.height, int(box.y1) + 1))
-        if crop[2] <= crop[0] or crop[3] <= crop[1]:
-            return False
-        low, high = gray.crop(crop).getextrema()
-        return high - low >= 24
-
-    for block in page.get_text('dict')['blocks']:
-        for row in block.get('lines', ()):
-            number += 1
-            if abs(row['dir'][0]) < 0.9:
-                rotated = True
-                continue
-            for span in row['spans']:
-                if span['text'].strip() and not seen(span):
-                    hidden = True
-                    continue
-                mono = bool(span['flags'] & 8) or bool(re.search(r'cour|mono|consol|menlo', span['font'], re.I))
-                pieces.append(Piece(span['bbox'], span['text'], number, mono))
-    return pieces, hidden, rotated, layered
+def spread(values, slack=3):
+    """The distinct positions in a list, with nearly equal ones taken together."""
+    out = []
+    for value in sorted(values):
+        if not out or value - out[-1] > slack:
+            out.append(value)
+    return out
 
 
-def take_tables(page, pieces):
+def find_tables(rules):
+    """Tables drawn with lines. Each is a box and rows of cell boxes. `rules` are straight lines."""
+    across = [r for r in rules if r[3] - r[1] < 3 and r[2] - r[0] > 8]
+    down = [r for r in rules if r[2] - r[0] < 3 and r[3] - r[1] > 5]
+    lines = [(r, True) for r in across] + [(r, False) for r in down]
+    if len(across) < 2 or len(down) < 2 or len(lines) > 1500:
+        return []
+    group = list(range(len(lines)))
+
+    def root(i):
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    for i, (a, _) in enumerate(lines):
+        for j in range(i):
+            b = lines[j][0]
+            if a[0] <= b[2] + 3 and b[0] <= a[2] + 3 and a[1] <= b[3] + 3 and b[1] <= a[3] + 3:
+                group[root(i)] = root(j)
+    found = []
+    for name in sorted({root(i) for i in range(len(lines))}):
+        rows = [r for i, (r, flat) in enumerate(lines) if flat and root(i) == name]
+        walls = [r for i, (r, flat) in enumerate(lines) if not flat and root(i) == name]
+        ys = spread([r[1] for r in rows])
+        if len(ys) < 3 or len(spread([r[0] for r in walls])) < 3:
+            continue
+        cells = []
+        for top, bottom in zip(ys, ys[1:]):
+            middle = (top + bottom) / 2
+            # A wall that stops short of this row does not divide it, so merged cells stay whole.
+            xs = spread([r[0] for r in walls if r[1] <= middle <= r[3]])
+            cells.append([(left, top, right, bottom) for left, right in zip(xs, xs[1:])])
+        if max(map(len, cells)) < 2:
+            continue
+        found.append(((min(r[0] for r in rows), ys[0], max(r[2] for r in rows), ys[-1]), cells))
+    return found
+
+
+def take_tables(rules, pieces):
     """Replace the pieces inside ruled tables with rows of cells."""
     out, boxes = list(pieces), []
-    for table in page.find_tables().tables:
-        if table.row_count < 2 or table.col_count < 2:
-            continue
+    for box, cells in find_tables(rules):
         rows, used = [], set()
-        for row in table.rows:
-            cells = []
-            for box in row.cells:
-                inside = [] if box is None else [p for p in out if box[0] <= (p.x0 + p.x1) / 2 <= box[2] and box[1] <= p.middle <= box[3]]
+        for row in cells:
+            texts = []
+            for left, top, right, bottom in row:
+                inside = [p for p in out if left <= (p.x0 + p.x1) / 2 <= right and top <= p.middle <= bottom]
                 used.update(map(id, inside))
-                cells.append(' '.join(p.text.strip() for p in sorted(inside, key=lambda p: (round(p.middle), p.x0)) if p.text.strip()))
-            rows.append(' | '.join(cells))
+                texts.append(' '.join(p.text.strip() for p in sorted(inside, key=lambda p: (round(p.middle), p.x0)) if p.text.strip()))
+            rows.append((row, ' | '.join(texts)))
         if not used:
             continue
         out = [p for p in out if id(p) not in used]
-        height = (table.bbox[3] - table.bbox[1]) / len(rows)
-        for i, text in enumerate(rows):
-            top = table.bbox[1] + i * height
-            out.append(Piece((table.bbox[0], top, table.bbox[2], top + height), text, f't{len(boxes)}.{i}', notes=[TABLE], table=True))
-        boxes.append(table.bbox)
+        for i, (row, text) in enumerate(rows):
+            if row:
+                out.append(Piece((box[0], row[0][1], box[2], row[0][3]), text, f't{len(boxes)}.{i}', notes=[TABLE], table=True))
+        boxes.append(box)
     return out, boxes
 
 
@@ -269,128 +250,178 @@ def print_rows(group, pictures):
     return out
 
 
-def read_pdf(raw, first, last, plain):
-    import pymupdf
-    from PIL import Image
-    require(b'%PDF-' in raw[:1024], 'This is not a PDF file.')
-    with pymupdf.open(stream=raw, filetype='pdf') as doc:
-        require(not doc.needs_pass, 'Remove the password from the PDF first.')
-        require(0 < len(doc) <= MAX_PAGES, f'Choose a PDF with 1 to {MAX_PAGES} pages.')
-        pages = {}
-        for number in range(first, min(last, len(doc)) + 1):
-            page = doc[number - 1]
-            scale = min(2.8, 2050 / max(1, page.rect.width, page.rect.height))
-            shot = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB, alpha=False)
-            image = Image.frombytes('RGB', (shot.width, shot.height), shot.samples)
-            pieces, hidden, rotated, layered = visible_pieces(page, image.convert('L'), scale)
-            notes = [*([HIDDEN] if hidden else []), *([ROTATED] if rotated else [])]
-            pictures = [tuple(i['bbox']) for i in page.get_image_info()]
-            text = ''.join(p.text for p in pieces).strip()
-            if (not text or (len(text) < 32 and pictures)) and (pictures or page.get_drawings()):
-                pages[number] = picture_page(image, notes)
-                continue
-            if not text:
-                # Nothing is printed here. A page that only holds hidden text still tells the host.
-                pages[number] = make_page([], 'pdf-text', notes, image, unreadable=hidden)
-                continue
-            if plain and shutil.which('tesseract'):
-                pages[number] = picture_page(image, notes)
-                continue
-            boxes = []
-            if not plain:
-                pieces, boxes = take_tables(page, pieces)
-            lines = join_lines(pieces)
-            gutter = None if plain else find_gutter(lines, page.rect.width)
-            if gutter is not None:
-                notes.append(COLUMNS)
-            if layered:
-                notes.append(RECOGNIZED)
-                pictures = []
-            inside = lambda r: any(b[0] - 2 <= r.x0 and b[1] - 2 <= r.y0 and r.x1 <= b[2] + 2 and r.y1 <= b[3] + 2 for b in boxes)
-            shapes = [d['rect'] for d in page.get_drawings() if not inside(d['rect'])]
-            if len(shapes) > 3:
-                pictures.append((min(r.x0 for r in shapes), min(r.y0 for r in shapes), 0, 0))
-            out = []
-            for group in in_reading_order(lines, gutter):
-                rows = print_rows(group, pictures)
-                if out and rows and group[0].table is False:
-                    gap = group[0].y0 - out_bottom
-                    if gap < 0 or gap > 8:
-                        out.append(Line(''))
-                out.extend(rows)
-                out_bottom = max(p.y1 for p in group)
-            if pictures and out:
-                # A picture below or beside all text belongs to the last question that starts above it.
-                out[-1].notes.append(PICTURE)
-            pages[number] = make_page(out, 'ocr' if layered else 'pdf-text', notes, image)
-        return pages
+def read_pdf(found, plain):
+    """`found` holds the measured pages: text pieces, straight lines, shapes and pictures, or recognized text."""
+    pages = {}
+    for page in found:
+        notes = [*([HIDDEN] if page['hidden'] else []), *([ROTATED] if page['rotated'] else [])]
+        if page['picture']:
+            pages[page['number']] = picture_page(page['recognized'], notes)
+            continue
+        pieces = [Piece(p['box'], p['text'], p['line'], p['mono']) for p in page['pieces']]
+        if not pieces:
+            # Nothing is printed here. A page that only holds hidden text still tells the host.
+            pages[page['number']] = make_page([], 'pdf-text', notes, unreadable=page['hidden'])
+            continue
+        pictures = [tuple(p) for p in page['pictures']]
+        boxes = []
+        if not plain:
+            pieces, boxes = take_tables(page['rules'], pieces)
+        lines = join_lines(pieces)
+        gutter = None if plain else find_gutter(lines, page['width'])
+        if gutter is not None:
+            notes.append(COLUMNS)
+        if page['layered']:
+            notes.append(RECOGNIZED)
+            pictures = []
+        inside = lambda r: any(b[0] - 2 <= r[0] and b[1] - 2 <= r[1] and r[2] <= b[2] + 2 and r[3] <= b[3] + 2 for b in boxes)
+        shapes = [r for r in page['shapes'] if not inside(r)]
+        if len(shapes) > 3:
+            pictures.append((min(r[0] for r in shapes), min(r[1] for r in shapes), 0, 0))
+        out, out_bottom = [], 0
+        for group in in_reading_order(lines, gutter):
+            rows = print_rows(group, pictures)
+            if out and rows and group[0].table is False:
+                gap = group[0].y0 - out_bottom
+                if gap < 0 or gap > 8:
+                    out.append(Line(''))
+            out.extend(rows)
+            out_bottom = max(p.y1 for p in group)
+        if pictures and out:
+            # A picture below or beside all text belongs to the last question that starts above it.
+            out[-1].notes.append(PICTURE)
+        pages[page['number']] = make_page(out, 'ocr' if page['layered'] else 'pdf-text', notes)
+    return pages
 
 
-# --------------------------------------------------------------------------- pictures, Word, PowerPoint
+# --------------------------------------------------------------------------- Word and PowerPoint
 
-def read_image(raw):
-    from PIL import Image, ImageOps
-    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
-    with Image.open(io.BytesIO(raw), formats=['JPEG', 'PNG', 'WEBP']) as source:
-        require(source.width * source.height <= MAX_PIXELS, 'Use a picture under 12 megapixels.')
-        image = ImageOps.exif_transpose(source).convert('RGB')
-    image.thumbnail((2100, 2100))
-    return {1: picture_page(image)}
+def name_of(element):
+    """The name without its namespace. Word and PowerPoint write the same names in two sets of namespaces."""
+    return element.tag.rpartition('}')[2] if isinstance(element.tag, str) else ''
 
 
-def check_archive(raw):
-    require(raw[:2] == b'PK', 'This is not a valid document.')
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        entries = archive.infolist()
+def value(element, wanted='val'):
+    if element is None:
+        return None
+    return next((v for k, v in element.attrib.items() if k.rpartition('}')[2] == wanted), None)
+
+
+def child(element, *path):
+    for wanted in path:
+        element = next((e for e in element if name_of(e) == wanted), None) if element is not None else None
+    return element
+
+
+def children(element, wanted):
+    return [e for e in element if name_of(e) == wanted] if element is not None else []
+
+
+def inside_of(element, wanted):
+    return (e for e in element.iter() if name_of(e) == wanted)
+
+
+class Package:
+    """The parts of a Word or PowerPoint file."""
+
+    def __init__(self, raw):
+        require(raw[:2] == b'PK', 'This is not a valid document.')
+        self.archive = zipfile.ZipFile(io.BytesIO(raw))
+        entries = self.archive.infolist()
         require(len(entries) < 1000 and sum(e.file_size for e in entries) < 32 * 1024 ** 2, 'This document is too large after unpacking.')
         require(not any('vbaproject' in e.filename.lower() for e in entries), 'Documents with macros are not accepted.')
+        self.names = {e.filename for e in entries}
+
+    def xml(self, part):
+        body = self.archive.read(part)
+        # Office never writes a DOCTYPE. One could define entities that grow without end.
+        require(b'<!DOCTYPE' not in body, 'This is not a valid document.')
+        return ElementTree.fromstring(body)
+
+    def links(self, part):
+        """The parts that a part refers to: id to (kind, name)."""
+        folder, name = posixpath.split(part)
+        rels = posixpath.join(folder, '_rels', f'{name}.rels')
+        if rels not in self.names:
+            return {}
+        out = {}
+        for link in self.xml(rels):
+            if link.get('TargetMode') == 'External':
+                continue
+            target = link.get('Target', '')
+            path = target[1:] if target.startswith('/') else posixpath.normpath(posixpath.join(folder, target))
+            out[link.get('Id')] = (link.get('Type', '').rpartition('/')[2], path)
+        return out
+
+    def linked(self, part, kind):
+        """The first part of one kind that a part refers to, or None."""
+        return next((path for found, path in self.links(part).values() if found == kind and path in self.names), None)
+
+
+def list_styles(package, main):
+    """Two lookups: a paragraph style to its own numbering, and a list with a level to its number format."""
+    styles, formats = {}, {}
+    part = package.linked(main, 'styles')
+    for style in children(package.xml(part), 'style') if part else []:
+        styles[value(style, 'styleId')] = child(style, 'pPr', 'numPr')
+        if value(style, 'type') == 'paragraph' and value(style, 'default') in ('1', 'true'):
+            styles[None] = styles[value(style, 'styleId')]
+    part = package.linked(main, 'numbering')
+    if part:
+        root = package.xml(part)
+        kinds = {
+            value(a, 'abstractNumId'): {value(l, 'ilvl'): value(child(l, 'numFmt')) for l in children(a, 'lvl')} for a in children(root, 'abstractNum')
+        }
+        for number in children(root, 'num'):
+            formats[value(number, 'numId')] = kinds.get(value(child(number, 'abstractNumId')), {})
+    return styles, formats
 
 
 def read_word(raw):
-    from docx import Document
-    from docx.oxml.ns import qn
-    check_archive(raw)
-    doc = Document(io.BytesIO(raw))
+    package = Package(raw)
+    main = package.linked('', 'officeDocument')
+    require(main, 'This is not a valid document.')
+    styles, formats = list_styles(package, main)
     lists, pages, state = collections.Counter(), [[]], {'hidden': False}
 
     def numbering(paragraph):
-        """The number format and list of a paragraph, from itself or from its style."""
-        for props in (paragraph._p.pPr, getattr(paragraph.style.element, 'pPr', None) if paragraph.style is not None else None):
-            found = props.numPr if props is not None else None
-            if found is not None and found.numId is not None and found.numId.val:
-                level = found.ilvl.val if found.ilvl is not None else 0
-                try:
-                    root = doc.part.numbering_part.element
-                    num = next(n for n in root.findall(qn('w:num')) if n.get(qn('w:numId')) == str(found.numId.val))
-                    abstract = num.find(qn('w:abstractNumId')).get(qn('w:val'))
-                    base = next(a for a in root.findall(qn('w:abstractNum')) if a.get(qn('w:abstractNumId')) == abstract)
-                    style = next(l for l in base.findall(qn('w:lvl')) if l.get(qn('w:ilvl')) == str(level))
-                    return found.numId.val, level, style.find(qn('w:numFmt')).get(qn('w:val'))
-                except (StopIteration, AttributeError, KeyError, NotImplementedError):
-                    return found.numId.val, level, 'bullet'
+        """The list, level and number format of a paragraph, from itself or from its style."""
+        props = child(paragraph, 'pPr')
+        for found in (child(props, 'numPr'), styles.get(value(child(props, 'pStyle')))):
+            number = value(child(found, 'numId'))
+            if number and number != '0':
+                level = value(child(found, 'ilvl')) or '0'
+                return number, int(level), formats.get(number, {}).get(level) or 'bullet'
         return None
+
+    def runs(element):
+        for part in element:
+            name = name_of(part)
+            # Deleted and moved text is still stored. A fallback repeats what stands beside it.
+            if name in ('del', 'moveFrom', 'Fallback'):
+                continue
+            if name == 'r':
+                yield part
+            yield from runs(part)
 
     def paragraph_text(paragraph):
         parts = []
-        for run in paragraph._p.iter(qn('w:r')):
-            if any(a.tag == qn('w:del') for a in run.iterancestors()):
+        for run in runs(paragraph):
+            props = child(run, 'rPr')
+            vanish, color = child(props, 'vanish'), child(props, 'color')
+            if (vanish is not None and value(vanish) not in ('0', 'false')) or (value(color) or '').upper() == 'FFFFFF':
+                state['hidden'] = state['hidden'] or any((t.text or '').strip() for t in inside_of(run, 't'))
                 continue
-            props = run.find(qn('w:rPr'))
-            if props is not None:
-                vanish, color = props.find(qn('w:vanish')), props.find(qn('w:color'))
-                off = vanish is not None and vanish.get(qn('w:val')) in ('0', 'false')
-                if (vanish is not None and not off) or (color is not None and (color.get(qn('w:val')) or '').upper() == 'FFFFFF'):
-                    state['hidden'] = state['hidden'] or any((t.text or '').strip() for t in run.iter(qn('w:t')))
-                    continue
             for node in run:
-                if node.tag == qn('w:t'):
+                name = name_of(node)
+                if name == 't':
                     parts.append(node.text or '')
-                elif node.tag == qn('w:tab'):
+                elif name == 'tab':
                     parts.append('    ')
-                elif node.tag == qn('w:br') and node.get(qn('w:type')) == 'page' or node.tag == qn('w:lastRenderedPageBreak'):
+                elif name == 'br' and value(node, 'type') == 'page' or name == 'lastRenderedPageBreak':
                     if any(line.text.strip() for line in pages[-1]) or ''.join(parts).strip():
                         parts.append('\f')
-                elif node.tag in (qn('w:br'), qn('w:cr')):
+                elif name in ('br', 'cr'):
                     parts.append('\n')
         return ''.join(parts)
 
@@ -400,61 +431,134 @@ def read_word(raw):
                 pages.append([])
             pages[-1].extend(Line(row, indent=(len(row) - len(row.lstrip())) * 6, **more) for row in part.split('\n'))
 
-    for element in doc.iter_inner_content():
-        if hasattr(element, 'rows'):
-            for row in element.rows:
-                cells = []
-                for cell in row.cells:
-                    if not cells or cell._tc is not cells[-1]._tc:
-                        cells.append(cell)
-                add(' | '.join(' '.join(paragraph_text(p).replace('\f', ' ').replace('\n', ' ') for p in c.paragraphs).strip() for c in cells), fixed=True, notes=[TABLE])
-            continue
-        text, listed = paragraph_text(element), numbering(element)
-        if listed and text.strip():
-            number, level, style = listed
-            lists[(number, level)] += 1
-            for deeper in [k for k in lists if k[0] == number and k[1] > level]:
-                del lists[deeper]
-            mark = f'{lists[(number, level)]}. ' if style == 'decimal' else '- '
-            text = '   ' * level + mark + text
-        has_picture = next(element._p.iter(qn('w:drawing'), qn('w:pict'), qn('w:object')), None) is not None
-        add(text, notes=[PICTURE] if has_picture else [])
+    def add_table(table):
+        above = {}
+        for row in children(table, 'tr'):
+            cells, column = [], 0
+            for cell in children(row, 'tc'):
+                props = child(cell, 'tcPr')
+                merged = child(props, 'vMerge')
+                if merged is not None and value(merged) != 'restart':
+                    text = above.get(column, '')
+                else:
+                    text = ' '.join(paragraph_text(p).replace('\f', ' ').replace('\n', ' ') for p in children(cell, 'p')).strip()
+                above[column] = text
+                cells.append(text)
+                column += int(value(child(props, 'gridSpan')) or 1)
+            add(' | '.join(cells), fixed=True, notes=[TABLE])
+
+    def add_blocks(parent):
+        for element in parent:
+            name = name_of(element)
+            if name == 'tbl':
+                add_table(element)
+            elif name in ('sdt', 'sdtContent'):
+                add_blocks(element)
+            elif name == 'p':
+                text, listed = paragraph_text(element), numbering(element)
+                if listed and text.strip():
+                    number, level, style = listed
+                    lists[(number, level)] += 1
+                    for deeper in [k for k in lists if k[0] == number and k[1] > level]:
+                        del lists[deeper]
+                    mark = f'{lists[(number, level)]}. ' if style == 'decimal' else '- '
+                    text = '   ' * level + mark + text
+                add(text, notes=[PICTURE] if any(name_of(e) in ('drawing', 'pict', 'object') for e in element.iter()) else [])
+
+    body = child(package.xml(main), 'body')
+    require(body is not None, 'This is not a valid document.')
+    add_blocks(body)
     require(len(pages) <= MAX_PAGES, f'Choose a document with 1 to {MAX_PAGES} pages.')
     notes = [HIDDEN] if state['hidden'] else []
     return {i: make_page(lines, 'document', notes) for i, lines in enumerate(pages, 1)}
 
 
+SHAPES = {'sp', 'grpSp', 'graphicFrame', 'pic', 'cxnSp', 'contentPart'}
+
+
+def placeholder(shape):
+    """The placeholder mark of a slide shape: its kind and its number, or None."""
+    mark = next(inside_of(shape, 'ph'), None) if name_of(shape) != 'grpSp' else None
+    return None if mark is None else (mark.get('type', 'obj'), mark.get('idx', '0'))
+
+
+def shape_text(shape):
+    out = []
+    for paragraph in children(child(shape, 'txBody'), 'p'):
+        parts = []
+        for part in paragraph:
+            if name_of(part) in ('r', 'fld'):
+                parts.append(''.join(t.text or '' for t in children(part, 't')))
+            elif name_of(part) == 'br':
+                parts.append('\n')
+        out.append(''.join(parts))
+    return '\n'.join(out)
+
+
 def read_slides(raw):
-    from pptx import Presentation
-    check_archive(raw)
-    slides = list(Presentation(io.BytesIO(raw)).slides)
+    package = Package(raw)
+    main = package.linked('', 'officeDocument')
+    require(main, 'This is not a valid document.')
+    links = package.links(main)
+    slides = [next(links[v][1] for v in s.attrib.values() if v in links) for s in children(child(package.xml(main), 'sldIdLst'), 'sldId')]
     require(0 < len(slides) <= MAX_PAGES, f'Choose a presentation with 1 to {MAX_PAGES} slides.')
 
-    def shapes_in(group):
-        for shape in sorted(group, key=lambda s: (not getattr(s, 'is_placeholder', False) or s.placeholder_format.type not in (1, 3), s.top or 0, s.left or 0)):
-            if shape.shape_type == 6:
-                yield from shapes_in(shape.shapes)
+    def tree(part):
+        return child(package.xml(part), 'cSld', 'spTree')
+
+    def shapes_of(parent):
+        for part in parent:
+            if name_of(part) == 'AlternateContent':
+                yield from shapes_of(next(iter(part), ()))
+            elif name_of(part) in SHAPES:
+                yield part
+
+    def place(shape):
+        frame = next((e for e in shape if name_of(e) == 'xfrm'), None)
+        frame = frame if frame is not None else child(shape, 'grpSpPr' if name_of(shape) == 'grpSp' else 'spPr', 'xfrm')
+        at = child(frame, 'off')
+        return None if at is None else (int(at.get('y', 0)), int(at.get('x', 0)))
+
+    def ordered(parent, places):
+        """Shapes from top to bottom with the title first. One without a place takes that of its layout."""
+        def key(shape):
+            mark = placeholder(shape)
+            at = place(shape) or (places.get(mark[1]) or places.get(mark[0]) if mark else None) or (0, 0)
+            return (not mark or mark[0] not in ('title', 'ctrTitle'), *at)
+        for shape in sorted(shapes_of(parent), key=key):
+            if name_of(shape) == 'grpSp':
+                yield from ordered(shape, places)
             else:
                 yield shape
 
     pages = {}
-    for number, slide in enumerate(slides, 1):
-        lines, notes = [], []
-        if slide._element.get('show') in ('0', 'false'):
-            pages[number] = make_page([], 'slides', [HIDDEN], unreadable=False)
+    for number, part in enumerate(slides, 1):
+        slide = package.xml(part)
+        lines, notes, places = [], [], {}
+        if slide.get('show') in ('0', 'false'):
+            pages[number] = make_page([], 'slides', [HIDDEN])
             continue
-        for shape in shapes_in(slide.shapes):
-            if shape._element.xpath('.//p:cNvPr[@hidden="1" or @hidden="true"]'):
+        layout = package.linked(part, 'slideLayout')
+        master = package.linked(layout, 'slideMaster') if layout else None
+        for source, by in ((master, 0), (layout, 1)):
+            for shape in shapes_of(tree(source)) if source else ():
+                mark = placeholder(shape)
+                if mark and place(shape):
+                    places[mark[by]] = place(shape)
+        for shape in ordered(child(slide, 'cSld', 'spTree'), places):
+            table = next(inside_of(shape, 'tbl'), None)
+            if any(e.get('hidden') in ('1', 'true') for e in inside_of(shape, 'cNvPr')):
                 notes.append(HIDDEN)
-            elif getattr(shape, 'has_table', False) and shape.has_table:
-                lines.extend(Line(' | '.join(c.text.replace('\n', ' ') for c in row.cells), True, [TABLE]) for row in shape.table.rows)
-            elif shape.has_text_frame:
-                if shape.text_frame.text.strip():
-                    lines.extend(text_lines(shape.text_frame.text.replace('\v', '\n')))
+            elif table is not None:
+                lines.extend(Line(' | '.join(shape_text(c).replace('\n', ' ') for c in children(row, 'tc')), True, [TABLE]) for row in children(table, 'tr'))
+            elif name_of(shape) == 'sp':
+                if shape_text(shape).strip():
+                    lines.extend(text_lines(shape_text(shape)))
                     lines.append(Line(''))
             else:
                 (lines[-1].notes if lines else notes).append(PICTURE)
-        if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None and slide.notes_slide.notes_text_frame.text.strip():
+        spoken = package.linked(part, 'notesSlide')
+        if spoken and any((placeholder(s) or ('',))[0] == 'body' and shape_text(s).strip() for s in shapes_of(tree(spoken))):
             notes.append('Speaker notes were left out.')
         empty = not any(line.text.strip() for line in lines)
         pages[number] = make_page(lines, 'slides', notes, unreadable=empty and PICTURE in notes)
@@ -469,23 +573,6 @@ def read_text(raw, code):
     require('\0' not in text, 'This is not a text file.')
     require(len(text) <= MAX_TEXT, f'Use up to {MAX_TEXT:,} characters of text.')
     return {1: make_page(text_lines(text, fixed=code), 'text')}
-
-
-def read(raw, ext, first=1, last=MAX_PAGES, plain=False):
-    """Pages by number. `plain` reads a PDF again without columns and tables, or from its picture."""
-    require(0 < len(raw) <= MAX_BYTES, 'Each source can be up to 8 MB and cannot be empty.')
-    if ext == '.pdf':
-        return read_pdf(raw, first, last, plain)
-    if ext in IMAGE_FILES:
-        pages = read_image(raw)
-    elif ext == '.docx':
-        pages = read_word(raw)
-    elif ext == '.pptx':
-        pages = read_slides(raw)
-    else:
-        require(ext in TEXT_FILES, 'This file type is not supported.')
-        pages = read_text(raw, ext in CODE_FILES)
-    return {n: p for n, p in pages.items() if first <= n <= last}
 
 
 # --------------------------------------------------------------------------- questions
@@ -663,42 +750,36 @@ def python_check(text, whole=False):
 
 # --------------------------------------------------------------------------- entry
 
-def limit_resources():
-    if sys.platform.startswith('linux'):
-        import resource
-        resource.setrlimit(resource.RLIMIT_AS, (1024 ** 3, 1024 ** 3))
-        resource.setrlimit(resource.RLIMIT_CPU, (40, 41))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+def read(kind, given, first, last, plain):
+    if kind == 'pdf':
+        return read_pdf(given, plain)
+    if kind == 'image':
+        return {1: picture_page(given)}
+    raw = bytes(given)
+    require(0 < len(raw) <= MAX_BYTES, 'Each source can be up to 8 MB and cannot be empty.')
+    if kind == 'word':
+        pages = read_word(raw)
+    elif kind == 'slides':
+        pages = read_slides(raw)
+    else:
+        pages = read_text(raw, kind == 'code')
+    return {n: p for n, p in pages.items() if first <= n <= last}
 
 
-def describe(raw, ext, first=1, last=MAX_PAGES, plain=False):
-    pages = read(raw, ext, first, last, plain)
-    items = split(pages)
-    if ext == '.py':
-        for item in items:
-            item.update(python_check(item['text'], whole=True))
-    return {
-        'pages': [{'number': n, 'text': '\n'.join(l.text for l in p['lines']), 'image': p['image'], 'notes': p['notes']} for n, p in pages.items()],
-        'items': items,
-    }
-
-
-def main():
-    # Document libraries sometimes print advice. Only the result may reach the real output.
-    output = os.fdopen(os.dup(1), 'wb')
-    os.dup2(2, 1)
+def describe(kind, given, options):
+    """The result as JSON: pages and questions, or an error that is safe to show to the host."""
+    options = json.loads(options)
     try:
-        limit_resources()
-        options = json.loads(sys.argv[1])
-        result = describe(sys.stdin.buffer.read(MAX_BYTES + 1), options['ext'], options['first'], options['last'], options['plain'])
+        pages = read(kind, json.loads(given) if kind in ('pdf', 'image') else given, options['first'], options['last'], options['plain'])
+        items = split(pages)
+        if options['python']:
+            for item in items:
+                item.update(python_check(item['text'], whole=True))
+        return json.dumps({
+            'pages': [{'number': n, 'text': '\n'.join(l.text for l in p['lines']), 'notes': p['notes']} for n, p in pages.items()],
+            'items': items,
+        })
     except Rejected as error:
-        result = {'error': str(error)}
+        return json.dumps({'error': str(error)})
     except Exception:
-        result = {'error': 'This file could not be read safely. Check its format, or paste the text.'}
-    output.write(json.dumps(result, ensure_ascii=True).encode('ascii'))
-    output.flush()
-
-
-if __name__ == '__main__':
-    main()
+        return json.dumps({'error': 'This file could not be read safely. Check its format, or paste the text.'})

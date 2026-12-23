@@ -174,6 +174,20 @@ test('a language that runs in the sandbox is never fetched', async () => {
   expect(client.prepareLanguage).not.toHaveBeenCalled();
 });
 
+test('a question for one language only is answered in it, and the own choice comes back afterwards', async () => {
+  const only = (name, record) => ({ [name]: record[name] });
+  const { languages, starters } = views.exercise();
+  const go = views.round({ id: 'round-2', exercise: views.exercise({ languages: only('Go', languages), starters: only('Go', starters) }) });
+  const { client } = setup(inRoom());
+  const menu = () => screen.getByRole('combobox', { name: 'Language' });
+  expect(menu()).toHaveValue('Python');
+  client.set({ session: views.hostSession({ round: go }) });
+  expect(menu()).toHaveValue('Go');
+  expect(within(menu()).getAllByRole('option')).toHaveLength(1);
+  client.set({ session: views.hostSession({ round: views.round({ id: 'round-3' }) }) });
+  expect(menu()).toHaveValue('Python');
+});
+
 test('timer and hints are sent at once, and a refusal shows inside the settings', async () => {
   const { client, user } = setup(inRoom());
   const dialog = await openSettings(user);

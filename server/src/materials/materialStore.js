@@ -1,10 +1,11 @@
-// Private study sources of one room: uploads, extracted questions and draft sets. Everything is in
+// Private study sources of one room: uploads, their questions and draft sets. The host's browser reads the
+// file and sends only pages and questions, which are never trusted to be well meant. Everything is in
 // memory, belongs to the host, and disappears when it is deleted, cleared or the room ends.
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { buildStarter, LANGUAGES, LEVELS, RoomError } from '@codestudy/shared';
+import { buildStarter, extensionOf, LANGUAGES, LEVELS, MATERIAL_EXTENSIONS, otherLanguage, RoomError } from '@codestudy/shared';
 import { asksToDebug, createConceptExtractor, intentionalDefect, solutionStart } from './conceptExtractor.js';
-import { EXTENSIONS, ParseError } from './materialParser.js';
+import { tokenize } from './knowledgeRetriever.js';
 import { promptKey } from './problemValidator.js';
 
 const ROOM_BYTES = 64 * 1024 * 1024;
@@ -22,15 +23,29 @@ const NOTE = {
   unchecked: 'This question has no automatic checks. Learners see their output only.',
   write: 'Write this question to complete the set.',
   duplicate: 'This repeats another question in the set.',
+  other: (written, language) => `The code in this question is written in ${written}. ${language ? `Learners answer in ${language}, so check` : 'Check'} that the question still makes sense.`,
 };
 const DELETED = 'That source was deleted.';
+
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+/** Which of the texts is this question, read in another way? A page can hold several. -1 when none is. */
+function sameQuestion(original, texts) {
+  const same = texts.indexOf(original);
+  if (same >= 0) return same;
+  if (!original.trim()) return 0;
+  const words = wordsOf(original);
+  const telling = new Set(tokenize(original));
+  const shared = texts.map((text) => (tokenize(text).some((t) => telling.has(t)) ? [...wordsOf(text)].filter((w) => words.has(w)).length : 0));
+  const most = Math.max(...shared);
+  return most ? shared.indexOf(most) : -1;
+}
 
 const hidden = /[\p{Cc}\p{Cf}]/gu;
 const cleanFileName = (name) => path.basename(name.replaceAll('\\', '/')).replace(hidden, '').trim().slice(0, 120) || 'Pasted text.txt';
 const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 
 export function createMaterialStore({
-  content, retriever, parser, generator, validator, uploadsEnabled = true, limits, maxRoomBytes = ROOM_BYTES, maxTotalBytes = TOTAL_BYTES, logger = { warn() {}, error() {} },
+  content, retriever, generator, validator, uploadsEnabled = true, limits, maxRoomBytes = ROOM_BYTES, maxTotalBytes = TOTAL_BYTES,
 }) {
   const concepts = createConceptExtractor(retriever);
   const rooms = new Map(); // roomId -> { materials, packs, aiUsed, aiBusy }
@@ -81,9 +96,15 @@ export function createMaterialStore({
       suggestion, decision: 'pending', reviewed: 'no', extension,
     };
   }
-  const newItem = (raw, extension) => ({
-    id: randomUUID(), ...reading(raw, extension), plain: false, excluded: raw.answers || raw.heading, ...concepts.describe(raw.text, extension),
-  });
+  function newItem(raw, { name, extension }, language) {
+    const item = { id: randomUUID(), ...reading(raw, extension), plain: false, excluded: raw.answers || raw.heading, ...concepts.describe(raw.text, extension) };
+    const written = otherLanguage(name);
+    if (written) {
+      item.language = language;
+      item.flags.push(NOTE.other(written, language));
+    }
+    return item;
+  }
   /** Fill what is still empty after the text changed. A rule of the source is never dropped here. */
   function refresh(item, text) {
     const fresh = concepts.describe(text, item.extension);
@@ -103,41 +124,27 @@ export function createMaterialStore({
   }
   const itemView = (material, item) => ({
     id: item.id, materialId: material.id, status: statusOf(item), reasons: reasonsFor(item), startPage: item.startPage, endPage: item.endPage,
-    method: item.method, original: item.original, working: item.working, suggestion: item.suggestion && { ...item.suggestion }, decision: item.decision,
+    method: item.method, plain: item.plain, original: item.original, working: item.working, suggestion: item.suggestion && { ...item.suggestion }, decision: item.decision,
     excluded: item.excluded, restrictions: item.restrictions, unitId: item.unitId, level: item.level, language: item.language,
   });
   const materialView = (m) => ({
-    id: m.id, name: m.name, bytes: m.bytes.length, status: m.status, error: m.error,
+    id: m.id, name: m.name, bytes: m.bytes,
     pages: m.pages.map((p) => ({ number: p.number, hasImage: Boolean(p.image), warning: p.warning })), items: m.items.map((i) => itemView(m, i)),
   });
 
   /* --------------------------------------------------------------- documents */
 
-  function readPages(result) {
-    return result.pages.map((p) => ({ number: p.number, text: p.text, warning: p.notes.join(' '), image: p.image ? Buffer.from(p.image, 'base64') : null }));
+  const jpeg = (body) => body.length > 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff;
+  function readPages(pages) {
+    return pages.map((p) => {
+      const image = p.image ? Buffer.from(p.image, 'base64') : null;
+      if (image && !jpeg(image)) throw new RoomError('PAYLOAD_INVALID');
+      return { number: p.number, text: p.text, warning: p.notes.join(' '), image };
+    });
   }
   function setSize(material, size) {
     totalBytes += size - material.size;
     material.size = size;
-  }
-
-  function startReading(room, material) {
-    material.status = 'queued';
-    material.error = null;
-    const { signal } = material.stop;
-    parser.parse({ extension: material.extension, bytes: material.bytes }, { signal, onStart: () => { material.status = 'reading'; } }).then((result) => {
-      // A deleted source leaves nothing behind, even when its result was already on the way.
-      if (signal.aborted) return;
-      material.pages = readPages(result);
-      material.items = result.items.map((raw) => newItem(raw, material.extension));
-      setSize(material, material.bytes.length + material.pages.reduce((sum, p) => sum + (p.image?.length ?? 0) + p.text.length * 4, 0));
-      material.status = 'done';
-    }).catch((error) => {
-      if (signal.aborted) return;
-      material.status = 'failed';
-      material.error = error instanceof ParseError || error instanceof RoomError ? error.message : 'This file could not be read.';
-      if (!(error instanceof ParseError || error instanceof RoomError)) logger.error('material.read', error);
-    });
   }
 
   function discard(room, material) {
@@ -279,34 +286,24 @@ export function createMaterialStore({
     },
 
     /** Refuse an upload before its body is read. */
-    checkUpload(roomId, name) {
+    checkUpload(roomId) {
       if (!uploadsEnabled) throw new RoomError('UPLOADS_DISABLED');
       const room = roomOf(roomId);
-      if (!EXTENSIONS.has(path.extname(cleanFileName(name)).toLowerCase())) throw new RoomError('MATERIAL_REJECTED', 'This file type is not supported.');
       if (room.materials.size >= limits.materialsPerRoom) throw new RoomError('RATE_LIMITED', 'This room holds as many sources as it can. Delete one first.');
       if (bytesIn(room) >= maxRoomBytes || totalBytes >= maxTotalBytes) throw new RoomError('PAYLOAD_TOO_LARGE', 'There is no space left for sources. Delete one first.');
     },
-    upload(roomId, name, bytes) {
-      this.checkUpload(roomId, name);
-      if (!bytes.length) throw new RoomError('MATERIAL_REJECTED', 'This file is empty.');
-      const room = openRoom(roomId);
-      const clean = cleanFileName(name);
-      const material = {
-        id: randomUUID(), name: clean, extension: path.extname(clean).toLowerCase(), bytes, size: 0, status: 'queued', error: null, pages: [], items: [], stop: new AbortController(),
-      };
-      setSize(material, bytes.length);
-      room.materials.set(material.id, material);
-      const view = materialView(material);
-      startReading(room, material);
-      return view;
-    },
-    reparse(roomId, id) {
-      if (!uploadsEnabled) throw new RoomError('UPLOADS_DISABLED');
-      const room = roomOf(roomId);
-      const material = materialOf(room, id);
-      if (material.status === 'queued' || material.status === 'reading') return materialView(material);
-      startReading(room, material);
-      return { ...materialView(material), status: 'queued' };
+    /** Keep one file that the host's browser has read. `upload` matches MaterialUploadSchema. */
+    upload(roomId, upload) {
+      this.checkUpload(roomId);
+      const name = cleanFileName(upload.name);
+      const extension = extensionOf(name);
+      if (!MATERIAL_EXTENSIONS.includes(extension)) throw new RoomError('MATERIAL_REJECTED', 'This file type is not supported.');
+      const pages = readPages(upload.pages);
+      const material = { id: randomUUID(), name, extension, bytes: upload.bytes, size: 0, pages, items: [], stop: new AbortController() };
+      material.items = upload.items.map((raw) => newItem(raw, material, upload.language));
+      setSize(material, pages.reduce((sum, p) => sum + (p.image?.length ?? 0) + p.text.length * 4, 0) + upload.items.reduce((sum, i) => sum + i.text.length * 8, 0));
+      openRoom(roomId).materials.set(material.id, material);
+      return materialView(material);
     },
     remove(roomId, id) {
       const room = roomOf(roomId);
@@ -343,26 +340,15 @@ export function createMaterialStore({
       return itemView(material, item);
     },
 
-    /** Read one question again from its own pages, switching between the two ways of reading a page. */
-    async reparseItem(roomId, id) {
+    /** Replace one question with what the host's browser found when it read the question's pages again. */
+    reparseItem(roomId, id, { plain, items }) {
       if (!uploadsEnabled) throw new RoomError('UPLOADS_DISABLED');
       const { material, item } = itemOf(roomOf(roomId), id);
-      const { signal } = material.stop;
-      const plain = !item.plain;
-      let result;
-      try {
-        result = await parser.parse({ extension: material.extension, bytes: material.bytes, first: item.startPage, last: item.endPage, plain }, { signal });
-      } catch (error) {
-        if (error instanceof ParseError) throw new RoomError('MATERIAL_REJECTED', error.message);
-        throw error;
-      }
-      signal.throwIfAborted();
-      // A page can hold several questions, so take the one with the same text or the most words in common.
-      const same = result.items.findIndex((raw) => raw.text === item.original);
-      const near = retriever.passages(item.original, result.items.map((raw, number) => ({ number, text: raw.text.replace(/\n\s*\n/g, '\n') })), { limit: 1 })[0]?.page;
-      const at = same >= 0 ? same : near ?? (item.original.trim() ? -1 : 0);
+      const at = sameQuestion(item.original, items.map((raw) => raw.text));
       if (at < 0) throw new RoomError('MATERIAL_REJECTED', 'This question was not found again on its page. Its text stays as it was.');
-      Object.assign(item, reading(result.items[at], material.extension), { plain });
+      Object.assign(item, reading(items[at], material.extension), { plain });
+      const written = otherLanguage(material.name);
+      if (written) item.flags.push(NOTE.other(written, item.language));
       refresh(item, item.original);
       return itemView(material, item);
     },

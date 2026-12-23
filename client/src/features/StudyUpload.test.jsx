@@ -12,13 +12,13 @@ const file = (name, size) => {
   return made;
 };
 
-function show({ state = {}, uploads = { enabled: true, ocr: false }, ...handlers } = {}) {
+function show({ state = {}, uploads = { enabled: true }, ...handlers } = {}) {
   const calls = {
     onAddFiles: vi.fn(), onPaste: vi.fn().mockResolvedValue(), onRetry: vi.fn(), onDelete: vi.fn(),
     onClear: vi.fn(), onClose: vi.fn(), ...handlers,
   };
   const view = render(
-    <StudyUpload open uploads={uploads} state={{ ...empty, ...state }} {...calls}><p>review area</p></StudyUpload>,
+    <StudyUpload open uploads={uploads} language="Java" state={{ ...empty, ...state }} {...calls}><p>review area</p></StudyUpload>,
   );
   return { ...view, ...calls };
 }
@@ -26,22 +26,19 @@ const sources = () => within(screen.getByRole('list', { name: 'Sources' })).quer
 const input = () => screen.getByLabelText('Add files');
 
 describe('StudyUpload', () => {
-  test('is a named dialog with a privacy line, an OCR notice and its review area', () => {
+  test('is a named dialog with a privacy line, the kinds of files and its review area', () => {
     show();
     const dialog = screen.getByRole('dialog', { name: 'Custom study' });
     expect(dialog).toHaveTextContent('Only you see your sources.');
-    expect(dialog).toHaveTextContent('cannot read text in photos or scanned pages');
+    expect(dialog).toHaveTextContent('Files are read in this browser.');
+    expect(input()).toHaveAccessibleDescription(/PDF, photo, Word, PowerPoint, text or almost any code file/);
+    for (const type of ['.pdf', '.docx', '.pptx', '.jpg', '.txt', '.md', '.py', '.java', '.lua']) expect(input().accept.split(',')).toContain(type);
     expect(dialog).toHaveTextContent('Nothing added yet.');
     expect(dialog).toHaveTextContent('review area');
   });
 
-  test('leaves out the OCR notice when the server can read images', () => {
-    show({ uploads: { enabled: true, ocr: true } });
-    expect(screen.queryByText(/cannot read text in photos/)).toBeNull();
-  });
-
   test('says when uploads are turned off', () => {
-    show({ uploads: { enabled: false, ocr: false } });
+    show({ uploads: { enabled: false } });
     expect(screen.getByText('Uploads are turned off on this server.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Add files')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Paste text or code' })).toBeNull();
@@ -90,6 +87,37 @@ describe('StudyUpload', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('big.pdf is over 8 MB and was not added.');
   });
 
+  test('code that nobody can type here asks for a language first, and the other files wait with it', async () => {
+    const { onAddFiles } = show();
+    await userEvent.upload(input(), [file('a.txt'), file('sort.lua')]);
+    expect(onAddFiles).not.toHaveBeenCalled();
+    const question = within(screen.getByRole('dialog', { name: 'Choose a language' }));
+    expect(question.getByText(/sort\.lua is written in Lua/)).toBeInTheDocument();
+    expect(question.getByRole('radio', { name: 'Java' })).toBeChecked();
+    await userEvent.click(question.getByRole('radio', { name: 'Go' }));
+    await userEvent.click(question.getByRole('button', { name: 'Use Go' }));
+    expect(onAddFiles).toHaveBeenCalledOnce();
+    expect(onAddFiles.mock.calls[0][0].map((f) => f.name)).toEqual(['a.txt', 'sort.lua']);
+    expect(onAddFiles.mock.calls[0][1]).toEqual({ language: 'Go' });
+    expect(screen.queryByRole('dialog', { name: 'Choose a language' })).toBeNull();
+  });
+
+  test.each(['Leave it out', 'Close'])('"%s" keeps that code out, says so, and still adds the rest', async (name) => {
+    const { onAddFiles, onClose } = show();
+    await userEvent.upload(input(), [file('sort.lua'), file('a.txt'), file('big.pdf', 9 * 1024 * 1024)]);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Choose a language' })).getByRole('button', { name }));
+    expect(onAddFiles.mock.calls[0][0].map((f) => f.name)).toEqual(['a.txt']);
+    expect(await screen.findByRole('alert')).toHaveTextContent('big.pdf is over 8 MB and was not added. sort.lua was not added.');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('code in a language of the app is added without a question', async () => {
+    const { onAddFiles } = show();
+    await userEvent.upload(input(), [file('a.py'), file('Main.java'), file('main.rs')]);
+    expect(onAddFiles).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Choose a language' })).toBeNull();
+  });
+
   test('adds pasted text and then empties the box', async () => {
     const { onPaste } = show();
     const box = screen.getByRole('textbox', { name: 'Paste text or code' });
@@ -122,29 +150,27 @@ describe('StudyUpload', () => {
           { id: 'u1', name: 'one.txt', status: 'waiting', error: null },
           { id: 'u2', name: 'two.txt', status: 'sending', error: null },
           { id: 'u3', name: 'three.txt', status: 'failed', error: 'That is larger than this room accepts.' },
+          { id: 'u4', name: 'four.pdf', status: 'reading', error: null },
         ],
         materials: [
-          material({ id: 'm1', name: 'queued.pdf', status: 'queued', items: [] }),
-          material({ id: 'm2', name: 'reading.pdf', status: 'reading', items: [] }),
-          material({ id: 'm3', name: 'broken.pdf', status: 'failed', error: 'This file could not be read.', items: [] }),
+          material({ id: 'm1', name: 'blank.txt', items: [] }),
           material({ id: 'm4', name: 'done.txt', pages: [{ number: 2, hasImage: true, warning: 'Text may be incomplete.' }] }),
         ],
       },
     });
-    const [waiting, sending, failed, queued, reading, broken, done] = sources();
-    expect(waiting).toHaveTextContent('Waiting to send');
-    expect(sending).toHaveTextContent('Sending…');
+    const [waiting, sending, failed, reading, blank, done] = sources();
+    expect(waiting).toHaveTextContent('Waiting to be read');
+    expect(sending).toHaveTextContent('Adding…');
     expect(failed).toHaveTextContent('That is larger than this room accepts.');
-    expect(queued).toHaveTextContent('Waiting to be read');
     expect(reading).toHaveTextContent('Reading…');
-    expect(broken).toHaveTextContent('This file could not be read.');
+    expect(blank).toHaveTextContent('No questions found');
     expect(done).toHaveTextContent('1 question found');
     expect(done).toHaveTextContent('Page 2: Text may be incomplete.');
     await userEvent.click(screen.getByRole('button', { name: 'Retry three.txt' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Retry broken.pdf' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete four.pdf' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete done.txt' }));
-    expect(onRetry.mock.calls).toEqual([['u3'], ['m3']]);
-    expect(onDelete).toHaveBeenCalledWith('m4');
+    expect(onRetry.mock.calls).toEqual([['u3']]);
+    expect(onDelete.mock.calls).toEqual([['u4'], ['m4']]);
     expect(within(waiting).queryByRole('button')).toBeNull();
   });
 
@@ -180,7 +206,7 @@ describe('StudyUpload', () => {
           <button ref={settings} type="button" onClick={() => setView('menu')}>Room settings</button>
           {view === 'menu' && <button type="button" onClick={() => setView('upload')}>Custom study</button>}
           <StudyUpload
-            open={view === 'upload'} uploads={{ enabled: true, ocr: false }} state={empty} fallbackRef={settings}
+            open={view === 'upload'} uploads={{ enabled: true }} state={empty} fallbackRef={settings}
             onClose={() => setView('closed')}
             onAddFiles={() => {}} onPaste={() => {}} onRetry={() => {}} onDelete={() => {}} onClear={() => {}}
           />
@@ -212,7 +238,7 @@ describe('StudyUpload', () => {
         <>
           <button type="button" onClick={() => setOpen(true)}>Custom study</button>
           <StudyUpload
-            open={open} uploads={{ enabled: true, ocr: false }} state={empty} onClose={() => setOpen(false)}
+            open={open} uploads={{ enabled: true }} state={empty} onClose={() => setOpen(false)}
             onAddFiles={() => {}} onPaste={() => {}} onRetry={() => {}} onDelete={() => {}} onClear={() => {}}
           />
         </>

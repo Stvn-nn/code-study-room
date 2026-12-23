@@ -37,6 +37,19 @@ export async function readBody(request, maxBytes) {
   return Buffer.concat(chunks);
 }
 
+/**
+ * Take in and forget what is still arriving, up to a limit. A browser that is still sending when the
+ * connection closes shows a network error instead of the reply, so do this before refusing a large body.
+ */
+export async function discardBody(request, maxBytes) {
+  if (request.complete || Number(request.headers['content-length']) > maxBytes) return;
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > maxBytes) return;
+  }
+}
+
 /** A JSON object body checked against a schema from the shared contract. */
 export async function readJsonBody(request, schema, maxBytes) {
   const body = await readBody(request, maxBytes);

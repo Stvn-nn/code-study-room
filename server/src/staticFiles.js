@@ -9,11 +9,13 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
-  '.wasm': 'application/wasm', '.zip': 'application/zip', '.txt': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm', '.zip': 'application/zip', '.gz': 'application/gzip',
+  // Character tables and fonts for reading PDFs.
+  '.bcmap': 'application/octet-stream', '.pfb': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.ttf', '.wasm']);
 
-// The build puts the workers that run a learner's program in this folder. Programs may run there, and
+// The build puts the workers that run a learner's program or read a host's file in this folder. Programs may run there, and
 // every request is refused, so a program copied from a classmate can reach neither this server nor any other.
 const RUNNER_FOLDER = '/assets/runner/';
 const RUNNER_HEADERS = {

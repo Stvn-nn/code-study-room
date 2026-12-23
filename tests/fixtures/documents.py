@@ -52,6 +52,19 @@ def table(page, _):
     page.insert_text((60, 200), '2. Print the shop with the highest total.')
 
 
+def cells(page, _):
+    # Words of neighboring cells stand as close as words of one sentence.
+    page.insert_text((60, 60), '1. Fill in the table.')
+    for y in (90, 110, 130):
+        page.draw_line((60, y), (130, y))
+    for x in (60, 92, 130):
+        page.draw_line((x, 90), (x, 130))
+    for y, words in ((104, ('Shop', 'Items')), (124, ('West', 'three'))):
+        page.insert_text((64, y), words[0])
+        page.insert_text((94, y), words[1])
+    page.insert_text((60, 160), '2. Print the total.')
+
+
 def hidden(page, _):
     page.insert_text((60, 60), '1. Count the vowels in a word.')
     page.insert_text((60, 90), 'Solution: WHITEKEY sum of matches', color=(1, 1, 1))
@@ -66,6 +79,12 @@ def picture(text, size=(1000, 300)):
     data = io.BytesIO()
     image.save(data, 'PNG')
     return data.getvalue()
+
+
+def layered(page, _):
+    # A scanner that already recognized its page puts invisible words over the picture.
+    page.insert_image(page.rect, stream=picture('1. Sum two integers', (1000, 1400)))
+    page.insert_text((24, 90), '1. Sum two integers from the scanner', fontsize=24, render_mode=3)
 
 
 def scan(page, number):
@@ -98,7 +117,9 @@ def diagram(page, _):
 pdf('exam.pdf', exam, 2)
 pdf('columns.pdf', columns)
 pdf('table.pdf', table)
+pdf('cells.pdf', cells)
 pdf('hidden.pdf', hidden)
+pdf('layered.pdf', layered)
 pdf('scan.pdf', scan, 3)
 pdf('code.pdf', code)
 pdf('key.pdf', key)
@@ -107,6 +128,13 @@ pdf('long.pdf', lambda page, n: page.insert_text((60, 60), f'{n}. Print {n}.'), 
 pdf('many.pdf', lambda page, n: page.insert_text((60, 60), '\n'.join(f'{(n - 1) * 40 + i}. Print {i}.' for i in range(1, 41))), 2)
 pdf('locked.pdf', exam, 1, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw='x', owner_pw='y')
 files['picture.png'] = picture('Sum two integers')
+files['code.png'] = picture('def total(values):\n    result = 0\n    for value in values:\n        result += value\n    return result', (1100, 560))
+sideways = Image.open(io.BytesIO(picture('Sum two integers', (1000, 1000)))).rotate(90)
+turned = Image.Exif()
+turned[274] = 6  # the camera was held sideways
+data = io.BytesIO()
+sideways.save(data, 'JPEG', exif=turned)
+files['sideways.jpg'] = data.getvalue()
 
 doc = Document()
 doc.add_paragraph('Loops homework')
@@ -160,6 +188,21 @@ def archive(name, entries):
     files[name] = out.getvalue()
 
 
+doc = Document()
+grid = doc.add_table(rows=3, cols=2)
+for i, value in enumerate(['shop', 'day', 'North', 'Mon', '', 'Tue']):
+    grid.cell(i // 2, i % 2).text = value
+grid.cell(1, 0).merge(grid.cell(2, 0))
+doc.add_paragraph('Pick one.', style='List Bullet')
+data = io.BytesIO()
+doc.save(data)
+files['merged.docx'] = data.getvalue()
+
+archive('entities.docx', [
+    ('[Content_Types].xml', '<Types/>'),
+    ('_rels/.rels', '<Relationships><Relationship Id="r1" Type="x/officeDocument" Target="word/document.xml"/></Relationships>'),
+    ('word/document.xml', '<!DOCTYPE d [<!ENTITY a "aaaa">]><document><body><p><r><t>&a;</t></r></p></body></document>'),
+])
 archive('macro.docx', [('[Content_Types].xml', '<Types/>'), ('word/vbaProject.bin', 'x')])
 archive('bomb.docx', [('[Content_Types].xml', '<Types/>'), ('word/document.xml', b'\0' * (33 * 1024 ** 2))])
 print(json.dumps({name: base64.b64encode(body).decode('ascii') for name, body in files.items()}))

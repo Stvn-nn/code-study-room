@@ -1,9 +1,9 @@
 // HTTP endpoints for the host's private sources, under /api/rooms/:roomId.
 import {
-  ConsentSchema, ItemPatchSchema, PackPatchSchema, PackVariantSchema, PreparePackSchema, RoomError,
+  ConsentSchema, ItemPatchSchema, MaterialUploadSchema, PackPatchSchema, PackVariantSchema, PreparePackSchema, RereadSchema, RoomError,
 } from '@codestudy/shared';
 import { createRateLimiter } from '../rateLimiter.js';
-import { readBody, readJsonBody, sendJson } from '../requests.js';
+import { discardBody, readJsonBody, sendJson } from '../requests.js';
 
 const RegenerateSchema = ConsentSchema.extend({ level: PackVariantSchema.shape.level });
 const REQUESTS_PER_MINUTE = 300;
@@ -22,20 +22,26 @@ export function createMaterialRoutes({ store, gateway, limits, now = Date.now })
     if (!gateway.member(session, roomId)?.participant.isOwner) throw new RoomError('FORBIDDEN_ROLE');
   }
 
-  async function upload(request, response, url, { session, roomId }) {
-    const name = url.searchParams.get('name') ?? '';
-    store.checkUpload(roomId, name);
+  /** Hold a place while the body arrives. */
+  async function receive(request, roomId) {
+    store.checkUpload(roomId);
     const own = arriving.get(roomId) ?? 0;
     if (own >= UPLOADS_AT_ONCE_PER_ROOM || allArriving() >= UPLOADS_AT_ONCE) throw new RoomError('RATE_LIMITED');
     arriving.set(roomId, own + 1);
-    let bytes;
-    try { bytes = await readBody(request, limits.materialBytes); } finally {
+    try { return await readJsonBody(request, MaterialUploadSchema, limits.materialBytes); } finally {
       const left = arriving.get(roomId) - 1;
       if (left) arriving.set(roomId, left); else arriving.delete(roomId);
     }
-    // The room may have ended while the file was arriving.
+  }
+  async function upload(request, response, { session, roomId }) {
+    let value;
+    try { value = await receive(request, roomId); } catch (error) {
+      await discardBody(request, limits.materialBytes * 2);
+      throw error;
+    }
+    // The room may have ended while the pages were arriving.
     requireOwner(session, roomId);
-    sendJson(response, store.upload(roomId, name, bytes), 202);
+    sendJson(response, store.upload(roomId, value), 201);
   }
 
   /** Handles a request under /api/rooms/. Every path needs the room's owner. */
@@ -45,8 +51,8 @@ export function createMaterialRoutes({ store, gateway, limits, now = Date.now })
     const [roomId, group, id, action, extra] = parts;
     requireOwner(session, roomId);
     if (!rate.take(session)) throw new RoomError('RATE_LIMITED');
-    const body = async (schema) => {
-      const value = await readJsonBody(request, schema, limits.messageBytes);
+    const body = async (schema, maxBytes = limits.messageBytes) => {
+      const value = await readJsonBody(request, schema, maxBytes);
       requireOwner(session, roomId);
       return value;
     };
@@ -54,12 +60,11 @@ export function createMaterialRoutes({ store, gateway, limits, now = Date.now })
     if (parts.length <= 4) {
       switch (route) {
         case 'GET materials': return sendJson(response, store.view(roomId));
-        case 'POST materials': return upload(request, response, url, { session, roomId });
+        case 'POST materials': return upload(request, response, { session, roomId });
         case 'DELETE materials': store.clear(roomId); return sendJson(response, { ok: true });
         case 'DELETE materials/:id': store.remove(roomId, id); return sendJson(response, { ok: true });
-        case 'POST materials/:id/reparse': return sendJson(response, store.reparse(roomId, id), 202);
         case 'PATCH items/:id': return sendJson(response, store.patchItem(roomId, id, await body(ItemPatchSchema)));
-        case 'POST items/:id/reparse': return sendJson(response, await store.reparseItem(roomId, id));
+        case 'POST items/:id/reparse': return sendJson(response, store.reparseItem(roomId, id, await body(RereadSchema, limits.materialBytes)));
         case 'POST items/:id/review': return sendJson(response, await store.reviewItem(roomId, id, await body(ConsentSchema)));
         case 'POST items/:id/packs': return sendJson(response, await store.preparePack(roomId, id, await body(PreparePackSchema)));
         case 'PATCH packs/:id': return sendJson(response, store.patchPack(roomId, id, await body(PackPatchSchema)));

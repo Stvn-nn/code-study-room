@@ -374,7 +374,10 @@ export default function CodeWorkspace({
                 id={`${id}-language`} className="csr-row-select" value={language}
                 onChange={(e) => changeLanguage(e.target.value)}
               >
-                <LanguageOptions names={LANGUAGES} canRun={(name) => round.exercise.languages[name]?.status !== 'unavailable'} />
+                <LanguageOptions
+                  names={LANGUAGES.filter((name) => round.exercise.languages[name])}
+                  canRun={(name) => round.exercise.languages[name].status !== 'unavailable'}
+                />
               </select>
             </div>
           )}

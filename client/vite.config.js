@@ -48,8 +48,8 @@ export default defineConfig({
     format: 'es',
     rolldownOptions: {
       output: {
-        // The server gives this folder its own security policy: programs may run there, without any network.
-        entryFileNames: ({ name }) => (/^(?:python|javascript)Runner$/.test(name) ? 'assets/runner/[name]-[hash].js' : 'assets/[name]-[hash].js'),
+        // The server gives this folder its own security policy: programs and file readers run there, without any network.
+        entryFileNames: ({ name }) => (/^(?:pythonRunner|javascriptRunner|documentWorker)$/.test(name) ? 'assets/runner/[name]-[hash].js' : 'assets/[name]-[hash].js'),
       },
     },
   },

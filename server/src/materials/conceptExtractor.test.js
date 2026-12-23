@@ -13,6 +13,11 @@ describe('language', () => {
     ['#include <iostream>\nint main() { std::cout << 1; printf("x"); }', '.txt', 'C++'], ['What does print(3) show?\nprint(3)', '.txt', 'Python'],
     ['Use Java or Python.', '.txt', null], ['Read n and print n doubled.', '.txt', null], ['Vitamin C is healthy. Count the letters.', '.txt', null],
     ['```python\nx=1\n```\n```java\nint x;\n```', '.md', null],
+    ['Print n.', '.kt', 'Kotlin'], ['Print n.', '.rs', 'Rust'], ['Print n.', '.h', null], ['```go\nx := 1\n```', '.md', 'Go'], ['```rust\nlet x = 1;\n```', '.md', 'Rust'],
+    ['Write a Kotlin program that counts words.', '.txt', 'Kotlin'], ['Use TypeScript to print n.', '.txt', 'TypeScript'], ['Solve this in Ruby.', '.txt', 'Ruby'], ['Write this function in PHP.', '.txt', 'PHP'],
+    ['Go to the next line, then print n.', '.txt', null], ['A swift bird found a ruby and some rust. Count the words.', '.txt', null], ['Let the user go again.', '.txt', null],
+    ['package main\nimport "fmt"\nfunc main() {\n  fmt.Println(1)\n}', '.txt', 'Go'], ['fn main() {\n    println!("{}", 1);\n}', '.txt', 'Rust'],
+    ['fun main() {\n    println(1)\n}', '.txt', 'Kotlin'], ['<?php\necho 1;', '.txt', 'PHP'],
   ])('%j as %s gives %s', (text, extension, language) => { expect(languageOf(text, extension)).toBe(language); });
 });
 

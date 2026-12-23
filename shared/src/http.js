@@ -12,7 +12,7 @@ export const ConfigSchema = z.strictObject({
     browser: z.array(z.enum(BROWSER_LANGUAGES)),
   }),
   ai: z.strictObject({ review: z.boolean(), generate: z.boolean() }),
-  uploads: z.strictObject({ enabled: z.boolean(), ocr: z.boolean() }),
+  uploads: z.strictObject({ enabled: z.boolean() }),
   // True when the public address only works on this computer, so a QR code cannot help a phone.
   loopbackOnly: z.boolean(),
 });
@@ -27,11 +27,37 @@ export const CatalogSchema = z.strictObject({
   })),
 });
 
+const method = z.enum(['text', 'pdf-text', 'ocr', 'document', 'slides']);
+const pageNumber = z.number().int().min(1).max(LIMITS.materialPages);
+
+/** One question as the host's browser read it. The server decides what to flag. */
+const ReadItemSchema = z.strictObject({
+  text: z.string().max(LIMITS.materialText * LIMITS.materialPages), startPage: pageNumber, endPage: pageNumber, method,
+  notes: z.array(z.string().max(200)).max(40), answers: z.boolean(), heading: z.boolean(),
+  // Whether a Python block does not parse, and the text with one missing colon added.
+  broken: z.boolean(), fix: z.string().max(LIMITS.materialText * LIMITS.materialPages).nullable(),
+}).refine((item) => item.startPage <= item.endPage);
+
+/** POST materials. The file itself stays in the host's browser. */
+export const MaterialUploadSchema = z.strictObject({
+  name: z.string().min(1).max(300), bytes: z.number().int().min(1).max(LIMITS.materialBytes),
+  // The language to answer in, for code in a language nobody can type in here.
+  language: z.enum(LANGUAGES).nullable(),
+  pages: z.array(z.strictObject({
+    number: pageNumber, text: z.string().max(LIMITS.materialText), notes: z.array(z.string().max(200)).max(20),
+    image: z.base64().max(LIMITS.materialImage).nullable(), // JPEG
+  })).min(1).max(LIMITS.materialPages),
+  items: z.array(ReadItemSchema).min(1).max(LIMITS.materialItems),
+});
+
+/** POST items/:id/reparse. What the question's own pages hold when read again. */
+export const RereadSchema = z.strictObject({ plain: z.boolean(), items: z.array(ReadItemSchema).min(1).max(LIMITS.materialItems) });
+
 /** One extracted question. Private to the host. */
 export const MaterialItemSchema = z.strictObject({
   id, materialId: id, status: z.enum(['ready', 'needs-review', 'unavailable']), reasons: z.array(z.string()),
   startPage: z.number().int().min(1), endPage: z.number().int().min(1),
-  method: z.enum(['text', 'pdf-text', 'ocr', 'document', 'slides']),
+  method, plain: z.boolean(),
   original: z.string(), working: z.string(),
   suggestion: z.strictObject({ text: z.string(), reason: z.string(), origin: z.enum(['local', 'ai']) }).nullable(),
   decision: z.enum(['pending', 'accepted', 'rejected']),
@@ -41,7 +67,6 @@ export const MaterialItemSchema = z.strictObject({
 
 export const MaterialSchema = z.strictObject({
   id, name: z.string(), bytes: z.number().int().min(0),
-  status: z.enum(['queued', 'reading', 'done', 'failed']), error: z.string().nullable(),
   pages: z.array(z.strictObject({ number: z.number().int().min(1), hasImage: z.boolean(), warning: z.string() })),
   items: z.array(MaterialItemSchema),
 });

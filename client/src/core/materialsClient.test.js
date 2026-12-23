@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { LIMITS } from '@codestudy/shared';
-import { material, materialItem, pack } from '../../../tests/fixtures/views.js';
-import { createMaterialsClient, POLL_MS } from './materialsClient.js';
+import { LIMITS, MaterialUploadSchema, RereadSchema, RoomError } from '@codestudy/shared';
+import { material, materialItem, pack, readItem, reading } from '../../../tests/fixtures/views.js';
+import { createMaterialsClient } from './materialsClient.js';
 
 const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
 const refused = (code, status = 400) => reply({ error: { code, message: `${code} message`, retryable: false } }, status);
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const file = (name, size = 4) => new File([new Uint8Array(size)], name);
+
+// The real reader has its own tests. This one answers at once unless a test takes over.
+const reader = { read: vi.fn() };
+const openReader = vi.fn();
+const sentBody = (at = -1) => JSON.parse(calls.filter((c) => c.method === 'POST').at(at).body);
 
 let calls;
 let routes;
@@ -24,19 +29,21 @@ beforeEach(() => {
   calls = [];
   routes = { GET: view() };
   fetchImpl.mockClear();
+  reader.read.mockReset().mockImplementation(async () => reading());
+  openReader.mockReset().mockImplementation(async () => reader);
 });
 afterEach(() => vi.useRealTimers());
 
 async function open(materials, packs) {
   routes.GET = view(materials, packs);
-  const client = createMaterialsClient({ fetchImpl });
+  const client = createMaterialsClient({ fetchImpl, openReader });
   client.setRoom('room-1');
   await flush();
   return client;
 }
 
 test('nothing is requested until a room is set, and the state reference is stable', async () => {
-  const client = createMaterialsClient({ fetchImpl });
+  const client = createMaterialsClient({ fetchImpl, openReader });
   expect(client.getState()).toBe(client.getState());
   expect(client.getState().status).toBe('idle');
   expect(client.pageImageUrl('mat-1', 1)).toBe('');
@@ -60,65 +67,100 @@ test('setting a room loads it once, and clearing the room forgets everything', a
 
 test('a failed load reports an error', async () => {
   routes.GET = () => refused('UPLOADS_DISABLED', 403);
-  const client = createMaterialsClient({ fetchImpl });
+  const client = createMaterialsClient({ fetchImpl, openReader });
   client.setRoom('room-1');
   await flush();
   expect(client.getState()).toMatchObject({ status: 'error', error: 'UPLOADS_DISABLED message' });
 });
 
-test('files upload one at a time as raw bytes, with errors kept per file and retry', async () => {
+test('files are read and sent one at a time, with errors kept per file and retry', async () => {
   const client = await open();
   const gates = [];
   routes.POST = () => new Promise((resolve) => gates.push(resolve));
+  let finishReading;
+  reader.read.mockImplementationOnce(() => new Promise((resolve) => { finishReading = resolve; }));
+  const statuses = () => client.getState().uploads.map((u) => u.status);
   const done = client.addFiles([file('first notes.pdf'), file('second.txt')]);
   await flush();
-  expect(client.getState().uploads.map((u) => u.status)).toEqual(['sending', 'waiting']);
+  expect(statuses()).toEqual(['reading', 'waiting']);
+  expect(count('POST')).toBe(0);
+  const picture = new Uint8Array(100_000).fill(0xff);
+  finishReading(reading({ pages: [{ number: 1, text: 'Print n.', notes: ['A note.'], image: picture }] }));
+  await flush();
+  expect(statuses()).toEqual(['sending', 'waiting']);
   expect(count('POST')).toBe(1);
-  const sent = calls.at(-1);
-  expect(sent.url).toBe('/api/rooms/room-1/materials?name=first%20notes.pdf');
-  expect(sent.headers['Content-Type']).toBe('application/octet-stream');
-  expect(sent.body).toBeInstanceOf(File);
+  expect(reader.read).toHaveBeenCalledOnce();
+  expect(calls.at(-1)).toMatchObject({ url: '/api/rooms/room-1/materials', headers: { 'Content-Type': 'application/json' } });
+  const sent = MaterialUploadSchema.parse(sentBody());
+  expect(sent).toMatchObject({ name: 'first notes.pdf', bytes: 4, language: null, items: [readItem()] });
+  expect(sent.pages[0].image).toBe(Buffer.from(picture).toString('base64'));
   gates[0](refused('MATERIAL_REJECTED'));
   await flush();
   expect(count('POST')).toBe(2);
-  gates[1](reply(material({ id: 'mat-2', name: 'second.txt' }), 202));
+  gates[1](reply(material({ id: 'mat-2', name: 'second.txt' }), 201));
   await done;
   expect(client.getState().materials.map((m) => m.id)).toEqual(['mat-2']);
   expect(client.getState().uploads).toEqual([expect.objectContaining({ name: 'first notes.pdf', status: 'failed', error: 'MATERIAL_REJECTED message' })]);
 
   const again = client.retry(client.getState().uploads[0].id);
   await flush();
-  gates[2](reply(material({ id: 'mat-3' }), 202));
+  gates[2](reply(material({ id: 'mat-3' }), 201));
   await again;
   expect(client.getState().uploads).toEqual([]);
   expect(client.getState().materials.map((m) => m.id)).toEqual(['mat-2', 'mat-3']);
 });
 
-test('retrying a source the server could not read asks it to read again, then polls', async () => {
-  const failed = material({ status: 'failed', error: 'Could not read.', items: [] });
-  const client = await open([failed, material({ id: 'mat-ok' })]);
-  routes.POST = () => refused('MATERIAL_REJECTED');
-  await expect(client.retry('mat-1')).resolves.toBeUndefined();
-  expect(client.getState()).toMatchObject({ error: 'MATERIAL_REJECTED message', materials: [{ status: 'failed' }, { id: 'mat-ok' }] });
+test('a file that cannot be read says why, sends nothing, and can be tried again once per click', async () => {
+  const client = await open();
+  reader.read.mockRejectedValueOnce(new RoomError('MATERIAL_REJECTED', 'This is not a PDF file.'));
+  await client.addFiles([file('broken.pdf')]);
+  const [upload] = client.getState().uploads;
+  expect(upload).toMatchObject({ status: 'failed', error: 'This is not a PDF file.' });
+  expect(count('POST')).toBe(0);
 
+  routes.POST = () => reply(material(), 201);
   let finish;
-  routes.POST = () => new Promise((resolve) => { finish = resolve; });
-  const done = client.retry('mat-1');
-  await client.retry('mat-1'); // a second click while the request is on its way
-  expect(count('POST')).toBe(2);
-  expect(calls.at(-1)).toMatchObject({ url: '/api/rooms/room-1/materials/mat-1/reparse', body: undefined });
-  finish(reply(material({ status: 'queued', items: [] }), 202));
+  reader.read.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const done = client.retry(upload.id);
+  client.retry(upload.id); // a second click while the file is being read
+  await flush();
+  expect(client.getState().uploads).toEqual([expect.objectContaining({ status: 'reading', error: null })]);
+  finish(reading());
   await done;
-  expect(client.getState()).toMatchObject({ error: null, materials: [{ status: 'queued' }, { id: 'mat-ok' }] });
+  expect(reader.read).toHaveBeenCalledTimes(2);
+  expect(client.getState()).toMatchObject({ uploads: [], materials: [{ id: 'mat-1' }] });
 
-  routes.GET = view([material({ status: 'done' })]);
-  await vi.advanceTimersByTimeAsync(POLL_MS);
-  expect(client.getState().materials[0].status).toBe('done');
-
-  // Only failed sources are read again, and unknown IDs do nothing.
+  // Finished sources and unknown IDs do nothing.
   await client.retry('mat-1');
   await client.retry('nothing');
+  expect(count('POST')).toBe(1);
+});
+
+test('the reader loads with the first file, and a failed load is tried again', async () => {
+  const client = await open();
+  expect(openReader).not.toHaveBeenCalled();
+  openReader.mockRejectedValueOnce(new Error('offline'));
+  await client.addFiles([file('a.txt')]);
+  expect(client.getState().uploads[0].error).toContain('did not load');
+  routes.POST = () => reply(material(), 201);
+  await client.retry(client.getState().uploads[0].id);
+  await client.addFiles([file('b.txt')]);
+  expect(openReader).toHaveBeenCalledTimes(2);
   expect(count('POST')).toBe(2);
+});
+
+test('the chosen language goes only with code that nobody can type here', async () => {
+  const client = await open();
+  routes.POST = () => reply(material({ id: `mat-${count('POST')}` }), 201);
+  await client.addFiles([file('sort.lua'), file('notes.txt'), file('Main.java')], { language: 'Go' });
+  expect([0, 1, 2].map((at) => sentBody(at).language)).toEqual(['Go', null, null]);
+});
+
+test('a file type that cannot be read is refused before it is opened', async () => {
+  const client = await open();
+  await client.addFiles([file('run.exe'), file('noextension')]);
+  expect(client.getState().uploads.map((u) => u.error)).toEqual(Array(2).fill('This file type is not supported.'));
+  expect(reader.read).not.toHaveBeenCalled();
 });
 
 test('limits are enforced before anything is sent', async () => {
@@ -138,7 +180,7 @@ test('a batch with nothing to send does not block later uploads', async () => {
   const client = await open();
   await client.addFiles([file('empty.txt', 0)]);
   await client.addFiles([]);
-  routes.POST = () => reply(material({ id: 'mat-2' }), 202);
+  routes.POST = () => reply(material({ id: 'mat-2' }), 201);
   await client.addFiles([file('good.txt')]);
   expect(count('POST')).toBe(1);
   expect(client.getState().materials.map((m) => m.id)).toEqual(['mat-2']);
@@ -153,7 +195,7 @@ test('a full room refuses another source', async () => {
 
 test('pasted text becomes a named text file', async () => {
   const client = await open();
-  routes.POST = (url) => reply(material({ id: url, name: decodeURIComponent(url.split('=')[1]) }), 202);
+  routes.POST = (url, { body }) => reply(material({ id: JSON.parse(body).name, name: JSON.parse(body).name }), 201);
   await client.paste('   ');
   expect(client.getState().error).toContain('Paste some text');
   await client.paste('def f(): pass');
@@ -161,17 +203,11 @@ test('pasted text becomes a named text file', async () => {
   expect(client.getState().materials.map((m) => m.name)).toEqual(['Pasted text.txt', 'Pasted text 2.txt']);
 });
 
-test('polling runs only while something is queued or being read', async () => {
-  const client = await open([material({ status: 'queued' })]);
-  routes.GET = view([material({ status: 'reading' })]);
-  await vi.advanceTimersByTimeAsync(POLL_MS);
-  expect(count('GET')).toBe(2);
-  routes.GET = view([material({ status: 'done' })]);
-  await vi.advanceTimersByTimeAsync(POLL_MS);
-  expect(count('GET')).toBe(3);
-  await vi.advanceTimersByTimeAsync(POLL_MS * 5);
-  expect(count('GET')).toBe(3);
-  expect(client.getState().materials[0].status).toBe('done');
+test('nothing is asked for again on its own', async () => {
+  const client = await open([material()]);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(count('GET')).toBe(1);
+  expect(client.getState().materials).toHaveLength(1);
 });
 
 describe('item and pack actions', () => {
@@ -179,15 +215,12 @@ describe('item and pack actions', () => {
     const client = await open([material()]);
     routes.PATCH = (url) => (url.includes('/items/') ? reply(materialItem({ working: 'edited' })) : reply(pack({ title: 'Renamed' })));
     routes.POST = (url) => {
-      if (url.endsWith('/reparse')) return reply(materialItem({ working: 'reread' }));
       if (url.endsWith('/review')) return reply(materialItem({ reasons: ['AI note'] }));
       return reply(pack());
     };
     await client.patchItem('item-1', { working: 'edited' });
     expect(client.getState().materials[0].items[0].working).toBe('edited');
     expect(calls.at(-1)).toMatchObject({ url: '/api/rooms/room-1/items/item-1', body: '{"working":"edited"}' });
-    await client.reparseItem('item-1');
-    expect(client.getState().materials[0].items[0].working).toBe('reread');
     await client.reviewItem('item-1', { consent: true, language: 'Python' });
     expect(calls.at(-1).url).toBe('/api/rooms/room-1/items/item-1/review');
     await client.preparePack('item-1', { kind: 'Hybrid', useAi: false, consent: false, language: 'Python' });
@@ -196,6 +229,28 @@ describe('item and pack actions', () => {
     expect(client.getState().packs.map((p) => p.title)).toEqual(['Renamed']);
     await client.regenerateVariant('pack-1', { level: 'Practice', consent: true, language: 'Python' });
     expect(calls.at(-1).url).toBe('/api/rooms/room-1/packs/pack-1/regenerate');
+  });
+
+  test('a question is read again from its own pages, in the other way each time', async () => {
+    const client = await open();
+    const items = [materialItem({ startPage: 2, endPage: 3 })];
+    routes.POST = () => reply(material({ items }), 201);
+    const exam = file('exam.pdf');
+    await client.addFiles([exam]);
+    for (const plain of [true, false]) {
+      routes.POST = () => reply(materialItem({ startPage: 2, endPage: 3, plain, working: `reread ${plain}` }));
+      await client.reparseItem('item-1');
+      expect(reader.read).toHaveBeenLastCalledWith(exam, { first: 2, last: 3, plain });
+      expect(calls.at(-1).url).toBe('/api/rooms/room-1/items/item-1/reparse');
+      expect(RereadSchema.parse(sentBody())).toEqual({ plain, items: [readItem()] });
+      expect(client.getState().materials[0].items[0].working).toBe(`reread ${plain}`);
+    }
+  });
+
+  test('after a reload the file is gone, and reading again says so', async () => {
+    const client = await open([material()]);
+    await expect(client.reparseItem('item-1')).rejects.toMatchObject({ code: 'MATERIAL_REJECTED', message: expect.stringContaining('Add the file again') });
+    expect(count('POST')).toBe(0);
   });
 
   test('a refusal rejects with the server code, and an unreadable reply is refused', async () => {
@@ -232,10 +287,23 @@ test('clearing aborts the upload in flight and ignores its late answer', async (
   await client.clear();
   expect(signal.aborted).toBe(true);
   expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: '/api/rooms/room-1/materials' });
-  finish(reply(material({ id: 'late' }), 202));
+  finish(reply(material({ id: 'late' }), 201));
   await done;
   expect(client.getState()).toMatchObject({ uploads: [], materials: [], packs: [] });
   expect(count('POST')).toBe(1);
+});
+
+test('deleting a file stops its reading, and the next one follows', async () => {
+  const client = await open();
+  routes.POST = () => reply(material({ id: 'mat-2' }), 201);
+  reader.read.mockImplementationOnce((_, { signal }) => new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); }));
+  const done = client.addFiles([file('slow.pdf'), file('next.txt')]);
+  await flush();
+  await client.remove(client.getState().uploads[0].id);
+  await done;
+  expect(reader.read.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(count('POST')).toBe(1);
+  expect(client.getState()).toMatchObject({ uploads: [], materials: [{ id: 'mat-2' }] });
 });
 
 test('leaving the room mid-upload drops the upload and its answer', async () => {
@@ -245,13 +313,13 @@ test('leaving the room mid-upload drops the upload and its answer', async () => 
   const done = client.addFiles([file('slow.pdf')]);
   await flush();
   client.setRoom(null);
-  finish(reply(material({ id: 'late' }), 202));
+  finish(reply(material({ id: 'late' }), 201));
   await done;
   expect(client.getState()).toMatchObject({ status: 'idle', materials: [], uploads: [] });
 });
 
 test('subscribers are told about changes until they leave', async () => {
-  const client = createMaterialsClient({ fetchImpl });
+  const client = createMaterialsClient({ fetchImpl, openReader });
   const listener = vi.fn();
   const unsubscribe = client.subscribe(listener);
   client.setRoom('room-1');
