@@ -151,6 +151,20 @@ describe('SessionBuilder', () => {
   });
 
   test.each([
+    ['leaving an exam turns hints on again', { mode: 'Exam simulation', hintsAllowed: false }, 'Practice', true],
+    ['staying in an exam keeps them off', { mode: 'Exam simulation', hintsAllowed: false }, 'Exam simulation', false],
+    ['entering an exam turns them off', { mode: 'Practice', hintsAllowed: true }, 'Exam simulation', false],
+    ['otherwise they stay off', { mode: 'Practice', hintsAllowed: false }, 'Targeted review', false],
+    ['otherwise they stay on', { mode: 'Practice', hintsAllowed: true }, 'Targeted review', true],
+  ])('Apply: %s', async (_, current, mode, expected) => {
+    const { onApply } = show({ session: hostSession(current) });
+    await expand();
+    await userEvent.selectOptions(combo('Mode'), mode);
+    await press('Apply');
+    expect(onApply.mock.calls[0][0]).toMatchObject({ mode, hints: expected });
+  });
+
+  test.each([
     ['0', 'from 1 to 100'],
     ['101', 'from 1 to 100'],
     ['2.5', 'from 1 to 100'],
@@ -217,15 +231,23 @@ describe('SessionBuilder', () => {
     expect(field('Questions')).toHaveValue(20);
   });
 
-  test('shows a busy state and sends nothing more while busy', async () => {
-    const { onApply, onAdjust } = show({ busy: true });
-    await userEvent.selectOptions(combo('Timer'), '10');
-    await userEvent.click(hints());
+  test('shows a busy state and does not apply the set options again while busy', async () => {
+    const { onApply } = show({ busy: true });
+    expect(combo('Timer').closest('.csr-rows')).toHaveAttribute('aria-busy', 'true');
     await expand();
     expect(screen.getByRole('button', { name: 'Apply' })).toHaveAttribute('aria-busy', 'true');
     await press('Apply');
     expect(onApply).not.toHaveBeenCalled();
-    expect(onAdjust).not.toHaveBeenCalled();
+  });
+
+  test('sends a timer or hint change made while another is still being saved', async () => {
+    const { onAdjust } = show({ busy: true });
+    await userEvent.selectOptions(combo('Timer'), '10');
+    await userEvent.click(hints());
+    await custom();
+    await userEvent.type(field('Minutes'), '12');
+    await press('Set timer');
+    expect(onAdjust.mock.calls).toEqual([[{ minutes: 10 }], [{ hints: false }], [{ minutes: 12 }]]);
   });
 
   test('cannot be changed while the connection is down', async () => {

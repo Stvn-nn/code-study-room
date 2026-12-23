@@ -38,7 +38,10 @@ function NumberField({ label, range, value, onChange, submitted, inputRef, note 
   );
 }
 
-/** The timer and hints apply at once, and always show what the server says. */
+/**
+ * The timer and hints apply at once, and always show what the server says. A change made while another
+ * is being saved is still sent: the client sends them one after another.
+ */
 function LiveSettings({ session, live, busy, onAdjust }) {
   const id = useId();
   const { minutes, hintsAllowed } = session;
@@ -56,14 +59,14 @@ function LiveSettings({ session, live, busy, onAdjust }) {
       setCustom('');
     } else {
       setCustom(null);
-      if (!busy) onAdjust({ minutes: Number(value) });
+      onAdjust({ minutes: Number(value) });
     }
   };
   const setTimer = (event) => {
     event.preventDefault();
     setSubmitted(true);
     if (problemWith('minutes', custom)) field.current.focus();
-    else if (!busy && live) {
+    else if (live) {
       onAdjust({ minutes: Number(custom) });
       setCustom(null);
       timer.current.focus();
@@ -104,7 +107,7 @@ function LiveSettings({ session, live, busy, onAdjust }) {
           <input
             type="checkbox" role="switch" className="csr-switch" checked={hintsAllowed && !exam} disabled={!live || exam}
             aria-labelledby={`${id}-hints`} aria-describedby={exam ? `${id}-exam` : undefined}
-            onChange={(event) => { if (!busy) onAdjust({ hints: event.target.checked }); }}
+            onChange={(event) => onAdjust({ hints: event.target.checked })}
           />
           {exam && <span id={`${id}-exam`} className="csr-row-note">Hints are off during an exam simulation.</span>}
         </label>
@@ -137,11 +140,9 @@ function MoreOptions({ session, live, busy, onApply }) {
     }
     if (busy || !live) return;
     setApplied(false);
-    const entering = form.mode === EXAM && session.mode !== EXAM;
-    const done = await onApply({
-      ...form, count: Number(form.count), minutes: session.minutes,
-      hints: entering ? false : session.hintsAllowed,
-    });
+    // An exam has no hints, and leaving one turns them on again.
+    const hints = form.mode !== EXAM && (session.mode === EXAM || session.hintsAllowed);
+    const done = await onApply({ ...form, count: Number(form.count), minutes: session.minutes, hints });
     // Harmless if the dialog closed meanwhile.
     if (done) setApplied(true);
   };
