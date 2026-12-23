@@ -93,6 +93,37 @@ describe('options and sets', () => {
     expect(view(run(start(), 'session.configure', settings({ mode: 'Exam simulation' }))).hintsAllowed).toBe(false);
     expect(view(run(start(), 'session.configure', settings({ hints: false }))).hintsAllowed).toBe(false);
   });
+  test('an adjustment changes the timer or the hints and nothing else', () => {
+    const later = (now) => context({ now });
+    const running = run(run(start(), 'session.next'), 'session.next');
+    const timed = run(running, 'session.adjust', { minutes: 20 }, later(2_000_000));
+    expect(timed).toEqual({ ...running, minutes: 20, timerEndsAt: 2_000_000 + 1_200_000, revision: running.revision + 1 });
+    expect([timed.position, timed.visited.length]).toEqual([3, 3]);
+    expect(timed.round).toBe(running.round);
+
+    const quiet = run(timed, 'session.adjust', { hints: false }, later(3_000_000));
+    expect(quiet).toEqual({ ...timed, hints: false, revision: timed.revision + 1 });
+    expect(view(quiet)).toMatchObject({ hintsAllowed: false, minutes: 20, timerEndsAt: timed.timerEndsAt });
+    // The same minutes beside changed hints do not start the timer again.
+    expect(run(quiet, 'session.adjust', { minutes: 20, hints: true }, later(3_500_000)).timerEndsAt).toBe(timed.timerEndsAt);
+    expect(run(quiet, 'session.adjust', { minutes: 5, hints: true }, later(4_000_000))).toMatchObject({ minutes: 5, timerEndsAt: 4_300_000, hints: true, position: 3 });
+    expect(run(quiet, 'session.adjust', { minutes: 0 }, later(4_000_000))).toMatchObject({ minutes: 0, timerEndsAt: null, hints: false, position: 3 });
+  });
+  test('an adjustment to the values already set is no change', () => {
+    const timed = run(start(), 'session.adjust', { minutes: 20 });
+    for (const payload of [{ minutes: 20 }, { hints: true }, { minutes: 20, hints: true }]) {
+      expect(run(timed, 'session.adjust', payload, context({ now: 9_000_000 })), JSON.stringify(payload)).toBe(timed);
+    }
+    const state = start();
+    expect(run(state, 'session.adjust', { minutes: 0 })).toBe(state);
+  });
+  test('an adjustment never turns hints on during an exam simulation', () => {
+    const exam = run(start(), 'session.configure', settings({ mode: 'Exam simulation', hints: false }));
+    const asked = run(exam, 'session.adjust', { hints: true });
+    expect(view(asked).hintsAllowed).toBe(false);
+    expect(asked.mode).toBe('Exam simulation');
+    expect(view(run(asked, 'session.adjust', { minutes: 45 }))).toMatchObject({ hintsAllowed: false, minutes: 45, mode: 'Exam simulation' });
+  });
   test('publishing opens the set, republishing an edit makes a new version, removing returns to its unit', () => {
     const shared = run(start(), 'session.publishSet', { set: approvedSet({ unitId: second.id }) });
     expect(view(shared).round.exercise).toMatchObject({ id: 'set-1.foundation', version: 1, checks: 'none' });

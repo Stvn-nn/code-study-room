@@ -256,7 +256,7 @@ describe('presence', () => {
 describe('authorization', () => {
   test.each([
     ['room.rotateCode', {}], ['session.setDifficulty', { level: 'Practice' }], ['session.select', { unitId: second.id }], ['session.next', {}],
-    ['session.configure', settings()], ['session.publishSet', { packId: 'p', reviewed: true }], ['session.removeSet', { setId: 's' }], ['owner.forceSubmit', {}],
+    ['session.configure', settings()], ['session.adjust', { minutes: 5, hints: false }], ['session.publishSet', { packId: 'p', reviewed: true }], ['session.removeSet', { setId: 's' }], ['owner.forceSubmit', {}],
   ])('%s is refused for a participant and an outsider, and changes nothing', async (type, payload) => {
     const [owner, ada] = await shared.room(['Ada']);
     const before = owner.session();
@@ -345,6 +345,26 @@ describe('session changes', () => {
     expect(third.result.session.position).toBe(2);
     await until(() => ada.session().position === 2);
     expect(ada.events('round.changed')).toHaveLength(1);
+  });
+  test('an adjusted timer or hints reach everyone at once, and the question and its count stay', async () => {
+    const [owner, ada] = await shared.room(['Ada']);
+    await owner.change('session.next');
+    const before = owner.session();
+    const timed = await owner.change('session.adjust', { minutes: 15 });
+    expect(timed).toEqual({ ...before, revision: before.revision + 1, minutes: 15, timerEndsAt: shared.clock.now() + 900_000 });
+    const quiet = await owner.change('session.adjust', { hints: false });
+    expect(quiet).toEqual({ ...timed, revision: timed.revision + 1, hintsAllowed: false });
+    const { host: _host, ...seen } = quiet;
+    expect((await ada.next('round.changed', (e) => e.session.revision === quiet.revision)).session).toEqual(seen);
+
+    // The same values are accepted without a change, and an old revision is refused as for any host command.
+    const events = ada.events('round.changed').length;
+    expect((await owner.ok('session.adjust', { minutes: 15, hints: false }, { baseRevision: quiet.revision })).session).toEqual(quiet);
+    expect(await owner.refused('session.adjust', { minutes: 30 }, { baseRevision: timed.revision })).toBe('STALE_REVISION');
+    expect(await owner.refused('session.adjust', {}, { baseRevision: quiet.revision })).toBe('PAYLOAD_INVALID');
+    await ada.settle();
+    expect(ada.events('round.changed')).toHaveLength(events);
+    expect((await ada.ok('room.resume')).snapshot.session).toEqual(seen);
   });
   test('people joining never invalidate a host command', async () => {
     const [owner] = await shared.room();

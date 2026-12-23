@@ -173,6 +173,10 @@ const HANDLERS = {
     ...state, ...settings, position: 1, visited: [topicKey(state)],
     timerEndsAt: settings.minutes ? now + settings.minutes * 60_000 : null,
   }),
+  // For a set that is already running. Only a new number of minutes starts the timer again.
+  'session.adjust': (state, { minutes = state.minutes, hints = state.hints }, { now }) => ({
+    ...state, hints, ...(minutes === state.minutes ? {} : { minutes, timerEndsAt: minutes ? now + minutes * 60_000 : null }),
+  }),
   'session.publishSet': publishSet,
   'session.removeSet': (state, { setId }) => {
     const set = findSet(state, setId);

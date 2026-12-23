@@ -598,6 +598,7 @@ export function createRoomGateway({
     'session.select': changeSession,
     'session.next': changeSession,
     'session.configure': changeSession,
+    'session.adjust': changeSession,
     'session.publishSet': changeSession,
     'session.removeSet': changeSession,
     'submission.submit': submit,
