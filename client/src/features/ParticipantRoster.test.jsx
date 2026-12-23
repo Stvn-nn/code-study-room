@@ -130,6 +130,13 @@ describe('More and Show less', () => {
     expect(button(`More (${more})`)).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('More and Show less start flush with the avatars', async () => {
+    render(people(5));
+    expect(button('More (2)')).toHaveClass('csr-btn-flush');
+    await userEvent.click(button('More (2)'));
+    expect(button('Show less')).toHaveClass('csr-btn-flush');
+  });
+
   test('starts short again after five people drop to three and rise to four', async () => {
     const { rerender } = render(people(5));
     await userEvent.click(button('More (2)'));

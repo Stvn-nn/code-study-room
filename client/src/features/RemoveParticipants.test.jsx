@@ -142,6 +142,15 @@ describe('RemoveParticipants', () => {
     }
   });
 
+  test('draws its own check box, so a pointer on the row does not change its blue', async () => {
+    const { user } = setup();
+    await openFromRoster(user);
+    for (const input of boxes()) {
+      expect(input.parentElement).toHaveClass('csr-tick');
+      expect(input.nextElementSibling).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
   test('the whole row ticks the box, and ticking alone removes nobody', async () => {
     const { user, server } = setup();
     await openFromRoster(user);

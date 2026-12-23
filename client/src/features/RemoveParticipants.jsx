@@ -132,15 +132,18 @@ function Picker({ roster, selfId, connection, pending, onRemove, onClose, titleI
                       <span id={nameId}>{person.displayName}</span>
                       {away && <span id={awayId} className="block type-caption text-issue">Reconnecting…</span>}
                     </span>
-                    <input
-                      ref={(node) => {
-                        if (node) boxes.current.set(person.id, node);
-                        return () => boxes.current.delete(person.id);
-                      }}
-                      type="checkbox" checked={ticked.has(person.id)} disabled={busy} data-index={index}
-                      aria-labelledby={nameId} aria-describedby={away ? awayId : undefined}
-                      onChange={(event) => toggle(person.id, event.target.checked)}
-                    />
+                    <span className="csr-tick">
+                      <input
+                        ref={(node) => {
+                          if (node) boxes.current.set(person.id, node);
+                          return () => boxes.current.delete(person.id);
+                        }}
+                        type="checkbox" checked={ticked.has(person.id)} disabled={busy} data-index={index}
+                        aria-labelledby={nameId} aria-describedby={away ? awayId : undefined}
+                        onChange={(event) => toggle(person.id, event.target.checked)}
+                      />
+                      <Icon name="check" />
+                    </span>
                   </label>
                 </li>
               );

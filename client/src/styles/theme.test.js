@@ -90,6 +90,14 @@ describe('shared classes', () => {
     expect(fading).toEqual([]);
     expect(rules).toMatch(/\.csr-btn \{[^}]*transition: box-shadow[^;]*transform/);
   });
+  test('the removal check box is filled with the primary color', () => {
+    expect(rules).toMatch(/\.csr-tick > input\[type="checkbox"\] \{[^}]*appearance: none/);
+    expect(rules).toMatch(/\.csr-tick > input:checked \{[^}]*background: var\(--primary\)/);
+  });
+  test('a flush button is pulled out by exactly its padding and edge', () => {
+    expect(rules).toMatch(/\.csr-btn-quiet \{[^}]*padding-inline: var\(--s2\)/);
+    expect(rules).toMatch(/\.csr-btn-flush \{ margin-inline-start: calc\(\(var\(--s2\) \+ var\(--hairline\)\) \* -1\); \}/);
+  });
   test('motion and forced colors are handled', () => {
     expect(rules).toContain('@media (prefers-reduced-motion: reduce)');
     expect(rules).toContain('@media (forced-colors: active)');

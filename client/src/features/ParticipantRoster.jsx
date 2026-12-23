@@ -99,7 +99,7 @@ export default function ParticipantRoster({ roster, selfId, connection, submissi
             <div className="flex flex-wrap items-center gap-3">
               {canExpand && (
                 <button
-                  ref={toggle} type="button" className="csr-btn csr-btn-quiet" aria-expanded={open} aria-controls={listId}
+                  ref={toggle} type="button" className="csr-btn csr-btn-quiet csr-btn-flush" aria-expanded={open} aria-controls={listId}
                   onClick={() => setExpanded(!open)}
                 >
                   {open ? 'Show less' : `More (${active.length - SHOWN})`}

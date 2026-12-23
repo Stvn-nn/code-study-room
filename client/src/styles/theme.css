@@ -94,6 +94,8 @@
   .csr-btn-row { justify-content: flex-start; inline-size: 100%; gap: var(--s3); padding: var(--s2) var(--s4); text-align: start; }
   .csr-btn-row > span { flex: 1; min-width: 0; }
   .csr-btn-row > .csr-icon:last-child { margin-inline-start: auto; }
+  /* Pulls a quiet button out by its own padding and edge, so its text lines up with the content above. */
+  .csr-btn-flush { margin-inline-start: calc((var(--s2) + var(--hairline)) * -1); }
 
   .csr-btn-primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
   .csr-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--control-line); }
@@ -293,9 +295,21 @@
     border-radius: var(--radius-field); cursor: pointer;
   }
   .csr-pick:hover { background: var(--surface-muted); }
-  .csr-pick:has(> input:checked) { background: var(--surface-selected); }
-  .csr-pick:has(> input:disabled) { color: var(--ink-muted); cursor: default; }
-  .csr-pick > input[type="checkbox"] { inline-size: var(--s6); block-size: var(--s6); }
+  .csr-pick:has(input:checked) { background: var(--surface-selected); }
+  .csr-pick:has(input:disabled) { color: var(--ink-muted); cursor: default; }
+
+  /* A drawn check box: a native one takes a darker shade of the accent while the pointer is on its row. */
+  .csr-tick { display: inline-grid; flex: none; place-items: center; }
+  .csr-tick > * { grid-area: 1 / 1; }
+  .csr-tick > input[type="checkbox"] {
+    inline-size: var(--s6); block-size: var(--s6); margin: 0; appearance: none; cursor: inherit;
+    border: var(--hairline) solid var(--control-line); border-radius: calc(var(--radius-field) / 2); background: var(--surface);
+  }
+  .csr-tick > input:checked { border-color: var(--primary); background: var(--primary); }
+  .csr-tick > input:disabled { border-style: dashed; background: var(--surface-muted); }
+  .csr-tick > input:checked:disabled { border-color: var(--ink-muted); background: var(--ink-muted); }
+  .csr-tick > .csr-icon { visibility: hidden; color: var(--on-primary); pointer-events: none; }
+  .csr-tick > input:checked ~ .csr-icon { visibility: visible; }
 
   .csr-scroll { max-height: calc(var(--rail) * 1.25); overflow: auto; padding: var(--s1); }
 
@@ -445,7 +459,10 @@
     .csr-switch:checked::before { background: HighlightText; }
     .csr-switch:disabled { border-color: GrayText; }
     .csr-switch:disabled::before { background: GrayText; }
-    .csr-pick:has(> input:checked) { outline: var(--hairline) solid Highlight; outline-offset: calc(var(--hairline) * -1); }
+    .csr-pick:has(input:checked) { outline: var(--hairline) solid Highlight; outline-offset: calc(var(--hairline) * -1); }
+    /* The system draws its own box. */
+    .csr-tick > input[type="checkbox"] { appearance: auto; }
+    .csr-tick > .csr-icon { display: none; }
     .csr-dot { forced-color-adjust: none; border-color: CanvasText; }
     .csr-dot-active { background: CanvasText; }
     .csr-diff-add, .csr-diff-remove { border-inline-start: var(--ring) solid CanvasText; }
