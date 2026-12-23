@@ -1,22 +1,70 @@
-# code-study-room
-CodeStudy Room is a zero-setup coding space for all levels, especially beginners working to pass their units. Practice unit problems in any language solo or with a join code. Instead of points or marking answers wrong, it explains what went wrong and why, and lets everyone compare code after submitting.
+# CodeStudy Room
+
+Practice coding in your browser, alone or with your class. Nothing to install and no account to make.
+
+CodeStudy Room is for all levels, especially beginners working to pass their units. There are no points. When your output doesn't match, it explains what happened and why.
+
+![A room with five people, a Python answer and its feedback](docs/media/workspace.png)
+
+- **33 units** in Programming Fundamentals, Data Structures and Algorithms, each from Foundation to Challenge
+- **Live rooms** for up to 40 people, joined with a link, a six-character code or a QR code
+- **Feedback in small steps**: first a hint, then the idea behind it, then help with your own code
+- **Compare code** with classmates once you have both submitted
+
+[Practice or join a room](#practice-or-join-a-room) · [Host a room](#host-a-room) · [Put it online for free](#put-it-online-for-free) · [Work on the code](#work-on-the-code)
+
+## Practice or join a room
+
+1. Open the link your host sent you, type your name and press **Join room**. To study alone, open the site, choose **Practice solo** and pick a unit.
+2. Write your answer and press **Run** to see what it does.
+3. Press **Submit** when you are ready. In a room, you can then open **Compare**.
+
+## Host a room
+
+1. Choose **Host a room**, pick a unit, a language and a difficulty, then press **Create room**.
+2. Press **Invite** and share the link, the code or the QR code.
+3. Open **Difficulty & room settings** to change the unit, set a timer, turn hints on or off, or submit for everyone.
+
+<p>
+  <img src="docs/media/lobby.png" width="49%" alt="The start page, where you choose a course, unit, language and difficulty">
+  <img src="docs/media/settings.png" width="49%" alt="Room settings, with difficulty, course, unit, timer and hints">
+</p>
 
 ## Put it online for free
 
-Only one person does this, once. Students just open the link: no payment, account or install.
+Only one person does this, once. Everyone else just opens the link.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Stvn-nn/code-study-room)
 
-1. Press the button and sign in to Render with GitHub.
-2. Type any name for the setup and press the button that applies it. Everything else is filled in.
-3. Wait until Render shows the site as live, which can take several minutes the first time. Your address looks like `https://codestudy-room.onrender.com`.
-4. Open that address, create a room, and share the code, the link or the QR code.
+<a href="docs/media/deploy-and-invite.mp4"><img src="docs/media/deploy-and-invite.webp" width="720" alt="Video: press Deploy to Render, sign in with GitHub, type a name, press Deploy Blueprint, open the new link, host a room and invite a classmate"></a>
 
-**Good to know**
+[Open the video on its own](docs/media/deploy-and-invite.mp4) to pause or rewind it. Render's pages may look a little different for you.
 
-- Python and JavaScript run inside each student's own browser, so running code costs nothing. Students can write, submit and compare Java, C, C++ and C#, but the Run button for those needs a paid service. See [the contributor guide](docs/contributing.md#running-code).
-- The free site falls asleep after 15 minutes without visitors. Open it a minute or two before class to wake it up.
-- Rooms are not saved. They end after four hours, or when the site restarts. Updating the `main` branch restarts the site, so do that outside class.
-- The first Python run downloads Python itself, a few megabytes per student. The browser keeps it after that.
+1. Press **Deploy to Render** and sign in with GitHub.
+2. Type any name under **Blueprint Name**, then press **Deploy Blueprint**. Leave everything else as it is.
+3. Wait until Render shows **Live**. This can take a few minutes.
+4. Open the address on that page. It ends in `.onrender.com`.
+5. Choose **Host a room**, press **Create room**, then press **Invite** and send the link to your class.
 
-To work on the app itself, read [the contributor guide](docs/contributing.md).
+### Good to know
+
+- **Python and JavaScript run for free**, inside each student's own browser. The first Python run downloads a few megabytes.
+- **Java, C, C++ and C#** can be written, submitted and compared, but running them needs a [separate service that usually costs money](docs/contributing.md#running-code).
+- **The free site falls asleep** after 15 minutes without visitors. Open it a minute or two before class.
+- **Rooms are not saved.** They end after four hours or when the site restarts. Updating the `main` branch restarts the site, so do that outside class.
+
+## Work on the code
+
+You need Node 26, Python 3.12 and Bash. On Windows, Git Bash works.
+
+```bash
+npm ci
+bash scripts/setup-python.sh
+npm run dev
+```
+
+Then open `http://localhost:5173`.
+
+- [Contributor guide](docs/contributing.md): setup, tests, and how to add exercises
+- [Architecture](ARCHITECTURE.md): what each folder does
+- [Design guide](docs/design.md): colors, spacing and components
