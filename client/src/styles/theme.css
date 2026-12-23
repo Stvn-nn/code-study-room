@@ -56,6 +56,8 @@
   --measure: 68ch;
   --lift: 0 3px 10px rgb(16 32 51 / 12%);
   --float: 0 20px 70px rgb(16 32 51 / 20%);
+  --menu: 0 8px 28px rgb(16 32 51 / 16%);
+  --glow: 0 0 10px rgb(0 122 255 / 32%);
   --quick: 120ms;
   --settle: 180ms;
   --ease: cubic-bezier(.2, .7, .2, 1);
@@ -219,7 +221,7 @@
   .csr-row-label { flex: 1 1 auto; min-width: 0; color: var(--ink); font: var(--label); overflow-wrap: anywhere; }
   .csr-row-value { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; }
   .csr-row > .csr-field { inline-size: auto; max-width: 100%; margin-inline-start: auto; }
-  /* A native select stretched over its row: the whole row is the target and phones show their own picker. */
+  /* A select stretched over its row, unseen, so the whole row is the target. Its menu is styled below. */
   .csr-row-select {
     position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0;
     appearance: none; color: var(--ink); background: var(--surface); font: var(--body); cursor: pointer;
@@ -236,6 +238,85 @@
   .csr-row-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
   .csr-row-stack > .csr-row-label { flex: none; color: var(--ink-muted); font: var(--caption); }
   .csr-row-stack > .csr-row-value { margin: 0; font: var(--section); text-align: start; }
+
+  /* Language logos, from client/public/languages. Any element that names a language in data-language gets one. */
+  [data-language]::before {
+    content: ""; flex: none; inline-size: var(--s6); block-size: var(--s6);
+    background: center / contain no-repeat;
+  }
+  [data-language="Python"]::before { background-image: url("/languages/python.svg"); }
+  [data-language="JavaScript"]::before { background-image: url("/languages/javascript.svg"); }
+  [data-language="Java"]::before { background-image: url("/languages/java.svg"); }
+  [data-language="C++"]::before { background-image: url("/languages/cpp.svg"); }
+  [data-language="C"]::before { background-image: url("/languages/c.svg"); }
+  [data-language="C#"]::before { background-image: url("/languages/csharp.svg"); }
+  [data-language="TypeScript"]::before { background-image: url("/languages/typescript.svg"); }
+  [data-language="Go"]::before { background-image: url("/languages/go.svg"); }
+  [data-language="Ruby"]::before { background-image: url("/languages/ruby.svg"); }
+  [data-language="PHP"]::before { background-image: url("/languages/php.svg"); }
+  [data-language="Kotlin"]::before { background-image: url("/languages/kotlin.svg"); }
+  [data-language="Swift"]::before { background-image: url("/languages/swift.svg"); }
+  [data-language="Rust"]::before { background-image: url("/languages/rust.svg"); }
+
+  /* Menus. A select stays a real select, so the keyboard, screen readers and forms work as usual. Browsers that
+     can style its list (Chrome, Edge, Safari 27) draw the menu below. The others open their own plain list. */
+  select.csr-field { cursor: pointer; }
+  select.csr-field:disabled { cursor: default; }
+  .csr-row:has(> .csr-row-select) > .csr-icon:last-of-type { transition: transform var(--quick) var(--ease); }
+  .csr-row-boxed {
+    flex-wrap: nowrap; gap: var(--s3); min-height: var(--s12); padding: var(--s1) var(--s3); background: var(--surface);
+    border: var(--hairline) solid var(--control-line); border-radius: var(--radius-field);
+  }
+  .csr-row-boxed > .csr-icon:first-child { inline-size: var(--s5); block-size: var(--s5); }
+  .csr-row-boxed > .csr-row-stack > .csr-row-value { font: var(--label); }
+
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    select.csr-field, select.csr-row-select { appearance: base-select; }
+    select.csr-field { display: flex; align-items: center; gap: var(--s3); }
+    select.csr-field.csr-field-compact { display: inline-flex; }
+    select.csr-field::picker-icon {
+      content: ""; flex: none; inline-size: var(--s2); block-size: var(--s2); margin-inline: auto var(--s1);
+      border: solid var(--ink-muted); border-width: 0 var(--ring) var(--ring) 0;
+      transform: translateY(calc(var(--ring) * -1)) rotate(45deg); transition: transform var(--quick) var(--ease);
+    }
+    select.csr-field:open { border-color: var(--accent); box-shadow: var(--glow); }
+    select.csr-field:open::picker-icon { border-color: var(--accent); transform: translateY(var(--ring)) rotate(225deg); }
+    .csr-row:has(> .csr-row-select:open) {
+      border-color: transparent; border-radius: var(--radius-field); background: var(--surface);
+      outline: var(--hairline) solid var(--accent); outline-offset: 0; box-shadow: var(--glow);
+    }
+    .csr-row:has(> .csr-row-select:open) > .csr-icon:last-of-type { color: var(--accent); transform: rotate(180deg); }
+    .csr-row-select::picker-icon { display: none; }
+
+    select.csr-field::picker(select), select.csr-row-select::picker(select) {
+      appearance: base-select; box-sizing: border-box; margin-block: var(--s2); padding: var(--s2);
+      min-inline-size: max(anchor-size(self-inline), calc(var(--rail) * .75)); max-inline-size: calc(100vw - var(--s4));
+      max-block-size: min(100%, calc(var(--rail) * 1.25)); overflow: auto; overscroll-behavior: contain;
+      border: var(--hairline) solid var(--line); border-radius: var(--radius-panel);
+      background: var(--surface); color: var(--ink); box-shadow: var(--menu); font: var(--label);
+    }
+    :is(.csr-field, .csr-row-select) option {
+      display: flex; align-items: center; gap: var(--s4); min-block-size: var(--hit); padding: var(--s2) var(--s3);
+      border-radius: var(--radius-field); color: var(--ink); font: var(--label); white-space: normal; cursor: pointer;
+    }
+    :is(.csr-field, .csr-row-select) option:is(:hover, :focus-visible) { background: var(--surface-muted); }
+    :is(.csr-field, .csr-row-select) option:checked { background: var(--surface-selected); color: var(--primary-pressed); }
+    :is(.csr-field, .csr-row-select) option:focus-visible { outline: var(--ring) solid var(--focus); outline-offset: calc(var(--ring) * -1); }
+    :is(.csr-field, .csr-row-select) option:disabled { color: var(--ink-muted); cursor: default; }
+    /* The extension stands in a column of its own. It is decoration, so it is not read out. */
+    option[data-extension]::after {
+      content: attr(data-extension) / ""; order: 1; flex: none; min-inline-size: var(--s12); margin-inline-start: auto;
+      color: var(--ink-muted); font: var(--code);
+    }
+    :is(.csr-field, .csr-row-select) option::checkmark {
+      content: ""; order: 2; flex: none; inline-size: var(--s2); block-size: var(--s3); margin-inline: auto var(--s1);
+      border: solid var(--accent); border-width: 0 var(--ring) var(--ring) 0; transform: rotate(45deg);
+    }
+    option[data-extension]::checkmark { margin-inline-start: 0; }
+    option > small { margin-inline-start: calc(var(--s2) * -1); color: var(--ink-muted); font: var(--caption); }
+    .csr-field optgroup { color: var(--ink-muted); font: var(--caption); }
+    .csr-field optgroup > option { margin-block-start: var(--s1); }
+  }
 
   .csr-switch {
     position: relative; flex: none; margin: 0 0 0 auto; appearance: none; cursor: pointer;
@@ -437,6 +518,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .csr-btn, .csr-file::file-selector-button, .csr-switch, .csr-switch::before { transition: none; }
+    .csr-row:has(> .csr-row-select) > .csr-icon:last-of-type, select.csr-field::picker-icon { transition: none; }
     .csr-btn:active { transform: none; }
     .csr-btn[aria-busy="true"]::after { animation: none; }
   }
@@ -459,6 +541,7 @@
     .csr-switch:checked::before { background: HighlightText; }
     .csr-switch:disabled { border-color: GrayText; }
     .csr-switch:disabled::before { background: GrayText; }
+    option:checked { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     .csr-pick:has(input:checked) { outline: var(--hairline) solid Highlight; outline-offset: calc(var(--hairline) * -1); }
     /* The system draws its own box. */
     .csr-tick > input[type="checkbox"] { appearance: auto; }

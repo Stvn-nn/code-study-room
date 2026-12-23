@@ -54,6 +54,8 @@
   --measure: 68ch;
   --lift: 0 3px 10px rgb(16 32 51 / 12%);
   --float: 0 20px 70px rgb(16 32 51 / 20%);
+  --menu: 0 8px 28px rgb(16 32 51 / 16%);
+  --glow: 0 0 10px rgb(0 122 255 / 32%);
   --quick: 120ms;
   --settle: 180ms;
   --ease: cubic-bezier(.2, .7, .2, 1);

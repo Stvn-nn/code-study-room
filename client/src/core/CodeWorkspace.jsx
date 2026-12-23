@@ -4,11 +4,13 @@ import { createDraftArchive, DRAFT_UNREADABLE } from './draftArchive.js';
 import { MONACO_LANGUAGE, useMonaco } from './monacoLoader.js';
 import { applyMonacoTheme, baseEditorOptions } from './monacoTheme.js';
 import Icon from '../Icon.jsx';
+import LanguageOptions from '../LanguageOptions.jsx';
 
 const LF = 1; // EndOfLinePreference.LF, so a stored draft never depends on the computer it was typed on
 const TOO_LONG = `Your code is longer than ${LIMITS.sourceLength.toLocaleString('en-US')} characters. Shorten it to run or submit.`;
 const FILE_NAMES = {
   Python: 'main.py', JavaScript: 'main.js', Java: 'Main.java', 'C++': 'main.cpp', C: 'main.c', 'C#': 'Program.cs',
+  TypeScript: 'main.ts', Go: 'main.go', Ruby: 'main.rb', PHP: 'main.php', Kotlin: 'Main.kt', Swift: 'main.swift', Rust: 'main.rs',
   [TRACE_LANGUAGE]: 'answer.txt',
 };
 const VIEWS = ['code', 'compare'];
@@ -361,19 +363,20 @@ export default function CodeWorkspace({
           {trace ? (
             <p className="type-caption text-ink-muted">Plain text. Write what the program prints.</p>
           ) : (
-            <>
-              <label className="sr-only" htmlFor={`${id}-language`}>Language</label>
+            <div className="csr-row csr-row-boxed csr-work-language">
+              <Icon name="code" />
+              <div className="csr-row-stack">
+                <label className="csr-row-label" htmlFor={`${id}-language`}>Language</label>
+                <span className="csr-row-value" aria-hidden="true">{language}</span>
+              </div>
+              <Icon name="chevron-down" />
               <select
-                id={`${id}-language`} className="csr-field csr-field-compact" value={language}
+                id={`${id}-language`} className="csr-row-select" value={language}
                 onChange={(e) => changeLanguage(e.target.value)}
               >
-                {LANGUAGES.map((name) => (
-                  <option key={name} value={name}>
-                    {round.exercise.languages[name]?.status === 'unavailable' ? `${name} (cannot run here)` : name}
-                  </option>
-                ))}
+                <LanguageOptions names={LANGUAGES} canRun={(name) => round.exercise.languages[name]?.status !== 'unavailable'} />
               </select>
-            </>
+            </div>
           )}
           <button
             ref={draftsRef} type="button" className="csr-btn csr-btn-plain" aria-expanded={draftsOpen}

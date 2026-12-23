@@ -82,7 +82,7 @@ function LiveSettings({ session, live, busy, onAdjust }) {
         <div className="csr-row">
           <label className="csr-row-label" htmlFor={`${id}-timer`}>Timer</label>
           <span className="csr-row-value" aria-hidden="true">{lasting(minutes)}</span>
-          <Icon name="chevron-right" />
+          <Icon name="chevron-down" />
           <select
             id={`${id}-timer`} ref={timer} className="csr-row-select" value={String(minutes)} disabled={!live}
             onChange={(event) => choose(event.target.value)}

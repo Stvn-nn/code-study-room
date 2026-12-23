@@ -37,6 +37,7 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2);
     margin-inline-start: auto; padding-block: var(--s2);
   }
+  .csr-work-language { flex: none; inline-size: calc(var(--rail) * .625); }
   .csr-btn.csr-work-wide { display: none; }
   .csr-work-strip {
     display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s3) var(--s6);

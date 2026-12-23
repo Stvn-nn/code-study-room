@@ -254,7 +254,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
             unitPicker={(
               <UnitPicker
                 variant="lobby" catalog={catalog} value={picked} onChange={setChoice}
-                fields={['unit', 'language', 'level']} disabled={!catalog}
+                fields={['unit', 'language', 'level']} disabled={!catalog} runnable={server.config?.runner.languages ?? null}
               />
             )}
             joining={joining}

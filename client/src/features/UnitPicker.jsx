@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
 import Icon from '../Icon.jsx';
+import LanguageOptions from '../LanguageOptions.jsx';
 
 const ICONS = { course: 'book', unit: 'layers', language: 'code', level: 'bars' };
 
 /**
- * One setting as a row, with a native select stretched over it: the whole row is the target and
- * phones show their own picker. The lobby stacks a small label over the value beside an icon;
+ * One setting as a row, with a select stretched over it, so the whole row is the target. The lobby stacks a small label over the value beside an icon;
  * the settings dialog puts the label on the left and the value on the right.
  */
 function Row({ id, lobby, name, label, value, shown, options, onSelect, disabled, note }) {
@@ -24,7 +24,7 @@ function Row({ id, lobby, name, label, value, shown, options, onSelect, disabled
           <div className="csr-row-stack">{parts}{caption}</div>
         </>
       ) : parts}
-      <Icon name="chevron-right" />
+      <Icon name="chevron-down" />
       {!lobby && caption}
       <select
         id={id} className="csr-row-select" value={value} disabled={disabled}
@@ -39,11 +39,12 @@ function Row({ id, lobby, name, label, value, shown, options, onSelect, disabled
 /**
  * Course, unit, language and starting difficulty, in the order of `fields` ("unit" brings the course).
  * value: { unitId, level, language }. onChange receives the whole next value.
+ * `runnable` lists the languages that run here, or is null while that is not known.
  * Picking a course only narrows the unit list, except in a setup form (one that also asks for
  * the difficulty), where the first unit of that course is selected so both fields agree.
  */
 export default function UnitPicker({
-  catalog, value, onChange, fields = ['unit', 'level', 'language'], disabled = false, variant = 'settings',
+  catalog, value, onChange, fields = ['unit', 'level', 'language'], disabled = false, variant = 'settings', runnable = null,
 }) {
   const id = useId();
   const [browsing, setBrowsing] = useState(null);
@@ -88,7 +89,8 @@ export default function UnitPicker({
       ), chooseUnit, current && (listed
         ? current.concept : `Current unit: ${current.title}. It changes when you choose a unit.`)),
     ],
-    language: () => row('language', 'Language', value.language, value.language, plain(catalog?.languages),
+    language: () => row('language', 'Language', value.language, value.language,
+      <LanguageOptions names={catalog?.languages ?? []} canRun={(name) => !runnable || runnable.includes(name)} />,
       (language) => onChange({ ...value, language })),
     level: () => row('level', 'Difficulty', value.level, value.level, plain(catalog?.levels),
       (level) => onChange({ ...value, level })),

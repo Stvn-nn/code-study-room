@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { LEVELS, LIMITS, PACK_KINDS } from '@codestudy/shared';
+import LanguageOptions from '../LanguageOptions.jsx';
 import PackEditor from './PackEditor.jsx';
 import { containsAnswer, lineDiff, mentionsAnswer } from './reviewText.js';
 import { useDrafts } from './useDrafts.js';
@@ -218,7 +219,7 @@ function ItemReview({
         {select('language', 'Source language', (
           <>
             <option value="">Not code</option>
-            {(catalog?.languages ?? []).map((name) => <option key={name} value={name}>{name}</option>)}
+            <LanguageOptions names={catalog?.languages ?? []} />
           </>
         ))}
       </div>
