@@ -64,7 +64,7 @@ export default function QuestionPanel({
         <p className="type-caption text-ink-muted">{`Question ${position} of ${count}`}</p>
         {onNext && (
           <button
-            type="button" className="csr-btn csr-btn-plain csr-btn-icon" aria-label="Next question"
+            type="button" className="csr-btn csr-btn-icon" aria-label="Next question"
             disabled={!live || busy || last} onClick={onNext}
           >
             <Icon name="chevron-right" />

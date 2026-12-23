@@ -79,6 +79,13 @@ test('says what changing the difficulty does, to a class and to a solo learner',
   expect(screen.getByText('Changing difficulty replaces the question. Your current draft is saved.')).toBeInTheDocument();
 });
 
+test('keeps its heading for screen readers, directly under the dialog title without a rule', () => {
+  setup();
+  const region = screen.getByRole('region', { name: 'Host controls' });
+  expect(within(region).getByRole('heading', { name: 'Host controls' })).toHaveClass('sr-only');
+  expect(region).not.toHaveClass('csr-section');
+});
+
 test('the levels form one segmented control', () => {
   setup();
   for (const level of difficulty().getAllByRole('button')) expect(level).toHaveClass('csr-btn', 'csr-segment');

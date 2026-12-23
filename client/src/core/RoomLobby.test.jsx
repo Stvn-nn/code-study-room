@@ -56,6 +56,19 @@ test('leads with the name of the place, the unit choice and the ways in', async 
   expect(screen.getByRole('heading', { level: 1, name: 'CodeStudy Room' })).toBeInTheDocument();
 });
 
+test('the segments use the native radios as the theme expects them', () => {
+  setup();
+  const group = screen.getByRole('radiogroup', { name: 'How to start' });
+  expect(group).toHaveClass('csr-segments', 'csr-segments-quiet');
+  for (const radio of within(group).getAllByRole('radio')) {
+    expect(radio.parentElement).toHaveClass('csr-segment');
+    expect(radio.parentElement.tagName).toBe('LABEL');
+    // The theme hides the radio and stretches it over the segment.
+    expect(radio).not.toHaveClass('sr-only');
+  }
+  expect(button('Start practice')).toHaveClass('csr-btn-primary', 'csr-btn-wide');
+});
+
 test('the two ways to start work from the keyboard', async () => {
   const { user, onCreate } = setup();
   choice('Practice solo').focus();

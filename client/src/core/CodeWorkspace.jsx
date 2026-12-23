@@ -383,7 +383,7 @@ export default function CodeWorkspace({
             <span>Drafts and keys{earlier.length > 0 && <span aria-hidden="true">{` · ${earlier.length}`}</span>}</span>
           </button>
           <button
-            type="button" className="csr-btn csr-btn-plain csr-btn-icon csr-work-wide" aria-label="Wide editor"
+            type="button" className="csr-btn csr-btn-icon csr-work-wide" aria-label="Wide editor"
             aria-pressed={expanded} onClick={() => onExpandedChange(!expanded)}
           >
             <Icon name={expanded ? 'shrink' : 'expand'} />

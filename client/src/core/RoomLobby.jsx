@@ -123,7 +123,7 @@ export default function RoomLobby({
               {complaint('code')}
             </div>
             <button
-              type="submit" className="csr-btn csr-btn-primary csr-btn-wide csr-lobby-start"
+              type="submit" className="csr-btn csr-btn-primary csr-btn-wide"
               disabled={blocked} aria-busy={busy === 'join'}
             >
               Join room
@@ -138,7 +138,7 @@ export default function RoomLobby({
               {MODES.map((option) => (
                 <label key={option.id} className="csr-segment">
                   <input
-                    type="radio" className="sr-only" name={`${id}-mode`} value={option.id}
+                    type="radio" name={`${id}-mode`} value={option.id}
                     checked={mode === option.id} onChange={() => setMode(option.id)}
                   />
                   <Icon name={option.icon} />
@@ -149,7 +149,7 @@ export default function RoomLobby({
             {unitPicker}
             {nameField}
             <button
-              type="submit" className="csr-btn csr-btn-primary csr-btn-wide csr-lobby-start"
+              type="submit" className="csr-btn csr-btn-primary csr-btn-wide"
               disabled={blocked} aria-busy={busy === chosen.busy}
             >
               {chosen.start} <Icon name="arrow-right" />

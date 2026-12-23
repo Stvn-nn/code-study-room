@@ -11,13 +11,14 @@
     width: 100%; max-width: calc(var(--rail) * 1.75); min-width: 0;
   }
   .csr-lobby-view { display: flex; flex-direction: column; gap: var(--s5); }
-  .csr-lobby-start { min-height: var(--s16); }
   .csr-lobby-study { align-self: center; }
+  /* A silent status takes no room, so the lobby fits a laptop screen. It stays in the page to speak. */
+  .csr-lobby-panel > [role="status"]:empty { position: absolute; }
   @media (min-width: 48rem) {
     /* The title never breaks inside a word: its column grows first. */
     .csr-lobby {
       grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr); align-items: center;
-      gap: var(--s12); padding: var(--s12) var(--s8);
+      gap: var(--s12); padding: var(--s6) var(--s8);
     }
   }
 }
@@ -27,17 +28,16 @@
      Small screens stack and scroll the page. From 48rem the column fills the screen and never scrolls it. */
   .csr-work { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
   .csr-work-bar {
-    display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s0) var(--s4);
+    display: flex; flex-wrap: wrap; flex: none; align-items: stretch; gap: var(--s0) var(--s4);
     padding-inline: var(--s4); border-bottom: var(--hairline) solid var(--line);
   }
+  /* The bar draws the one hairline, and the selected tab's underline rests on it. */
+  .csr-work-bar > .csr-tabs { border-bottom: 0; }
   .csr-work-tools {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2);
     margin-inline-start: auto; padding-block: var(--s2);
   }
   .csr-btn.csr-work-wide { display: none; }
-  /* The icon itself changes shape, so the pressed state needs no check mark beside it. */
-  .csr-work-wide[aria-pressed="true"]::before { content: none; }
-  .csr-work-tools > .csr-field { inline-size: auto; max-width: 100%; }
   .csr-work-strip {
     display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s3) var(--s6);
     padding: var(--s3) var(--s4); background: var(--surface-muted); border-bottom: var(--hairline) solid var(--line);
@@ -83,6 +83,12 @@
   .csr-work-buttons > .csr-btn { flex: none; }
   .csr-work-submission { min-width: 0; overflow-wrap: anywhere; }
   .csr-work-reason { flex-basis: 100%; }
+
+  /* In the room settings, the rows passed in read as one list under a hairline. */
+  .csr-work-settings {
+    display: flex; flex-direction: column; min-width: 0; padding-top: var(--s2); border-top: var(--hairline) solid var(--line);
+  }
+  .csr-work-settings > .csr-btn { margin-block: var(--s3); }
 
   /* Examples in the question: input and output in one white box. */
   .csr-work-example {

@@ -117,6 +117,7 @@ export default function OwnerControls({
 
   return (
     <section aria-label="Host controls" className="flex min-w-0 flex-col gap-5">
+      <h2 className="sr-only">Host controls</h2>
       {!live && <p className="type-caption text-ink-muted">Controls return when the connection is back.</p>}
 
       <div role="group" aria-labelledby={`${id}-difficulty`} className="flex flex-col gap-2">
@@ -148,7 +149,7 @@ export default function OwnerControls({
         </p>
       </div>
 
-      {children && <div className="csr-section flex min-w-0 flex-col gap-3">{children}</div>}
+      {children && <div className="csr-work-settings">{children}</div>}
 
       <div className="csr-section flex min-w-0 flex-col gap-4">
         {session.host?.reviewSuggested && (
