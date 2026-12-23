@@ -48,13 +48,15 @@ describe('contrast', () => {
     ['ink', 'surface'], ['ink', 'surface-muted'], ['ink', 'surface-selected'], ['ink', 'diff-add'], ['ink', 'diff-remove'],
     ['ink-muted', 'surface'], ['ink-muted', 'surface-muted'], ['ink-muted', 'surface-selected'],
     ['link', 'surface'], ['link', 'surface-muted'], ['link', 'surface-selected'],
-    ['on-capri', 'capri'], ['on-capri', 'capri-hover'], ['on-capri', 'capri-pressed'],
+    ['on-primary', 'primary'], ['on-primary', 'primary-hover'], ['on-primary', 'primary-pressed'],
+    ['on-primary', 'danger'], ['on-primary', 'danger-hover'], ['danger', 'diff-remove'],
     ['issue', 'surface'], ['presence', 'surface'],
   ])('text %s on %s meets 4.5:1', (foreground, background) => {
     expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
   });
   test.each([
-    ['control-line', 'surface'], ['control-line', 'surface-muted'], ['link', 'surface'], ['link', 'capri'],
+    ['control-line', 'surface'], ['control-line', 'surface-muted'], ['link', 'surface'],
+    ['accent', 'surface'], ['primary', 'surface'], ['primary', 'surface-muted'],
     ['focus', 'surface'], ['focus', 'surface-muted'], ['presence', 'surface'], ['ink-muted', 'surface'],
   ])('control edge %s against %s meets 3:1', (edge, background) => {
     expect(contrast(edge, background)).toBeGreaterThanOrEqual(3);
