@@ -5,11 +5,10 @@
     flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--s10);
     width: 100%; padding: var(--s8) var(--s5);
   }
-  .csr-lobby-intro { display: flex; flex-direction: column; gap: var(--s4); justify-self: center; max-width: 100%; }
-  .csr-lobby-panel {
-    display: flex; flex-direction: column; gap: var(--s5); justify-self: center;
-    width: 100%; max-width: calc(var(--rail) * 1.75); min-width: 0;
-  }
+  /* Stacked, the title and the form share one column, so their left edges line up. */
+  .csr-lobby-intro, .csr-lobby-panel { justify-self: center; width: 100%; max-width: calc(var(--rail) * 1.75); }
+  .csr-lobby-intro { display: flex; flex-direction: column; gap: var(--s4); }
+  .csr-lobby-panel { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
   .csr-lobby-view { display: flex; flex-direction: column; gap: var(--s5); }
   .csr-lobby-study { align-self: center; }
   /* A silent status takes no room, so the lobby fits a laptop screen. It stays in the page to speak. */
@@ -20,6 +19,7 @@
       grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr); align-items: center;
       gap: var(--s12); padding: var(--s6) var(--s8);
     }
+    .csr-lobby-intro { width: auto; max-width: 100%; }
   }
 }
 
@@ -91,6 +91,13 @@
   .csr-work-settings > .csr-btn { margin-block: var(--s3); }
 
   /* Examples in the question: input and output in one white box. */
+  /* The arrow and Review later reach past the text column, so what is drawn in them meets its edges.
+     The arrow also adds no height to its line. Both keep the full target. */
+  .csr-btn.csr-work-next {
+    margin-block: calc(var(--s3) * -1); margin-inline-end: calc((var(--s4) + var(--hairline) * 2) * -1);
+  }
+  .csr-btn.csr-work-review { margin-inline-start: calc((var(--s4) + var(--hairline)) * -1); }
+  .csr-btn.csr-work-next:focus-visible, .csr-btn.csr-work-review:focus-visible { outline-offset: calc(var(--ring) * -1); }
   .csr-work-example {
     display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s3);
     border: var(--hairline) solid var(--line); border-radius: var(--radius-field); background: var(--surface);

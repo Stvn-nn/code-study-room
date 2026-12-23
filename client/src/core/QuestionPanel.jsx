@@ -60,11 +60,11 @@ export default function QuestionPanel({
 
   return (
     <section aria-label="Question" className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-h-hit items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <p className="type-caption text-ink-muted">{`Question ${position} of ${count}`}</p>
         {onNext && (
           <button
-            type="button" className="csr-btn csr-btn-icon" aria-label="Next question"
+            type="button" className="csr-btn csr-btn-icon csr-work-next" aria-label="Next question"
             disabled={!live || busy || last} onClick={onNext}
           >
             <Icon name="chevron-right" />
@@ -133,7 +133,7 @@ export default function QuestionPanel({
 
       <div>
         <button
-          type="button" className="csr-btn csr-btn-plain" aria-pressed={reviewRequested} disabled={!live}
+          type="button" className="csr-btn csr-btn-plain csr-work-review" aria-pressed={reviewRequested} disabled={!live}
           onClick={() => onRequestReview(!reviewRequested)}
         >
           <Icon name="bookmark" /> Review later

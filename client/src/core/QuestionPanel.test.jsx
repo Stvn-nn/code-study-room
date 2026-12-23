@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
@@ -119,4 +121,20 @@ test('a debugging task shows the code to fix in its own language, whatever the l
   expect(heading('Code to fix (Python)')).toBeInTheDocument();
   expect(screen.getByRole('group', { name: 'Code for this task' }).textContent).toBe('print(broken)');
   expect(screen.queryByRole('heading', { name: 'Input for this task' })).not.toBeInTheDocument();
+});
+
+const styles = () => readFileSync(path.resolve(process.cwd(), 'client/src/core/core.css'), 'utf8').replace(/\r\n/g, '\n');
+
+test('the arrow and Review later are pulled out to the edges of the text', () => {
+  setup();
+  expect(button('Next question')).toHaveClass('csr-btn-icon', 'csr-work-next');
+  expect(button('Review later')).toHaveClass('csr-btn-plain', 'csr-work-review');
+  // The 44px button must not make its row tall: that was the empty space over the question number.
+  expect(button('Next question').parentElement).not.toHaveClass('min-h-hit');
+  const css = styles();
+  expect(css).toMatch(/\.csr-btn\.csr-work-next \{[^}]*margin-block: calc\(var\(--s3\) \* -1\);/);
+  expect(css).toMatch(/\.csr-btn\.csr-work-next \{[^}]*margin-inline-end: calc\(\(var\(--s4\) \+ var\(--hairline\) \* 2\) \* -1\);/);
+  expect(css).toMatch(/\.csr-btn\.csr-work-review \{ margin-inline-start: calc\(\(var\(--s4\) \+ var\(--hairline\)\) \* -1\); \}/);
+  // Both now sit near the edge of a scrolling column, so their focus rings are drawn inside.
+  expect(css).toMatch(/\.csr-btn\.csr-work-next:focus-visible, \.csr-btn\.csr-work-review:focus-visible \{ outline-offset: calc\(var\(--ring\) \* -1\); \}/);
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { StrictMode, useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -199,4 +201,17 @@ test('the busy action and the server error are shown', async () => {
   await toJoin(user);
   await user.click(choice('Host a room'));
   expect(button('Create room')).toHaveAttribute('aria-busy', 'true');
+});
+
+const styles = () => readFileSync(path.resolve(process.cwd(), 'client/src/core/core.css'), 'utf8').replace(/\r\n/g, '\n');
+
+test('below 48rem the title shares the column, and so the left edge, of the form', () => {
+  const { container } = setup();
+  expect(container.querySelector('.csr-lobby-intro')).toContainElement(screen.getByRole('heading', { level: 1 }));
+  const [narrow, wide] = styles().split('@media (min-width: 48rem)');
+  const column = /\n {2}\.csr-lobby-intro, \.csr-lobby-panel \{([^}]*)\}/.exec(narrow)?.[1];
+  expect(column).toContain('justify-self: center;');
+  expect(column).toContain('width: 100%; max-width: calc(var(--rail) * 1.75);');
+  // Beside the form the title column is as wide as the title, as before.
+  expect(wide).toMatch(/\.csr-lobby-intro \{ width: auto; max-width: 100%; \}/);
 });
