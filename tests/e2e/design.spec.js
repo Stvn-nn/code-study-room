@@ -158,7 +158,8 @@ test('buttons respond to hover and press, and stay still with reduced motion', a
   expect((await style(solo)).shadow).not.toBe('none');
   await page.mouse.down();
   await expect.poll(async () => (await style(solo)).background).toBe('rgb(0, 91, 184)');
-  expect((await style(solo)).transform).toContain('0.98');
+  // The color changes at once and the press takes a moment to settle.
+  await expect.poll(async () => (await style(solo)).transform).toBe('matrix(0.98, 0, 0, 0.98, 0, 0)');
 
   const calm = await person({ reducedMotion: 'reduce' });
   const button = calm.page.getByRole('button', { name: 'Start practice' });
