@@ -43,7 +43,7 @@ Anyone can host: a teacher, a tutor, or a few friends the night before an exam.
   <img src="docs/media/settings.png" width="49%" alt="Room settings, with difficulty, course, unit, timer and hints">
 </p>
 
-![Choosing the language people will answer in, after adding a file](docs/media/language-choice.png)
+<img src="docs/media/language-choice.png" width="720" alt="Choosing the language people will answer in, after adding a file">
 
 ## Put it online for free
 
