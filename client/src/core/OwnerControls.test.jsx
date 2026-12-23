@@ -6,15 +6,14 @@ import { hostSession, submissionStatus } from '../../../tests/fixtures/views.js'
 import OwnerControls from './OwnerControls.jsx';
 
 const calls = () => ({
-  onSetLevel: vi.fn(), onNext: vi.fn(), onForceSubmit: vi.fn(), onSelectSet: vi.fn(), onRemoveSet: vi.fn(),
-  onOpenSettings: vi.fn(), onOpenUpload: vi.fn(),
+  onSetLevel: vi.fn(), onForceSubmit: vi.fn(), onSelectSet: vi.fn(), onRemoveSet: vi.fn(), onOpenUpload: vi.fn(),
 });
 
 function setup(props = {}) {
   const handlers = calls();
   const all = {
     session: hostSession(), solo: false, submission: submissionStatus(), pendingLevel: null,
-    connection: { status: 'live' }, busy: null, unitPicker: <p>unit picker</p>, ...handlers, ...props,
+    connection: { status: 'live' }, busy: null, children: <p>unit picker</p>, ...handlers, ...props,
   };
   const view = render(<OwnerControls {...all} />);
   return { user: userEvent.setup(), ...handlers, update: (next) => view.rerender(<OwnerControls {...all} {...next} />) };
@@ -57,22 +56,33 @@ test('a level that is preparing or unavailable is disabled with a reason', () =>
   expect(difficulty().getByRole('button', { name: 'Application' })).toHaveAccessibleDescription('Application is not available for this question.');
 });
 
-test('next, unit picker and the dialogs are reachable', async () => {
-  const { user, onNext, onOpenSettings, onOpenUpload } = setup();
-  expect(screen.getByText('unit picker')).toBeInTheDocument();
-  expect(screen.getByText('Question 1 of 10.')).toBeInTheDocument();
-  await user.click(button('Next question'));
-  await user.click(button('Session options'));
+test('what is passed in follows Difficulty, and custom study is reachable', async () => {
+  const { user, onOpenUpload } = setup();
+  const passed = screen.getByText('unit picker');
+  const after = (first, second) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(after(screen.getByRole('group', { name: 'Difficulty' }), passed)).toBe(true);
+  expect(after(passed, button('Submit for everyone'))).toBe(true);
   await user.click(button('Custom study'));
-  expect(onNext).toHaveBeenCalledOnce();
-  expect(onOpenSettings).toHaveBeenCalledOnce();
   expect(onOpenUpload).toHaveBeenCalledOnce();
 });
 
-test('the last question in a set cannot be advanced', () => {
-  setup({ session: hostSession({ position: 10 }) });
-  expect(button('Next question')).toBeDisabled();
-  expect(screen.getByText('Question 10 of 10. This is the last one in the set.')).toBeInTheDocument();
+test('moving on and the session options are no longer here', () => {
+  setup();
+  expect(screen.queryByRole('button', { name: 'Next question' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Session options' })).not.toBeInTheDocument();
+});
+
+test('says what changing the difficulty does, to a class and to a solo learner', () => {
+  const { update } = setup();
+  expect(screen.getByText('Changing difficulty replaces the question for everyone. Current drafts are saved.')).toBeInTheDocument();
+  update({ solo: true });
+  expect(screen.getByText('Changing difficulty replaces the question. Your current draft is saved.')).toBeInTheDocument();
+});
+
+test('the levels form one segmented control', () => {
+  setup();
+  for (const level of difficulty().getAllByRole('button')) expect(level).toHaveClass('csr-btn', 'csr-segment');
+  expect(difficulty().getByRole('button', { name: 'Foundation' }).parentElement).toHaveClass('csr-segments');
 });
 
 test('submit for everyone asks first and can be cancelled', async () => {

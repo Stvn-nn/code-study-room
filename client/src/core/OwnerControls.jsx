@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import Icon from '../Icon.jsx';
 
+// The room settings for the host. Session settings and the unit choice are passed in as children.
 const LEVEL_REASON = {
   preparing: 'is still being prepared.',
   unavailable: 'is not available for this question.',
@@ -105,27 +107,25 @@ function PublishedSets({ sets, activeId, live, onSelectSet, onRemoveSet }) {
 }
 
 export default function OwnerControls({
-  session, solo, submission, pendingLevel, connection, busy, unitPicker,
-  onSetLevel, onNext, onForceSubmit, onSelectSet, onRemoveSet, onOpenSettings, onOpenUpload,
+  session, solo, submission, pendingLevel, connection, busy, children,
+  onSetLevel, onForceSubmit, onSelectSet, onRemoveSet, onOpenUpload,
 }) {
   const id = useId();
   const live = connection.status === 'live';
-  const last = session.position >= session.count;
   const blocked = session.levels.filter((l) => l.status !== 'ready' && l.level !== session.level);
   const sets = session.host?.sets ?? [];
 
   return (
-    <section aria-label="Host controls" className="csr-section flex flex-col gap-4">
-      <h2>Host controls</h2>
+    <section aria-label="Host controls" className="flex min-w-0 flex-col gap-5">
       {!live && <p className="type-caption text-ink-muted">Controls return when the connection is back.</p>}
 
       <div role="group" aria-labelledby={`${id}-difficulty`} className="flex flex-col gap-2">
-        <span id={`${id}-difficulty`} className="csr-label">Difficulty</span>
-        <div className="flex flex-wrap gap-2">
+        <span id={`${id}-difficulty`} className="type-section">Difficulty</span>
+        <div className="csr-segments">
           {session.levels.map(({ level, status }) => (
             // Buttons stay clickable while a change is pending: the latest choice wins.
             <button
-              key={level} type="button" className="csr-btn csr-btn-secondary"
+              key={level} type="button" className="csr-btn csr-segment"
               aria-pressed={session.level === level} aria-busy={pendingLevel === level && session.level !== level}
               aria-describedby={status !== 'ready' && session.level !== level ? `${id}-${level}` : undefined}
               disabled={!live || (status !== 'ready' && session.level !== level)}
@@ -135,6 +135,11 @@ export default function OwnerControls({
             </button>
           ))}
         </div>
+        <p className="type-caption text-ink-muted">
+          {solo
+            ? 'Changing difficulty replaces the question. Your current draft is saved.'
+            : 'Changing difficulty replaces the question for everyone. Current drafts are saved.'}
+        </p>
         {blocked.map(({ level, status }) => (
           <p key={level} id={`${id}-${level}`} className="type-caption text-ink-muted">{`${level} ${LEVEL_REASON[status]}`}</p>
         ))}
@@ -143,36 +148,28 @@ export default function OwnerControls({
         </p>
       </div>
 
-      {session.host?.reviewSuggested && (
-        <p className="csr-notice">Some participants would like to review this concept again.</p>
-      )}
+      {children && <div className="csr-section flex min-w-0 flex-col gap-3">{children}</div>}
 
-      <div className="flex flex-col gap-1">
+      <div className="csr-section flex min-w-0 flex-col gap-4">
+        {session.host?.reviewSuggested && (
+          <p className="csr-notice">Some participants would like to review this concept again.</p>
+        )}
+
+        {!solo && (
+          <ClassSubmission
+            session={session} submission={submission} live={live} busy={busy} onForceSubmit={onForceSubmit}
+          />
+        )}
+
+        {sets.length > 0 && (
+          <PublishedSets sets={sets} activeId={session.setId} live={live} onSelectSet={onSelectSet} onRemoveSet={onRemoveSet} />
+        )}
+
         <div>
-          <button type="button" className="csr-btn csr-btn-secondary" disabled={!live || last} onClick={onNext}>
-            Next question
+          <button type="button" className="csr-btn csr-btn-secondary" disabled={!live} onClick={onOpenUpload}>
+            <Icon name="upload" /> Custom study
           </button>
         </div>
-        <p className="type-caption text-ink-muted">
-          {`Question ${session.position} of ${session.count}.${last ? ' This is the last one in the set.' : ''}`}
-        </p>
-      </div>
-
-      {unitPicker}
-
-      {!solo && (
-        <ClassSubmission
-          session={session} submission={submission} live={live} busy={busy} onForceSubmit={onForceSubmit}
-        />
-      )}
-
-      {sets.length > 0 && (
-        <PublishedSets sets={sets} activeId={session.setId} live={live} onSelectSet={onSelectSet} onRemoveSet={onRemoveSet} />
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="csr-btn csr-btn-secondary" disabled={!live} onClick={onOpenSettings}>Session options</button>
-        <button type="button" className="csr-btn csr-btn-secondary" disabled={!live} onClick={onOpenUpload}>Custom study</button>
       </div>
     </section>
   );
