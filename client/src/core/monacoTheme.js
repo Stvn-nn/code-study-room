@@ -60,7 +60,8 @@ const COLORS = {
   surface: ['editor.background', 'editorGutter.background', 'editorWidget.background', 'editorHoverWidget.background',
     'editorSuggestWidget.background', 'input.background', 'menu.background', 'dropdown.background',
     'peekViewEditor.background', 'diffEditor.unchangedRegionBackground'],
-  'surface-muted': ['editor.lineHighlightBackground', 'diffEditor.diagonalFill', 'list.hoverBackground'],
+  // The line with the cursor is a quiet band: its border has the same color as its fill.
+  'surface-muted': ['editor.lineHighlightBackground', 'editor.lineHighlightBorder', 'diffEditor.diagonalFill', 'list.hoverBackground'],
   'surface-selected': ['editor.selectionBackground', 'editor.inactiveSelectionBackground', 'editor.selectionHighlightBackground',
     'editor.wordHighlightBackground', 'editor.wordHighlightStrongBackground', 'editor.findMatchBackground',
     'editor.findMatchHighlightBackground', 'list.activeSelectionBackground', 'list.focusBackground',
@@ -73,7 +74,7 @@ const COLORS = {
     'editorBracketHighlight.foreground6'],
   'ink-muted': ['editorLineNumber.foreground', 'editorWhitespace.foreground', 'editorCodeLens.foreground'],
   line: ['editorIndentGuide.background1', 'editorWidget.border', 'editorOverviewRuler.border', 'menu.separatorBackground',
-    'editor.lineHighlightBorder', 'diffEditor.border', 'scrollbarSlider.background'],
+    'diffEditor.border', 'scrollbarSlider.background'],
   'control-line': ['editorIndentGuide.activeBackground1', 'input.border', 'editorBracketMatch.border',
     'scrollbarSlider.hoverBackground', 'scrollbarSlider.activeBackground'],
   focus: ['focusBorder', 'inputOption.activeBorder'],
@@ -85,8 +86,8 @@ const COLORS = {
 
 // Monarch token prefixes and the token that colors them.
 const SYNTAX = [
-  ['', 'ink'], ['identifier', 'ink'], ['delimiter', 'ink-muted'], ['comment', 'ink-muted'], ['keyword', 'link'],
-  ['type', 'link'], ['string', 'presence'], ['regexp', 'presence'], ['number', 'issue'], ['annotation', 'ink-muted'],
+  ['', 'ink'], ['identifier', 'ink'], ['delimiter', 'ink'], ['comment', 'presence'], ['keyword', 'link'],
+  ['type', 'link'], ['string', 'issue'], ['regexp', 'issue'], ['number', 'link'], ['annotation', 'ink-muted'],
   ['metatag', 'ink-muted'], ['invalid', 'issue'],
 ];
 
@@ -128,5 +129,6 @@ export function baseEditorOptions() {
     bracketPairColorization: { enabled: false }, fixedOverflowWidgets: true, renderLineHighlight: 'line',
     cursorBlinking: still ? 'solid' : 'blink', cursorSmoothCaretAnimation: 'off', smoothScrolling: false,
     stickyScroll: { enabled: false }, unicodeHighlight: { ambiguousCharacters: false },
+    glyphMargin: false, lineNumbersMinChars: 3, overviewRulerLanes: 0, hideCursorInOverviewRuler: true,
   };
 }

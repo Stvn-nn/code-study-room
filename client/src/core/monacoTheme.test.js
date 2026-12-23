@@ -45,10 +45,14 @@ describe('with the approved tokens applied', () => {
     expect(theme.colors['editor.foreground']).toBe(token('ink').toLowerCase());
     expect(theme.colors['diffEditor.insertedLineBackground']).toBe(token('diff-add').toLowerCase());
     expect(theme.colors['diffEditor.removedLineBackground']).toBe(token('diff-remove').toLowerCase());
-    // --focus is a var() reference to --link.
-    expect(theme.colors.focusBorder).toBe(token('link').toLowerCase());
+    // --focus is a var() reference to --primary.
+    expect(theme.colors.focusBorder).toBe(token('primary').toLowerCase());
     expect(theme.rules).toContainEqual({ token: 'keyword', foreground: token('link').slice(1).toLowerCase() });
-    expect(theme.rules).toContainEqual({ token: 'string', foreground: token('presence').slice(1).toLowerCase() });
+    expect(theme.rules).toContainEqual({ token: 'comment', foreground: token('presence').slice(1).toLowerCase() });
+    expect(theme.rules).toContainEqual({ token: 'string', foreground: token('issue').slice(1).toLowerCase() });
+    expect(theme.rules).toContainEqual({ token: 'number', foreground: token('link').slice(1).toLowerCase() });
+    expect(theme.colors['editor.lineHighlightBackground']).toBe(token('surface-muted').toLowerCase());
+    expect(theme.colors['editor.lineHighlightBorder']).toBe(token('surface-muted').toLowerCase());
   });
 
   test('no theme color is anything but a token value or fully transparent', () => {
