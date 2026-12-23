@@ -225,7 +225,7 @@
   .csr-row:has(> .csr-row-select:enabled):hover { background: var(--surface-muted); }
   .csr-row:has(> .csr-row-select:disabled) > .csr-row-value { color: var(--ink-muted); }
   .csr-row:has(> .csr-row-select:focus-visible) {
-    outline: var(--ring) solid var(--focus); outline-offset: calc(var(--ring) * -1); border-radius: var(--radius-field);
+    outline: var(--ring) solid var(--focus); outline-offset: var(--ring); border-radius: var(--radius-field);
   }
   .csr-row-note { flex: 0 0 100%; color: var(--ink-muted); font: var(--caption); }
   /* Lobby rows: a small label above a large value. */
@@ -434,7 +434,10 @@
     .csr-segments-quiet > .csr-segment[aria-pressed="true"], .csr-segments-quiet > .csr-segment:has(> input:checked) {
       forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText;
     }
+    /* Transparent edges are painted in forced colors, which would make everything look selected. */
+    .csr-tab { border-bottom-color: Canvas; }
     .csr-tab[aria-selected="true"] { border-bottom-color: Highlight; }
+    .csr-segments-quiet > .csr-segment { border-color: Canvas; }
     .csr-switch { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
     .csr-switch::before { background: CanvasText; }
     .csr-switch:checked { border-color: Highlight; background: Highlight; }

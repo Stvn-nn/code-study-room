@@ -100,15 +100,15 @@ function LiveSettings({ session, live, busy, onAdjust }) {
           </form>
         )}
         <label className="csr-row">
-          <span className="csr-row-label">Allow hints</span>
+          <span id={`${id}-hints`} className="csr-row-label">Allow hints</span>
           <input
             type="checkbox" role="switch" className="csr-switch" checked={hintsAllowed && !exam} disabled={!live || exam}
-            aria-describedby={exam ? `${id}-exam` : undefined}
+            aria-labelledby={`${id}-hints`} aria-describedby={exam ? `${id}-exam` : undefined}
             onChange={(event) => { if (!busy) onAdjust({ hints: event.target.checked }); }}
           />
+          {exam && <span id={`${id}-exam`} className="csr-row-note">Hints are off during an exam simulation.</span>}
         </label>
       </div>
-      {exam && <p id={`${id}-exam`} className="type-caption text-ink-muted">Hints are off during an exam simulation.</p>}
     </div>
   );
 }
