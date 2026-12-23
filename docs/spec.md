@@ -10,7 +10,6 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 | `shared/` | Schemas, limits, timings, errors, unit format and starter programs used by both sides | Orchestrator |
 | `tests/` | Fixtures, contract tests, fake sandbox, browser suite | Orchestrator |
 | `docs/units/src/` | Authored exercises. `docs/units/*.json` is generated from them. | Orchestrator |
-| `study-kit/` | Read-only reference. Its tests run unchanged. | Orchestrator |
 | `client/src/core/materialsClient.js`, `draftArchive.js`, `monacoTheme.js` | Upload requests, private drafts, editor theme | Frontend Core |
 | `client/src/Icon.jsx` | Shared line icons | Orchestrator |
 | `client/src/features/RemoveParticipants.jsx`, `RoomSettings.jsx` | Removal and room settings dialogs | Features |
@@ -21,14 +20,14 @@ The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page list
 
 ## Approved decisions
 
-1. The instruction files, agent definitions and study kit are committed on `csr/foundation`.
+1. The planning files and the study kit, the demo this app grew from, were removed from the repository on 23 December 2026. They are still in its history.
 2. All 132 exercises are written as judged exercises with examples, private tests, a reference program and known-bug evidence.
 3. Each participant has one frozen submission per round. They may keep running code.
 4. Drafts never leave the browser for safekeeping. On a class submission, anyone who does not answer is marked unavailable and may submit late.
 5. Rooms live in memory for up to four hours in one server process. A restart ends them.
 6. Uploads are off in production until document workers are isolated and the PyMuPDF license (AGPL or commercial) is settled.
 7. Python and JavaScript run in the learner's own browser, because students and their host cannot pay for a sandbox. Approved on 22 December 2026. It replaces the earlier rule that all code runs in a hosted sandbox and that private test inputs never reach a browser. The server still compares results and diagnoses, and learner code still never runs on the app host. Java, C, C++ and C# need a Judge0-compatible sandbox, and without one the app says they cannot run.
-8. The Apple-blue design replaces the Capri tokens, the pill buttons and the right-hand column. Approved on 23 December 2026. The study kit keeps its own palette.
+8. The Apple-blue design replaces the Capri tokens, the pill buttons and the right-hand column. Approved on 23 December 2026.
 9. The host can remove people. Removal is not a ban, and earlier submissions stay. Approved on 23 December 2026.
 10. Tailwind v4 replaces plain CSS, as the project rule requires. Only approved tokens are exposed.
 

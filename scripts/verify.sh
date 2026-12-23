@@ -31,8 +31,6 @@ finish() {
   NAMES=(); PIDS=()
 }
 build() { CSR_SCOPE="$1" CSR_OUT_DIR="../$2" npx vite build --config client/vite.config.js; }
-kit_node() { ( cd study-kit && node --test tests/*.test.cjs ); }
-kit_python() { ( cd study-kit && "$STUDY_PYTHON" -m unittest discover -s tests -v ); }
 
 STUDY_PYTHON="$(node scripts/python.mjs)" || exit 1
 export STUDY_PYTHON PYTHONDONTWRITEBYTECODE=1
@@ -46,8 +44,6 @@ case "$SCOPE" in
     stage tests npm test
     stage build build full client/dist
     stage server node scripts/verify/start-server.mjs
-    stage kit-node kit_node
-    stage kit-python kit_python
     finish
     # The browser suite needs the finished build, so it runs after the parallel stages.
     if [ "$FAILED" -eq 0 ]; then stage e2e npx playwright test; finish
@@ -56,8 +52,6 @@ case "$SCOPE" in
   foundation)
     stage tests node scripts/verify/run-tests.mjs foundation
     stage build build foundation .verify/build-foundation
-    stage kit-node kit_node
-    stage kit-python kit_python
     finish ;;
   backend)
     stage tests node scripts/verify/run-tests.mjs backend

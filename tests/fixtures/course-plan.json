@@ -1,0 +1,183 @@
+{
+  "levels": [
+    "Foundation",
+    "Practice",
+    "Application",
+    "Challenge"
+  ],
+  "languages": [
+    "Python",
+    "Java",
+    "C++",
+    "C",
+    "JavaScript",
+    "C#"
+  ],
+  "units": [
+    {
+      "id": "u1",
+      "course": "Programming Fundamentals",
+      "title": "Input and output"
+    },
+    {
+      "id": "u2",
+      "course": "Programming Fundamentals",
+      "title": "Types and arithmetic"
+    },
+    {
+      "id": "u3",
+      "course": "Programming Fundamentals",
+      "title": "Conditional logic"
+    },
+    {
+      "id": "u4",
+      "course": "Programming Fundamentals",
+      "title": "Loops"
+    },
+    {
+      "id": "u5",
+      "course": "Programming Fundamentals",
+      "title": "Functions"
+    },
+    {
+      "id": "u6",
+      "course": "Programming Fundamentals",
+      "title": "Strings and formatting"
+    },
+    {
+      "id": "u7",
+      "course": "Programming Fundamentals",
+      "title": "Lists and arrays"
+    },
+    {
+      "id": "u8",
+      "course": "Programming Fundamentals",
+      "title": "Maps, sets and tuples"
+    },
+    {
+      "id": "u9",
+      "course": "Programming Fundamentals",
+      "title": "Nested collections"
+    },
+    {
+      "id": "u10",
+      "course": "Programming Fundamentals",
+      "title": "Files and streams"
+    },
+    {
+      "id": "u11",
+      "course": "Programming Fundamentals",
+      "title": "Exceptions and error handling"
+    },
+    {
+      "id": "u12",
+      "course": "Programming Fundamentals",
+      "title": "Classes and objects"
+    },
+    {
+      "id": "u13",
+      "course": "Programming Fundamentals",
+      "title": "Inheritance and polymorphism"
+    },
+    {
+      "id": "u14",
+      "course": "Programming Fundamentals",
+      "title": "Recursion"
+    },
+    {
+      "id": "u15",
+      "course": "Programming Fundamentals",
+      "title": "Comprehensive programming"
+    },
+    {
+      "id": "u16",
+      "course": "Data Structures",
+      "title": "Dynamic arrays"
+    },
+    {
+      "id": "u17",
+      "course": "Data Structures",
+      "title": "Linked lists"
+    },
+    {
+      "id": "u18",
+      "course": "Data Structures",
+      "title": "Stacks and queues"
+    },
+    {
+      "id": "u19",
+      "course": "Data Structures",
+      "title": "Hash tables"
+    },
+    {
+      "id": "u20",
+      "course": "Data Structures",
+      "title": "Trees and binary search trees"
+    },
+    {
+      "id": "u21",
+      "course": "Data Structures",
+      "title": "Heaps and priority queues"
+    },
+    {
+      "id": "u22",
+      "course": "Data Structures",
+      "title": "Graph representations"
+    },
+    {
+      "id": "u23",
+      "course": "Data Structures",
+      "title": "Tries"
+    },
+    {
+      "id": "u24",
+      "course": "Algorithms",
+      "title": "Time and space complexity"
+    },
+    {
+      "id": "u25",
+      "course": "Algorithms",
+      "title": "Searching and sorting"
+    },
+    {
+      "id": "u26",
+      "course": "Algorithms",
+      "title": "Two pointers"
+    },
+    {
+      "id": "u27",
+      "course": "Algorithms",
+      "title": "Sliding windows"
+    },
+    {
+      "id": "u28",
+      "course": "Algorithms",
+      "title": "Prefix sums"
+    },
+    {
+      "id": "u29",
+      "course": "Algorithms",
+      "title": "Binary search"
+    },
+    {
+      "id": "u30",
+      "course": "Algorithms",
+      "title": "Backtracking"
+    },
+    {
+      "id": "u31",
+      "course": "Algorithms",
+      "title": "Greedy algorithms"
+    },
+    {
+      "id": "u32",
+      "course": "Algorithms",
+      "title": "Graph traversal"
+    },
+    {
+      "id": "u33",
+      "course": "Algorithms",
+      "title": "Shortest paths"
+    }
+  ]
+}

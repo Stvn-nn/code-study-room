@@ -7,7 +7,7 @@ const NO_FOCUS = ['test', 'it', 'describe'].flatMap((object) => ['only', 'skip',
 })));
 
 export default [
-  { ignores: ['**/node_modules/', '**/dist/', '.venv/', '.verify/', 'study-kit/', 'test-results/', 'playwright-report/'] },
+  { ignores: ['**/node_modules/', '**/dist/', '.venv/', '.verify/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,mjs,jsx}'],
@@ -25,7 +25,7 @@ export default [
     rules: {
       'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error',
       'no-restricted-imports': ['error', { patterns: [
-        { group: ['**/docs/units/**', '**/server/**', '**/study-kit/**'], message: 'Private or server-only content cannot reach the browser.' },
+        { group: ['**/docs/units/**', '**/server/**'], message: 'Private or server-only content cannot reach the browser.' },
       ] }],
       'no-restricted-syntax': ['error', { selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]', message: 'Treat code and output as untrusted text.' }],
     },
