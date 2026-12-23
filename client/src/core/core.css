@@ -1,0 +1,23 @@
+/* Layout of the lobby and the workspace. Looks of controls live in styles/theme.css. */
+@layer components {
+  /* Lobby: the name of the place on one side, the way in on the other. Stacked on small screens. */
+  .csr-lobby {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--s10);
+    width: 100%; padding: var(--s8) var(--s5);
+  }
+  .csr-lobby-intro { display: flex; flex-direction: column; gap: var(--s4); justify-self: center; max-width: 100%; }
+  .csr-lobby-panel {
+    display: flex; flex-direction: column; gap: var(--s5); justify-self: center;
+    width: 100%; max-width: calc(var(--rail) * 1.75); min-width: 0;
+  }
+  .csr-lobby-view { display: flex; flex-direction: column; gap: var(--s5); }
+  .csr-lobby-start { min-height: var(--s16); }
+  .csr-lobby-study { align-self: center; }
+  @media (min-width: 48rem) {
+    /* The title never breaks inside a word: its column grows first. */
+    .csr-lobby {
+      grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr); align-items: center;
+      gap: var(--s12); padding: var(--s12) var(--s8);
+    }
+  }
+}
