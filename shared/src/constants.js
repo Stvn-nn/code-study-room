@@ -1,6 +1,9 @@
 // Frozen product constants. Changing any value here is a contract revision.
 export const PROTOCOL_VERSION = 1;
 
+// Private WebSocket close codes. The client never resumes a room after `removed`.
+export const CLOSE_CODES = Object.freeze({ removed: 4001 });
+
 export const COURSES = ['Programming Fundamentals', 'Data Structures', 'Algorithms'];
 export const LEVELS = ['Foundation', 'Practice', 'Application', 'Challenge'];
 export const LANGUAGES = ['Python', 'Java', 'C++', 'C', 'JavaScript', 'C#'];

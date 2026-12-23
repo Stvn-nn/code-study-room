@@ -6,6 +6,7 @@ export const ERRORS = Object.freeze({
   FORBIDDEN_ROLE: { retryable: false, message: 'Only the host can do that.' },
   ROOM_NOT_FOUND: { retryable: false, message: 'No open room uses that code. Check it with your host.' },
   ROOM_EXPIRED: { retryable: false, message: 'This room has ended.' },
+  REMOVED: { retryable: false, message: 'The host removed you from this room. You can join again with the room code.' },
   ROOM_FULL: { retryable: false, message: 'This room is full.' },
   STALE_REVISION: { retryable: true, message: 'The session changed. Showing the latest question.' },
   STALE_ROUND: { retryable: false, message: 'That question is no longer active.' },

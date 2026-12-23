@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ack, BROWSER_LIMITS, clientMessage, COMMANDS, ERRORS, event, EVENTS, LIMITS, nack, parseClientMessage, parseServerMessage, RESULTS, RoomError } from '../src/index.js';
+import { ack, BROWSER_LIMITS, clientMessage, CLOSE_CODES, COMMANDS, ERRORS, event, EVENTS, LIMITS, nack, parseClientMessage, parseServerMessage, RESULTS, RoomError } from '../src/index.js';
 import { differentRun, roster } from '../../tests/fixtures/views.js';
 
 const base = { requestId: 'r1', roomId: 'room', roundId: 'round', baseRevision: 0 };
@@ -29,9 +29,38 @@ describe('client messages', () => {
   });
   test('host-only commands are marked', () => {
     const owner = Object.entries(COMMANDS).filter(([, c]) => c.owner).map(([k]) => k);
-    expect(owner).toEqual(expect.arrayContaining(['owner.forceSubmit', 'session.setDifficulty', 'session.publishSet', 'room.rotateCode']));
+    expect(owner).toEqual(expect.arrayContaining(['owner.forceSubmit', 'session.setDifficulty', 'session.publishSet', 'session.adjust', 'room.rotateCode', 'room.removeParticipants']));
     expect(owner).not.toContain('submission.submit');
   });
+});
+
+describe('removing participants', () => {
+  const ask = (payload) => parseClientMessage(clientMessage('room.removeParticipants', { requestId: 'r', roomId: 'room', payload }));
+  test('takes public IDs only, never a role, a name or an empty or endless list', () => {
+    expect(ask({ participantIds: ['p2', 'p3'] }).ok).toBe(true);
+    for (const payload of [
+      {}, { participantIds: [] }, { participantIds: 'p2' }, { participantIds: [''] }, { participantIds: ['p2'], host: true },
+      { names: ['Sam'] }, { participantIds: Array.from({ length: LIMITS.roomParticipants + 1 }, (_, i) => `p${i}`) },
+    ]) expect(ask(payload)).toMatchObject({ ok: false, code: 'PAYLOAD_INVALID' });
+  });
+  test('the answer names who was removed and who was not, with the new roster and nothing private', () => {
+    const result = RESULTS['room.removeParticipants'];
+    const answer = { removed: ['p2'], unavailable: ['p9'], roster: roster() };
+    expect(result.parse(answer)).toEqual(answer);
+    expect(result.safeParse({ ...answer, sessions: ['secret'] }).success).toBe(false);
+  });
+  test('the removed person hears only that they were removed', () => {
+    expect(parseServerMessage(event('room.closed', { reason: 'removed' })).payload).toEqual({ reason: 'removed' });
+    expect(() => parseServerMessage(event('room.closed', { reason: 'removed', by: 'Sam' }))).toThrow();
+    expect(CLOSE_CODES.removed).toBeGreaterThanOrEqual(4000);
+    expect(new RoomError('REMOVED').retryable).toBe(false);
+  });
+});
+
+test('an adjustment carries the timer, the hints or both, and nothing that restarts the set', () => {
+  const adjust = (payload) => parseClientMessage(clientMessage('session.adjust', { ...base, roundId: undefined, payload })).ok;
+  for (const payload of [{ minutes: 0 }, { hints: false }, { minutes: 20, hints: true }]) expect(adjust(payload)).toBe(true);
+  for (const payload of [{}, { minutes: -1 }, { minutes: 1.5 }, { minutes: LIMITS.sessionMinutesMax + 1 }, { count: 3, hints: true }]) expect(adjust(payload)).toBe(false);
 });
 
 describe('runs in the learner\'s browser', () => {

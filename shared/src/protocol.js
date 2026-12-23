@@ -55,6 +55,10 @@ export const COMMANDS = Object.freeze({
   'room.resume': command(empty),
   'room.leave': command(empty),
   'room.rotateCode': command(empty, { owner: true }),
+  // Public participant IDs from the roster. A target that is gone comes back as unavailable.
+  'room.removeParticipants': command(z.strictObject({
+    participantIds: z.array(id).min(1).max(LIMITS.roomParticipants),
+  }), { owner: true }),
   'editor.claim': command(empty),
   'session.setDifficulty': command(z.strictObject({ level }), { base: true, owner: true }),
   'session.select': command(z.union([
@@ -62,6 +66,10 @@ export const COMMANDS = Object.freeze({
   ]), { base: true, owner: true }),
   'session.next': command(empty, { base: true, owner: true }),
   'session.configure': command(SettingsSchema, { base: true, owner: true }),
+  // Timer and hints only. Unlike session.configure it never restarts the question count.
+  'session.adjust': command(z.strictObject({
+    minutes: SettingsSchema.shape.minutes.optional(), hints: z.boolean().optional(),
+  }).refine((change) => change.minutes !== undefined || change.hints !== undefined), { base: true, owner: true }),
   'session.publishSet': command(z.strictObject({ packId: id, reviewed: z.literal(true) }), { base: true, owner: true }),
   'session.removeSet': command(z.strictObject({ setId: id }), { base: true, owner: true }),
   'submission.submit': command(z.strictObject({
@@ -259,11 +267,13 @@ export const RESULTS = Object.freeze({
   'room.resume': SnapshotResult,
   'room.leave': empty,
   'room.rotateCode': z.strictObject({ code: z.string(), codeExpiresAt: timestamp, joinUrl: z.string() }),
+  'room.removeParticipants': z.strictObject({ removed: z.array(id), unavailable: z.array(id), roster: RosterSchema }),
   'editor.claim': z.strictObject({ holdsEditor: z.literal(true) }),
   'session.setDifficulty': SessionResult,
   'session.select': SessionResult,
   'session.next': SessionResult,
   'session.configure': SessionResult,
+  'session.adjust': SessionResult,
   'session.publishSet': SessionResult,
   'session.removeSet': SessionResult,
   'submission.submit': z.strictObject({ submission: SubmissionMetaSchema }),
@@ -295,7 +305,7 @@ export const EVENTS = Object.freeze({
   'execution.result': RunResultSchema,
   'peers.available': z.strictObject({ roundId: id, submissions: z.array(SubmissionMetaSchema) }),
   'room.code': z.strictObject({ code: z.string(), codeExpiresAt: timestamp, joinUrl: z.string() }),
-  'room.closed': z.strictObject({ reason: z.enum(['expired', 'left', 'replaced']) }),
+  'room.closed': z.strictObject({ reason: z.enum(['expired', 'left', 'replaced', 'removed']) }),
 });
 
 const ErrorSchema = z.strictObject({
