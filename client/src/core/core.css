@@ -93,3 +93,19 @@
     .csr-work-custom { padding-inline-start: var(--s3); border-inline-start: var(--hairline) solid var(--line); }
   }
 }
+
+@layer components {
+  /* Compare: it fills its tab panel, and the two versions take whatever height is left. */
+  .csr-work-compare { display: flex; flex-direction: column; flex: 1 0 auto; gap: var(--s3); min-width: 0; padding: var(--s4); }
+  .csr-work-compare > * { flex: none; }
+  .csr-work-compare > .csr-work-comparison { flex: 1 0 auto; }
+  .csr-work-comparison { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+  .csr-work-diff {
+    position: relative; min-width: 0; height: calc(var(--s16) * 7);
+    border-block: var(--hairline) solid var(--line);
+  }
+
+  @media (min-width: 48rem) {
+    .csr-work-diff { flex: 1 0 auto; height: auto; min-height: calc(var(--s16) * 4); }
+  }
+}
