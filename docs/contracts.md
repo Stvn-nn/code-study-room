@@ -133,7 +133,7 @@ Page layout classes are in `client/src/index.css`: `csr-page`, `csr-header`, `cs
 | --- | --- |
 | `csr-btn` with `csr-btn-primary`, `csr-btn-secondary`, `csr-btn-quiet` (link-colored text), `csr-btn-plain` (ink text, no edge until hover) | Every button. Handles hover, press, focus, `:disabled` and `[aria-busy="true"]`. `[aria-pressed="true"]` shows the selected state. Icons inside are `Icon` from `client/src/Icon.jsx`. |
 | `csr-btn-danger`, `csr-btn-danger-soft` | Red with white text for confirming a removal. A compact soft red pill for the launcher. |
-| `csr-btn-icon`, `csr-btn-wide`, `csr-btn-row` | A square button with only an icon, a full-width button, and a button that is a row with its last icon at the end |
+| `csr-btn-icon`, `csr-btn-wide`, `csr-btn-row` | A square button with only an icon, a full-width button, and a button that is a row with its last icon at the end. `csr-btn-flush` aligns the text of a quiet button with the content above it. |
 | `csr-segments` with `csr-segment` children | A segmented control. A segment is a `csr-btn` with `aria-pressed`, or a `<label>` around a visually hidden native radio input. `csr-segments-quiet` is the gray track with a white selected segment from the lobby. The default marks the selected segment in the primary color. Four segments become two by two when they do not fit. |
 | `csr-rows`, `csr-row` | Hairline-separated setting rows. A row is `Icon?`, `csr-row-label`, then the value control. The whole row is the target. For a select that covers its row: `csr-row-value` with `aria-hidden`, then `<select class="csr-row-select">`. `csr-row-note` is small text under a row, `csr-row-stack` puts the label above the value, and `csr-rows-lobby` is the taller lobby version. |
 | `csr-switch` | A native check box with `role="switch"`, drawn as a switch |
@@ -141,7 +141,7 @@ Page layout classes are in `client/src/index.css`: `csr-page`, `csr-header`, `cs
 | `csr-avatar`, `csr-tag` | A neutral initial, and a small neutral tag such as Host |
 | `csr-field`, `csr-field-code`, `csr-label`, `csr-check` | Inputs, selects, text areas, their labels and check box rows. `csr-field-compact` is as wide as its content. |
 | `csr-dialog`, `csr-dialog-wide`, `csr-dialog-head`, `csr-dialog-body`, `csr-dialog-foot` | Native `<dialog>` surfaces. With head, body and foot, only the body scrolls. |
-| `csr-dialog-note`, `csr-dialog-settings`, `csr-dialog-remove`, `csr-names`, `csr-name`, `csr-picklist`, `csr-pick` | Used only inside the dialogs and the participant list of `client/src/features/` |
+| `csr-dialog-note`, `csr-dialog-settings`, `csr-dialog-remove`, `csr-names`, `csr-name`, `csr-picklist`, `csr-pick`, `csr-tick` | Used only inside the dialogs and the participant list of `client/src/features/` |
 | `csr-section`, `csr-notice`, `csr-evidence`, `csr-compare`, `csr-summary` | Separated block, message that needs attention, preformatted output, side-by-side text, disclosure heading |
 | `csr-dot`, `csr-dot-active`, `csr-dot-stale` | Presence markers, always beside text |
 | `csr-skip` | Skip link, visible on focus |
