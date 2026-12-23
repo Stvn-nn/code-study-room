@@ -186,6 +186,9 @@ describe('the editor', () => {
     expect(buffers.current('round-1')).toEqual({ language: 'Python', source: 'print(2)' });
     await user.click(button('Submit'));
     expect(onSubmit).toHaveBeenCalledWith({ language: 'Python', source: 'print(2)' });
+    await openDrafts(user);
+    expect(screen.getByText('No earlier drafts yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tab key moves focus' })).not.toBeInTheDocument();
   });
 
   test('code past the room limit cannot be run or submitted', async () => {

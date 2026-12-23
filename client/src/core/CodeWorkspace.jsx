@@ -425,6 +425,9 @@ export default function CodeWorkspace({
           </div>
         )}
 
+        {/* With the text box there is no Tab setting, so an empty strip would look broken. */}
+        {failed && earlier.length === 0 && <p className="type-caption text-ink-muted">No earlier drafts yet.</p>}
+
         {!failed && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="type-caption text-ink-muted">
