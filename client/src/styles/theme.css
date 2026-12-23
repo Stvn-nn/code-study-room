@@ -85,8 +85,9 @@
     min-height: var(--hit); min-width: var(--hit); max-width: 100%; padding: var(--s2) var(--s5);
     border: var(--hairline) solid var(--control-line); border-radius: var(--radius-field);
     background: var(--surface); color: var(--ink); font: var(--label); text-align: center; cursor: pointer;
-    transition: background-color var(--quick) var(--ease), box-shadow var(--quick) var(--ease),
-      transform var(--quick) var(--ease);
+    /* Colors never fade. A button that becomes usable would show its new label on its old background,
+       which cannot be read. Only the lift and the press move. */
+    transition: box-shadow var(--quick) var(--ease), transform var(--quick) var(--ease);
   }
   .csr-btn-icon { flex: none; inline-size: var(--hit); padding: var(--s0); background: transparent; border-color: transparent; }
   .csr-btn-wide { inline-size: 100%; min-height: var(--s16); font: var(--section); }

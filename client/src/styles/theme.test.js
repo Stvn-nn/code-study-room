@@ -83,6 +83,13 @@ describe('shared classes', () => {
     expect(rules).toMatch(/\.csr-btn:active \{[^}]*var\(--press\)/);
     expect(rules).toMatch(/min-height: var\(--hit\)/);
   });
+  test('no button or segment fades its colors, so enabling swaps label and background together', () => {
+    const fading = [...rules.matchAll(/([^{}]*\.csr-(?:btn|segment|tab)[^{}]*)\{[^{}]*?transition(?:-property)?:([^;}]*)/g)]
+      .filter(([, , value]) => /\b(?:all|color|background(?:-color)?)\b/.test(value))
+      .map(([, selector]) => selector.trim());
+    expect(fading).toEqual([]);
+    expect(rules).toMatch(/\.csr-btn \{[^}]*transition: box-shadow[^;]*transform/);
+  });
   test('motion and forced colors are handled', () => {
     expect(rules).toContain('@media (prefers-reduced-motion: reduce)');
     expect(rules).toContain('@media (forced-colors: active)');
