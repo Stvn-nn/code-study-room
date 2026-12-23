@@ -12,8 +12,10 @@ const rosterOf = ({ received }) => received.flatMap((m) => {
   return m.result?.snapshot ? [m.result.snapshot.roster] : m.result?.roster ? [m.result.roster] : [];
 }).at(-1);
 const idOf = (someone, name) => rosterOf(someone).participants.find((p) => p.displayName === name)?.id;
+// Monaco leaves its own empty alert elements behind, so the notice is found by its text.
+const notice = (page) => page.getByRole('alert').filter({ hasText: 'The host removed you from this room' });
 const outOfRoom = async ({ page }) => {
-  await expect(page.getByRole('alert')).toContainText('The host removed you from this room');
+  await expect(notice(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'CodeStudy Room' })).toBeVisible();
   await expect(question(page)).toHaveCount(0);
 };
@@ -176,7 +178,7 @@ test('a removed person is out in every tab and after an outage, and may join aga
   await confirm(owner.page, 1).click();
   await expect(names(owner.page)).toHaveCount(1);
   ben.cable.restore();
-  await expect(ben.page.getByRole('alert')).toContainText('The host removed you from this room', { timeout: 20_000 });
+  await expect(notice(ben.page)).toBeVisible({ timeout: 20_000 });
   await expect(names(owner.page)).toHaveCount(1);
 });
 

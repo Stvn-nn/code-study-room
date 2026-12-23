@@ -206,7 +206,7 @@ export default function App({ createClient = createRoomClient, createMaterials =
         <div className="csr-header-group ml-auto">
           {!room && (
             <button
-              type="button" className="csr-btn csr-btn-quiet" aria-pressed={joining}
+              type="button" className="csr-btn csr-btn-plain" aria-pressed={joining}
               onClick={() => setJoining((now) => !now)}
             >
               <Icon name="users" /> Join with code

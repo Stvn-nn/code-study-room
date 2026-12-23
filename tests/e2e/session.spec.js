@@ -123,7 +123,10 @@ test('the timer and hints change at once for everyone and keep the question, its
 
   await openSettings(owner.page);
   await settings(owner.page).getByRole('combobox', { name: 'Timer' }).selectOption('10');
-  await settings(owner.page).getByRole('switch', { name: 'Allow hints' }).uncheck();
+  // Straight after the timer: neither change may be lost. The switch shows the server's answer.
+  const hints = settings(owner.page).getByRole('switch', { name: 'Allow hints' });
+  await hints.click();
+  await expect(hints).not.toBeChecked();
   await expect(ben.page.getByRole('timer', { name: 'Session time' })).toContainText(/(9|10):\d\d left/);
   await expect(feedback(ben.page).getByRole('button', { name: 'Show a hint' })).toHaveCount(0);
   await expect(question(ben.page)).toContainText('Question 2 of 10');
