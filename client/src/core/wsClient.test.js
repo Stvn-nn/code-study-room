@@ -1435,3 +1435,71 @@ describe('being removed by the host', () => {
     expect(listedFor('p2')).toEqual(['mine']);
   });
 });
+
+describe('quick changes to a running session', () => {
+  const answered = (revision) => ({ session: hostSession({ revision }) });
+
+  async function twoChanges() {
+    const client = await inRoom();
+    const base = client.getState().session.revision;
+    const first = client.adjust({ minutes: 10 });
+    const second = client.adjust({ hints: false });
+    return { client, base, first, second };
+  }
+
+  test('the second waits for the first answer and takes its revision', async () => {
+    const { client, base, first, second } = await twoChanges();
+    expect(socket().of('session.adjust')).toHaveLength(1);
+    socket().ack('session.adjust', answered(base + 1));
+    await expect(first).resolves.toMatchObject({ session: { revision: base + 1 } });
+    expect(socket().of('session.adjust')).toHaveLength(2);
+    expect(socket().last('session.adjust')).toMatchObject({ baseRevision: base + 1, payload: { hints: false } });
+    socket().ack('session.adjust', answered(base + 2));
+    await expect(second).resolves.toMatchObject({ session: { revision: base + 2 } });
+    expect(client.getState().session.revision).toBe(base + 2);
+  });
+
+  test('a refused one neither blocks nor rejects the next', async () => {
+    const { base, first, second } = await twoChanges();
+    socket().nack('session.adjust', 'STALE_REVISION');
+    await expect(first).rejects.toMatchObject({ code: 'STALE_REVISION' });
+    expect(socket().last('session.adjust')).toMatchObject({ baseRevision: base, payload: { hints: false } });
+    socket().ack('session.adjust', answered(base + 1));
+    await expect(second).resolves.toMatchObject({ session: { revision: base + 1 } });
+  });
+
+  test('an unanswered one gives way after the timeout', async () => {
+    const { base, first, second } = await twoChanges();
+    const lost = expect(first).rejects.toMatchObject({ code: 'INTERNAL' });
+    await wait(8000);
+    await lost;
+    expect(socket().of('session.adjust')).toHaveLength(2);
+    socket().ack('session.adjust', answered(base + 1));
+    await expect(second).resolves.toMatchObject({ session: { revision: base + 1 } });
+  });
+
+  test.each([
+    ['the room expires', 'ROOM_EXPIRED', () => socket().emit('room.closed', { reason: 'expired' })],
+    ['the host removes this person', 'REMOVED', () => socket().emit('room.closed', { reason: 'removed' })],
+    ['the client closes', 'INTERNAL', (client) => client.close()],
+  ])('both reject when %s, and the second is never sent', async (_, code, end) => {
+    const { client, first, second } = await twoChanges();
+    const rejected = Promise.all([first, second].map((each) => expect(each).rejects.toMatchObject({ code })));
+    end(client);
+    await rejected;
+    expect(FakeSocket.all.flatMap((each) => each.of('session.adjust'))).toHaveLength(1);
+  });
+
+  test('a waiting change is never sent to another room', async () => {
+    const { client, first, second } = await twoChanges();
+    const lost = expect(first).rejects.toMatchObject({ code: 'INTERNAL' });
+    const refused = expect(second).rejects.toMatchObject({ code: 'ROOM_EXPIRED' });
+    const moved = client.join({ name: 'Sam', code: 'K7M2QX' });
+    socket().ack('room.join', { snapshot: snapshot({ room: { ...snapshot().room, id: 'room-2' } }) });
+    await moved;
+    await wait(8000);
+    await lost;
+    await refused;
+    expect(socket().of('session.adjust')).toHaveLength(1);
+  });
+});

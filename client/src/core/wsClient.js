@@ -503,6 +503,7 @@ export function createRoomClient(options = {}) {
     for (const timer of runTimers.values()) clearTimeout(timer);
     runTimers.clear();
     difficulty.waiting = null;
+    refuseAdjustments(new RoomError(refusal));
     for (const waiter of [...revisionWaiters]) waiter.done(false);
     for (const [requestId, entry] of [...pending]) {
       // A room.leave still gets its own answer, unless the host got there first.
@@ -797,6 +798,40 @@ export function createRoomClient(options = {}) {
     base: true, apply: ({ session }) => applySession(session),
   });
 
+  /* ------------------------------------------------------------ adjustments */
+
+  // One at a time: each change needs the revision the one before it left behind.
+  const adjustments = [];
+  let adjusting = false;
+
+  function sendAdjustment() {
+    let next = adjustments.shift();
+    while (next && next.roomId !== state.room?.id) {
+      next.reject(new RoomError('ROOM_EXPIRED'));
+      next = adjustments.shift();
+    }
+    adjusting = Boolean(next);
+    if (!next) return;
+    // The queue moves on before the caller hears back, so a change made then is not held up.
+    const then = (answer) => (value) => {
+      sendAdjustment();
+      answer(value);
+    };
+    sessionCommand('session.adjust', next.change).then(then(next.resolve), then(next.reject));
+  }
+
+  function adjust(change) {
+    if (!state.room || !state.session) return Promise.reject(new RoomError('ROOM_NOT_FOUND', 'Join a room first.'));
+    return new Promise((resolve, reject) => {
+      adjustments.push({ roomId: state.room.id, change, resolve, reject });
+      if (!adjusting) sendAdjustment();
+    });
+  }
+
+  function refuseAdjustments(error) {
+    for (const { reject } of adjustments.splice(0)) reject(error);
+  }
+
   /* ------------------------------------------------------------------ store */
 
   return {
@@ -830,6 +865,7 @@ export function createRoomClient(options = {}) {
       generation += 1;
       clearTimeout(reconnectTimer);
       detach();
+      refuseAdjustments(offlineError());
       for (const requestId of [...pending.keys()]) settle(requestId, null, offlineError());
       for (const entry of collections.values()) clearTimeout(entry.timer);
       for (const roundId of [...runTimers.keys()]) giveUpOnRun(roundId);
@@ -888,7 +924,7 @@ export function createRoomClient(options = {}) {
     }),
 
     setDifficulty,
-    adjust: (change) => sessionCommand('session.adjust', change),
+    adjust,
 
     // One removal at a time. state.removal outlives the dialog that asked, so it can be shown again.
     removeParticipants(participantIds) {
