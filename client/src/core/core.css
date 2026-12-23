@@ -21,3 +21,75 @@
     }
   }
 }
+
+@layer components {
+  /* Workspace: views on top, output and actions below, the editor takes what is left.
+     Small screens stack and scroll the page. From 48rem the column fills the screen and never scrolls it. */
+  .csr-work { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+  .csr-work-bar {
+    display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s0) var(--s4);
+    padding-inline: var(--s4); border-bottom: var(--hairline) solid var(--line);
+  }
+  .csr-work-tools {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2);
+    margin-inline-start: auto; padding-block: var(--s2);
+  }
+  .csr-btn.csr-work-wide { display: none; }
+  /* The icon itself changes shape, so the pressed state needs no check mark beside it. */
+  .csr-work-wide[aria-pressed="true"]::before { content: none; }
+  .csr-work-strip {
+    display: flex; flex-wrap: wrap; flex: none; align-items: flex-end; gap: var(--s3) var(--s6);
+    padding: var(--s3) var(--s4); background: var(--surface-muted); border-bottom: var(--hairline) solid var(--line);
+  }
+  .csr-work-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .csr-work-notices { display: flex; flex-direction: column; flex: none; gap: var(--s2); padding: var(--s3) var(--s4) var(--s0); }
+  .csr-work-notices:empty { display: none; }
+  .csr-work-editor { position: relative; min-width: 0; height: calc(var(--s16) * 7); margin-top: var(--s2); }
+  .csr-work-host { position: absolute; inset: 0; overflow: hidden; }
+  textarea.csr-field.csr-work-plain { padding-inline: var(--s4); border: 0; border-radius: 0; resize: none; overflow: auto; }
+  textarea.csr-work-plain:focus-visible { outline-offset: calc(var(--ring) * -1); }
+  .csr-work-drawer {
+    display: flex; flex-direction: column; flex: 0 1 auto; gap: var(--s4); min-width: 0; min-height: 0;
+    max-height: calc(var(--s16) * 6); overflow: auto; padding: var(--s4); border-top: var(--hairline) solid var(--line);
+  }
+  .csr-work-drawer > * { flex: none; }
+  .csr-work-foot {
+    display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: var(--s2) var(--s4);
+    padding: var(--s3) var(--s4); border-top: var(--hairline) solid var(--line);
+  }
+  .csr-work-lead { display: flex; flex-wrap: wrap; flex: 1 1 var(--rail); align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
+  /* The whole row of the result opens the drawer: the button's target stretches over its status. */
+  .csr-work-output { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; cursor: pointer; }
+  .csr-work-output > .csr-btn { flex: none; }
+  .csr-work-output > .csr-btn::after { content: ""; position: absolute; inset: 0; }
+  /* A scaled button would pull its stretched target out from under the pointer. */
+  .csr-work-output > .csr-btn:active { transform: none; }
+  .csr-work-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .csr-work-output[data-open="true"] .csr-work-status { white-space: normal; overflow-wrap: anywhere; }
+  .csr-work-custom { flex: none; }
+  .csr-work-actions {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) var(--s3);
+    margin-inline-start: auto; min-width: 0;
+  }
+  .csr-work-actions > .csr-btn { flex: none; }
+  .csr-work-submission { min-width: 0; overflow-wrap: anywhere; }
+  .csr-work-reason { flex-basis: 100%; }
+
+  /* Examples in the question: input and output in one white box. */
+  .csr-work-example {
+    display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s3);
+    border: var(--hairline) solid var(--line); border-radius: var(--radius-field); background: var(--surface);
+  }
+  .csr-work-example > * + * { padding-top: var(--s3); border-top: var(--hairline) solid var(--line); }
+  .csr-work-example pre.csr-evidence { padding: var(--s1) var(--s0) var(--s0); border: 0; border-radius: 0; background: transparent; }
+
+  @media (min-width: 48rem) {
+    .csr-work { overflow: hidden auto; }
+    .csr-btn.csr-work-wide { display: inline-flex; }
+    .csr-work-panel { flex: 1 1 0; overflow: auto; }
+    .csr-work-editor { flex: 1 1 0; height: auto; min-height: calc(var(--s16) * 2); }
+    .csr-work-drawer { max-height: 50%; }
+    .csr-work-lead { flex-wrap: nowrap; }
+    .csr-work-custom { padding-inline-start: var(--s3); border-inline-start: var(--hairline) solid var(--line); }
+  }
+}

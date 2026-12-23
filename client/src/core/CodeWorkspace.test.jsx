@@ -29,8 +29,8 @@ beforeEach(() => {
 
 async function setup(overrides = {}, { strict = false, ready = true } = {}) {
   const handlers = {
-    onLanguageChange: vi.fn(), onClaimEditor: vi.fn(), onRequestReview: vi.fn(), onRun: vi.fn(),
-    onEdit: vi.fn(), onSubmit: vi.fn(),
+    onLanguageChange: vi.fn(), onClaimEditor: vi.fn(), onRun: vi.fn(), onEdit: vi.fn(), onSubmit: vi.fn(),
+    onExpandedChange: vi.fn(),
   };
   const buffers = { current: null, unregistered: 0 };
   const registerBufferProvider = vi.fn((fn) => {
@@ -42,8 +42,9 @@ async function setup(overrides = {}, { strict = false, ready = true } = {}) {
   });
   let props = {
     roomId: 'room-1', participantId: 'p1', session: session(), language: 'Python', connection: { status: 'live' },
-    holdsEditor: true, run: idle, submission: submissionStatus(), runnerConfigured: true, reviewRequested: false,
-    registerBufferProvider, feedback: <p>feedback slot</p>, ...handlers, ...overrides,
+    holdsEditor: true, run: idle, submission: submissionStatus(), runnerConfigured: true, expanded: false,
+    compareCount: 0, registerBufferProvider, feedback: <p>feedback slot</p>,
+    compare: <button type="button">compare slot</button>, ...handlers, ...overrides,
   };
   const element = () => (strict ? <StrictMode><CodeWorkspace {...props} /></StrictMode> : <CodeWorkspace {...props} />);
   const view = render(element());
@@ -62,6 +63,9 @@ const button = (name) => screen.getByRole('button', { name });
 const runStatus = () => screen.getByRole('status', { name: 'Run status' });
 const submissionLine = () => screen.getByRole('status', { name: 'Submission status' });
 const liveModels = () => kit.record.models.filter((m) => !m.disposed);
+const openDrafts = (user) => user.click(button('Drafts and keys'));
+const tabNamed = (name) => screen.getByRole('tab', { name });
+const drawer = () => screen.queryByRole('region', { name: 'Output and feedback' });
 
 describe('the editor', () => {
   test('shows a labeled loading state, then an editor named Code with the starter', async () => {
@@ -107,12 +111,11 @@ describe('the editor', () => {
     expect(liveModels()).toHaveLength(2);
   });
 
-  test('a new round swaps the question at once and releases the old models', async () => {
+  test('a new round swaps the draft at once and releases the old models', async () => {
     const { update } = await setup();
     await type('first answer');
     const old = model();
     update({ session: session({ revision: 2, level: 'Practice', round: second() }) });
-    expect(screen.getByRole('heading', { name: 'Sum up' })).toBeInTheDocument();
     expect(model().value).toBe(PYTHON_STARTER);
     expect(old.disposed).toBe(true);
     expect(old.listeners.size).toBe(0);
@@ -160,6 +163,7 @@ describe('the editor', () => {
 
   test('Tab can be made to move focus, and the choice is explained', async () => {
     const { user } = await setup();
+    await openDrafts(user);
     expect(screen.getByText(/Tab indents your code/)).toBeInTheDocument();
     const toggle = button('Tab key moves focus');
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -237,6 +241,7 @@ describe('earlier drafts', () => {
 
   test('lists changed drafts only, and copies straight into an untouched starter', async () => {
     const { user } = await withEarlier();
+    await openDrafts(user);
     const list = screen.getByRole('combobox', { name: 'Earlier drafts' });
     expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Loops · Foundation · Python']);
     await user.click(button('Copy into editor'));
@@ -247,6 +252,7 @@ describe('earlier drafts', () => {
   test('asks before replacing code the learner wrote', async () => {
     const { user } = await withEarlier();
     await type('my newer work');
+    await openDrafts(user);
     await user.click(button('Copy into editor'));
     expect(model().value).toBe('my newer work');
     expect(button('Keep my code')).toHaveFocus();
@@ -259,9 +265,26 @@ describe('earlier drafts', () => {
   });
 
   test('there is no list when nothing was changed', async () => {
-    const { update } = await setup();
+    const { user, update } = await setup();
     update({ session: session({ revision: 2, round: second() }) });
+    await openDrafts(user);
     expect(screen.queryByRole('combobox', { name: 'Earlier drafts' })).not.toBeInTheDocument();
+    expect(button('Drafts and keys').textContent).toBe('Drafts and keys');
+  });
+
+  test('their number is shown on the button without changing its name', async () => {
+    const { user } = await withEarlier();
+    const opener = button('Drafts and keys');
+    expect(opener.textContent).toBe('Drafts and keys · 1');
+    expect(opener).toHaveAccessibleName('Drafts and keys');
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Earlier drafts' })).not.toBeInTheDocument();
+    await openDrafts(user);
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+    screen.getByRole('combobox', { name: 'Earlier drafts' }).focus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('combobox', { name: 'Earlier drafts' })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });
 
@@ -400,57 +423,184 @@ describe('running', () => {
   });
 });
 
-describe('the question', () => {
-  test('keeps whitespace and code fences, and renders everything as text', async () => {
-    const prompt = 'Fix this:\n\n```python\nfor i in range(n):\n    print(i)\n```\n<img src=x onerror=alert(1)>';
-    await setup({ session: session({ round: round({ exercise: exercise({ prompt, provenance: 'generated', checks: 'none' }) }) }) });
-    const region = screen.getByRole('region', { name: 'Question' });
-    expect(within(region).getByRole('heading', { name: 'Count up', level: 1 })).toBeInTheDocument();
-    expect([...region.querySelectorAll('pre code')].some((c) => c.textContent === '```python\nfor i in range(n):\n    print(i)\n```')).toBe(true);
-    expect(within(region).getByText('<img src=x onerror=alert(1)>')).toHaveClass('whitespace-pre-wrap');
-    expect(region.querySelector('img')).toBeNull();
-    expect(region).toHaveTextContent('AI-generated variation · No automatic checks');
-    expect(region).toHaveTextContent('Use a loop');
-    expect(within(region).getByRole('heading', { name: 'Example 1' })).toBeInTheDocument();
-  });
-
-  test('shows a language adaptation note for the chosen language', async () => {
-    const languages = { ...exercise().languages, C: { status: 'adapted', note: 'Use an array instead of a list.' } };
-    await setup({ language: 'C', session: session({ round: round({ exercise: exercise({ languages }) }) }) });
-    expect(screen.getByText('C: Use an array instead of a list.')).toBeInTheDocument();
-  });
-
-  test('the review request is a toggle', async () => {
-    const { user, onRequestReview, update } = await setup();
-    await user.click(button('Review this concept again'));
-    expect(onRequestReview).toHaveBeenLastCalledWith(true);
-    update({ reviewRequested: true });
-    expect(button('Review this concept again')).toHaveAttribute('aria-pressed', 'true');
-    await user.click(button('Review this concept again'));
-    expect(onRequestReview).toHaveBeenLastCalledWith(false);
-  });
-
+describe('task kinds', () => {
   test('a tracing task takes a plain-text answer and needs no sandbox', async () => {
     const task = { kind: 'trace', instructions: 'What does this print?', snippet: { language: 'Python', source: 'print(2)' }, input: '7' };
     const { user, onRun } = await setup({ runnerConfigured: false, session: session({ round: round({ task }) }) });
+    expect(tabNamed('answer.txt')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Custom input' })).not.toBeInTheDocument();
+    expect(screen.getByText('Plain text. Write what the program prints.')).toBeInTheDocument();
     expect(model()).toMatchObject({ language: 'plaintext', value: '' });
-    expect(screen.getByRole('heading', { name: 'Code to read (Python)' })).toBeInTheDocument();
-    expect(screen.getByText('What does this print?')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Input for this task' })).toBeInTheDocument();
     await type('2');
     await user.click(button('Run'));
     expect(onRun).toHaveBeenCalledWith({ language: TRACE_LANGUAGE, source: '2' });
   });
 
-  test('a debugging task preloads the Python code, and shows it for other languages', async () => {
+  test('a debugging task preloads the Python code, and other languages keep their starter', async () => {
     const task = { kind: 'debug', instructions: 'Repair the loop.', snippet: { language: 'Python', source: 'print(broken)' }, input: null };
     const { update } = await setup({ session: session({ round: round({ task }) }) });
     expect(model().value).toBe('print(broken)');
     update({ language: 'Java' });
     expect(model().value).toContain('public class Main');
-    expect(screen.getByRole('heading', { name: 'Code to fix (Python)' })).toBeInTheDocument();
+  });
+});
+
+describe('workspace views', () => {
+  test.each([
+    ['Python', 'main.py'], ['JavaScript', 'main.js'], ['Java', 'Main.java'], ['C++', 'main.cpp'], ['C', 'main.c'], ['C#', 'Program.cs'],
+  ])('names the file tab after %s', async (language, file) => {
+    await setup({ language });
+    const list = screen.getByRole('tablist', { name: 'Workspace views' });
+    expect(within(list).getAllByRole('tab').map((t) => t.textContent.trim())).toEqual([file, 'Compare']);
+    expect(tabNamed(file)).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: file })).toBeVisible();
+  });
+
+  test('the compare tab counts classmates, and both panels stay mounted', async () => {
+    const { user, update } = await setup({ compareCount: 2 });
+    expect(screen.queryByRole('button', { name: 'compare slot' })).not.toBeInTheDocument();
+    expect(screen.getByText('compare slot')).toBeInTheDocument();
+    await user.click(tabNamed('Compare (2)'));
+    expect(screen.getByRole('tabpanel', { name: 'Compare (2)' })).toBeVisible();
+    expect(button('compare slot')).toBeInTheDocument();
+    expect(screen.getByTestId('editor-host')).not.toBeVisible();
+    update({ compareCount: 0 });
+    expect(tabNamed('Compare')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the tabs follow the keyboard pattern', async () => {
+    const { user } = await setup();
+    const code = tabNamed('main.py');
+    const compare = tabNamed('Compare');
+    expect(code).toHaveAttribute('tabindex', '0');
+    expect(compare).toHaveAttribute('tabindex', '-1');
+    code.focus();
+    for (const [key, chosen] of [
+      ['{ArrowRight}', compare], ['{ArrowRight}', code], ['{ArrowLeft}', compare], ['{Home}', code], ['{End}', compare],
+    ]) {
+      await user.keyboard(key);
+      expect(chosen).toHaveFocus();
+      expect(chosen).toHaveAttribute('aria-selected', 'true');
+      expect(chosen).toHaveAttribute('tabindex', '0');
+      expect(document.getElementById(chosen.getAttribute('aria-controls'))).toBeVisible();
+    }
+    await user.tab();
+    expect(compare).not.toHaveFocus();
+  });
+
+  test('a new question returns to the file tab and closes what was open, without losing focus', async () => {
+    const { user, update } = await setup();
+    await user.click(tabNamed('Compare'));
+    await user.click(button('compare slot'));
+    update({ session: session({ revision: 2, round: second() }) });
+    expect(tabNamed('main.py')).toHaveAttribute('aria-selected', 'true');
+    expect(tabNamed('main.py')).toHaveFocus();
+    await user.click(button('Custom input'));
+    screen.getByRole('textbox', { name: 'Input for your program' }).focus();
+    update({ session: session({ revision: 3, round: round({ id: 'round-3', number: 3 }) }) });
+    expect(drawer()).not.toBeInTheDocument();
+    expect(button('Output')).toHaveFocus();
+  });
+
+  test('switching tabs, opening the drawer and widening never recreate the editor or its model', async () => {
+    const { user, update, onExpandedChange } = await setup();
+    await type('work in progress');
+    const first = editor();
+    const kept = model();
+    const host = screen.getByTestId('editor-host');
+    await user.click(tabNamed('Compare'));
+    await user.click(tabNamed('main.py'));
+    await user.click(button('Output'));
+    await user.click(button('Custom input'));
+    await openDrafts(user);
+    await user.click(button('Wide editor'));
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+    update({ expanded: true });
+    expect(button('Wide editor')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('Wide editor'));
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    update({ expanded: false });
+    expect(button('Wide editor')).toHaveAttribute('aria-pressed', 'false');
+    expect(kit.record.editors).toHaveLength(1);
+    expect(editor()).toBe(first);
+    expect(editor().disposed).toBe(false);
+    expect(model()).toBe(kept);
+    expect(kept).toMatchObject({ value: 'work in progress', disposed: false });
+    expect(kit.record.models).toHaveLength(1);
+    expect(screen.getByTestId('editor-host')).toBe(host);
+  });
+});
+
+describe('output and feedback', () => {
+  test('nothing is open until asked for, and Output opens and closes it', async () => {
+    const { user } = await setup();
+    expect(drawer()).not.toBeInTheDocument();
+    expect(screen.getByText('feedback slot')).not.toBeVisible();
+    await user.click(button('Output'));
+    expect(button('Output')).toHaveAttribute('aria-expanded', 'true');
+    expect(within(drawer()).getByText('feedback slot')).toBeVisible();
+    expect(within(drawer()).queryByRole('textbox', { name: 'Input for your program' })).not.toBeInTheDocument();
+    await user.click(button('Output'));
+    expect(drawer()).not.toBeInTheDocument();
+    expect(button('Output')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('running opens it, the message is not repeated inside, and Escape returns to Output', async () => {
+    const { user, update } = await setup();
+    await user.click(button('Run'));
+    expect(drawer()).toBeInTheDocument();
+    update({ run: { status: 'done', result: differentRun(), stale: false } });
+    expect(drawer()).not.toHaveTextContent('One case produced a different result.');
+    await user.click(button('Custom input'));
+    screen.getByRole('textbox', { name: 'Input for your program' }).focus();
+    await user.keyboard('{Escape}');
+    expect(drawer()).not.toBeInTheDocument();
+    expect(button('Output')).toHaveFocus();
+  });
+
+  test('Custom input toggles its block, opening the drawer when needed', async () => {
+    const { user } = await setup();
+    await user.click(button('Custom input'));
+    expect(within(drawer()).getByRole('textbox', { name: 'Input for your program' })).toBeInTheDocument();
+    await user.click(button('Custom input'));
+    expect(drawer()).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Input for your program' })).not.toBeInTheDocument();
+    await user.click(button('Custom input'));
+    await user.click(button('Output'));
+    // Closed with the drawer, so the next press shows it again instead of hiding it.
+    expect(button('Custom input')).toHaveAttribute('aria-expanded', 'false');
+    await user.click(button('Custom input'));
+    expect(within(drawer()).getByRole('textbox', { name: 'Input for your program' })).toBeInTheDocument();
+  });
+
+  test('the check mark is only for a passing run of the current code', async () => {
+    const { update } = await setup();
+    const mark = () => button('Output').getAttribute('data-outcome');
+    const show = (run) => update({ run });
+    expect(mark()).toBe('idle');
+    show({ status: 'done', result: passedRun(), stale: false });
+    expect(mark()).toBe('passed');
+    expect(button('Output').querySelector('svg')).toHaveClass('text-success');
+    show({ status: 'done', result: passedRun(), stale: true });
+    expect(mark()).toBe('idle');
+    show({ status: 'running', result: passedRun(), stale: false });
+    expect(mark()).toBe('idle');
+    for (const status of ['different', 'compile_error', 'runtime_error', 'timeout', 'output_limit', 'provider_error']) {
+      show({ status: 'done', result: differentRun({ status }), stale: false });
+      expect(mark()).toBe('attention');
+    }
+    show({ status: 'done', result: passedRun({ status: 'completed', kind: 'custom' }), stale: false });
+    expect(mark()).toBe('idle');
+    expect(button('Output').querySelector('svg')).not.toHaveClass('text-success');
+  });
+
+  test('the reason Run is blocked stays visible and described', async () => {
+    const { user } = await setup({ runnerConfigured: false });
+    expect(screen.getByText(/Running code is not set up/)).toBeVisible();
+    await user.click(button('Custom input'));
+    expect(button('Run with this input')).toBeDisabled();
+    expect(button('Run with this input')).toHaveAccessibleDescription(/Running code is not set up/);
   });
 });
 
