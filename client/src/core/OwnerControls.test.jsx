@@ -153,3 +153,11 @@ test('everything waits for a live connection', () => {
   for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
   expect(screen.getByText('Controls return when the connection is back.')).toBeInTheDocument();
 });
+
+test('leaves blue for the chosen level until a collection is being confirmed', async () => {
+  const { user } = setup();
+  expect(button('Submit for everyone')).toHaveClass('csr-btn-secondary');
+  expect(screen.getByRole('region', { name: 'Host controls' }).querySelector('.csr-btn-primary')).toBeNull();
+  await user.click(button('Submit for everyone'));
+  expect(button('Collect now')).toHaveClass('csr-btn-primary');
+});

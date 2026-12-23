@@ -57,7 +57,7 @@ function ClassSubmission({ session, submission, live, busy, onForceSubmit }) {
       ) : (
         <div>
           <button
-            ref={startRef} type="button" className="csr-btn csr-btn-primary"
+            ref={startRef} type="button" className="csr-btn csr-btn-secondary"
             disabled={!live || collecting} aria-busy={collecting || busy === 'collect'}
             onClick={() => { nextFocus.current = 'cancel'; setAsking(roundId); }}
           >
