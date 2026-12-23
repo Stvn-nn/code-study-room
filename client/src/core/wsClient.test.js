@@ -30,6 +30,7 @@ class FakeSocket {
   close() { this.closed = true; this.readyState = 3; }
   open() { this.readyState = 1; this.onopen?.(); }
   drop() { this.readyState = 3; this.onclose?.(); }
+  closeWith(code) { this.readyState = 3; this.onclose?.({ code }); }
   receive(message) { this.onmessage?.({ data: typeof message === 'string' ? message : JSON.stringify(message) }); }
   of(type) { return this.sent.filter((m) => m.type === type); }
   last(type) { return this.of(type).at(-1); }
@@ -288,6 +289,8 @@ describe('commands', () => {
       [() => client.configure({ mode: 'Practice', activity: 'Implementation', source: 'Mixed', count: 5, minutes: 0, shuffle: false, hints: true }), 'session.configure', expect.objectContaining({ count: 5 })],
       [() => client.publishSet('pack-1'), 'session.publishSet', { packId: 'pack-1', reviewed: true }],
       [() => client.removeSet('set-1'), 'session.removeSet', { setId: 'set-1' }],
+      [() => client.adjust({ minutes: 10 }), 'session.adjust', { minutes: 10 }],
+      [() => client.adjust({ hints: false }), 'session.adjust', { hints: false }],
     ]) {
       const revision = client.getState().session.revision;
       const done = call();
@@ -1193,5 +1196,242 @@ describe('leaving and room end', () => {
     listener.mockClear();
     socket().emit('presence.roster', roster({ revision: 21 }));
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('removing participants, for the host', () => {
+  const without = (revision, ...ids) => {
+    const full = roster();
+    const participants = full.participants.filter((p) => !ids.includes(p.id));
+    return { revision, participants, activeCount: participants.filter((p) => p.connection === 'active').length };
+  };
+  const answer = (extra = {}) => ({ removed: ['p2'], unavailable: [], roster: without(4, 'p2'), ...extra });
+
+  test('the request is in the store while it waits, and its roster is applied', async () => {
+    const client = await inRoom();
+    const ids = ['p2', 'p3'];
+    const done = client.removeParticipants(ids);
+    expect(socket().last('room.removeParticipants')).toMatchObject({ roomId: 'room-1', payload: { participantIds: ids } });
+    expect(client.getState().removal).toEqual({ participantIds: ids });
+    const result = answer({ removed: ids, roster: without(4, ...ids) });
+    socket().ack('room.removeParticipants', result);
+    await expect(done).resolves.toEqual(result);
+    expect(client.getState().removal).toBeNull();
+    expect(client.getState().roster).toEqual(result.roster);
+  });
+
+  test('only one removal is in flight', async () => {
+    const client = await inRoom();
+    const first = client.removeParticipants(['p2']);
+    await expect(client.removeParticipants(['p3'])).rejects.toMatchObject({ code: 'RATE_LIMITED', retryable: true });
+    expect(socket().of('room.removeParticipants')).toHaveLength(1);
+    expect(client.getState().removal).toEqual({ participantIds: ['p2'] });
+    socket().ack('room.removeParticipants', answer());
+    await first;
+    client.removeParticipants(['p3']).catch(() => {});
+    expect(socket().of('room.removeParticipants')).toHaveLength(2);
+  });
+
+  test('an answer with an older roster does not bring anyone back', async () => {
+    const client = await inRoom();
+    const done = client.removeParticipants(['p2']);
+    socket().emit('presence.roster', without(9, 'p2', 'p3'));
+    socket().ack('room.removeParticipants', answer());
+    await done;
+    expect(client.getState().roster.revision).toBe(9);
+    expect(client.getState().removal).toBeNull();
+  });
+
+  test('a refusal clears the pending request', async () => {
+    const client = await inRoom();
+    const done = client.removeParticipants(['p2']);
+    socket().nack('room.removeParticipants', 'FORBIDDEN_ROLE');
+    await expect(done).rejects.toMatchObject({ code: 'FORBIDDEN_ROLE' });
+    expect(client.getState()).toMatchObject({ removal: null, roster: roster() });
+  });
+
+  test('without an answer it gives up, and the roster says who is still there', async () => {
+    const client = await inRoom();
+    const done = client.removeParticipants(['p2']);
+    const rejected = expect(done).rejects.toMatchObject({ code: 'INTERNAL', retryable: true });
+    await wait(8000);
+    await rejected;
+    expect(client.getState()).toMatchObject({ removal: null, roster: roster() });
+  });
+
+  test('after a dropped connection it is sent again with the same requestId', async () => {
+    const client = await inRoom();
+    const done = client.removeParticipants(['p2']);
+    const first = socket().last('room.removeParticipants');
+    socket().drop();
+    expect(client.getState().removal).not.toBeNull();
+    await wait(500);
+    socket().open();
+    socket().ack('room.resume', { snapshot: snapshot({ roster: without(7, 'p2') }) });
+    expect(socket().last('room.removeParticipants')).toEqual(first);
+    socket().ack('room.removeParticipants', answer());
+    await done;
+    expect(client.getState().roster.revision).toBe(7);
+  });
+});
+
+describe('being removed by the host', () => {
+  const guest = { participantId: 'p2', name: 'Sam', isOwner: false, holdsEditor: true, reviewRequested: false };
+  const rejoinedAs = { ...guest, participantId: 'p9' };
+  const draftId = { roomId: 'room-1', participantId: 'p2', roundId: 'round-1', exerciseId: 'e', language: 'Python' };
+  const archiveHere = () => createDraftArchive({ storage: localStorage });
+  const listedFor = (participantId) => archiveHere().list({ roomId: 'room-1', participantId }).map((d) => d.source);
+
+  async function guestInRoom(options) {
+    const client = await inRoom({ self: guest }, options);
+    archiveHere().save(draftId, { source: 'mine', starter: '', title: 't', level: 'Foundation', unitTitle: 'Loops' });
+    return client;
+  }
+  const expectRemoved = async (client) => {
+    expect(client.getState()).toMatchObject({
+      room: null, self: null, session: null, roster: null, removal: null, restoring: false,
+      notice: { code: 'REMOVED', message: expect.stringContaining('The host removed you') },
+    });
+    expect(localStorage.getItem(ROOM_KEY)).toBeNull();
+    expect(archiveHere().read(draftId).source).toBe('mine');
+    // A connection of its own for the lobby, which asks for nothing.
+    await flush();
+    socket().open();
+    expect(client.getState().connection.status).toBe('live');
+    expect(socket().sent).toEqual([]);
+    expect(client.getState().notice.code).toBe('REMOVED');
+  };
+  async function joinAgain(client, overrides = {}) {
+    const done = client.join({ name: 'Sam', code: 'K7M2QX' });
+    socket().ack('room.join', { snapshot: snapshot({ self: rejoinedAs, ...overrides }) });
+    await done;
+  }
+
+  test('the event forgets the room, keeps the drafts and rejects what was waiting', async () => {
+    const client = await guestInRoom();
+    const waiting = client.submit({ language: 'Python', source: 'print(1)' });
+    const rejected = expect(waiting).rejects.toMatchObject({ code: 'REMOVED' });
+    const old = socket();
+    old.emit('room.closed', { reason: 'removed' });
+    expect(old.closed).toBe(true);
+    await rejected;
+    await expectRemoved(client);
+    expect(FakeSocket.all).toHaveLength(2);
+    old.closeWith(4001); // the close that follows changes nothing
+    await wait(1000);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  test('the close code is enough when the event never arrived', async () => {
+    const client = await guestInRoom();
+    socket().closeWith(4001);
+    await expectRemoved(client);
+  });
+
+  test.each(['dropped connection', 'page load'])('a resume refused after a %s does the same', async (when) => {
+    let client;
+    if (when === 'page load') {
+      archiveHere().save(draftId, { source: 'mine', starter: '', title: 't', level: 'Foundation', unitTitle: 'Loops' });
+      localStorage.setItem(ROOM_KEY, JSON.stringify({ roomId: 'room-1' }));
+      client = await lobby();
+    } else {
+      client = await guestInRoom();
+      socket().drop();
+      await wait(500);
+      socket().open();
+    }
+    const refused = socket();
+    refused.nack('room.resume', 'REMOVED');
+    await flush();
+    expect(refused.closed).toBe(true);
+    await expectRemoved(client);
+  });
+
+  test('a command refused with REMOVED does the same', async () => {
+    const client = await guestInRoom();
+    const done = client.requestReview(true);
+    socket().nack('review.request', 'REMOVED');
+    await expect(done).rejects.toMatchObject({ code: 'REMOVED' });
+    await expectRemoved(client);
+  });
+
+  test('the room is never resumed by itself, even if another tab remembers it again', async () => {
+    const client = await guestInRoom();
+    socket().emit('room.closed', { reason: 'removed' });
+    await flush();
+    socket().open();
+    localStorage.setItem(ROOM_KEY, JSON.stringify({ roomId: 'room-1' }));
+    socket().drop();
+    await wait(500);
+    socket().open();
+    expect(socket().sent).toEqual([]);
+    expect(client.getState()).toMatchObject({ room: null, connection: { status: 'live' } });
+  });
+
+  test('a removal while leaving keeps the drafts and the message', async () => {
+    const client = await guestInRoom();
+    const done = client.leave();
+    socket().emit('room.closed', { reason: 'removed' });
+    await done;
+    await expectRemoved(client);
+  });
+
+  test('a program running in the browser is ended without a report', async () => {
+    const browserRunner = {
+      prepare: vi.fn(async () => {}), close: vi.fn(),
+      execute: vi.fn((job) => new Promise(() => { browserRunner.signal = job.signal; })),
+    };
+    const client = await guestInRoom({ browserRunner });
+    client.setBrowserLanguages(['Python']);
+    const running = client.run({ language: 'Python', source: 'print(1)' });
+    await flush();
+    const { runId } = socket().last('execution.run').payload;
+    socket().ack('execution.run', { runId, status: 'queued', inputs: ['1'] });
+    await running;
+    await flush();
+    const old = socket();
+    old.emit('room.closed', { reason: 'removed' });
+    expect(browserRunner.signal.aborted).toBe(true);
+    expect(old.of('execution.report')).toEqual([]);
+    expect(client.getState().runs).toEqual({});
+  });
+
+  test('joining the same room again moves the drafts to the new membership', async () => {
+    const client = await guestInRoom();
+    socket().emit('room.closed', { reason: 'removed' });
+    await flush();
+    socket().open();
+    await joinAgain(client);
+    expect(client.getState()).toMatchObject({ self: rejoinedAs, notice: null });
+    expect(listedFor('p9')).toEqual(['mine']);
+    expect(listedFor('p2')).toEqual([]);
+    // The new membership is resumed like any other.
+    socket().drop();
+    await wait(500);
+    socket().open();
+    expect(socket().last('room.resume')).toMatchObject({ roomId: 'room-1' });
+  });
+
+  test('a reload forgets which drafts were whose', async () => {
+    const client = await guestInRoom();
+    socket().emit('room.closed', { reason: 'removed' });
+    client.close();
+    const reloaded = await lobby();
+    await joinAgain(reloaded);
+    expect(listedFor('p9')).toEqual([]);
+    expect(listedFor('p2')).toEqual(['mine']);
+  });
+
+  test('joining another room in between ends that memory', async () => {
+    const client = await guestInRoom();
+    socket().emit('room.closed', { reason: 'removed' });
+    await flush();
+    socket().open();
+    const other = snapshot({ self: rejoinedAs });
+    await joinAgain(client, { room: { ...other.room, id: 'room-2' } });
+    socket().emit('room.closed', { reason: 'expired' });
+    await joinAgain(client);
+    expect(listedFor('p9')).toEqual([]);
+    expect(listedFor('p2')).toEqual(['mine']);
   });
 });

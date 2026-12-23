@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { TIMINGS } from '@codestudy/shared';
 import { createDraftArchive, DRAFT_UNREADABLE, STORAGE_FULL } from './draftArchive.js';
 
@@ -66,6 +66,39 @@ test('the latest draft for a round is the one last shown, even when untouched', 
 test('a read-only tab never writes', () => {
   expect(archive.open(id(), meta, { readOnly: true }).source).toBe(meta.starter);
   expect(localStorage.length).toBe(0);
+});
+
+test('drafts move to a new membership as earlier drafts, without taking over the editor', () => {
+  archive.save(id(), { ...meta, source: 'written before' });
+  archive.open(id({ roundId: 'round-2' }), meta);
+  archive.save(id({ participantId: 'p2' }), { ...meta, source: 'someone else' });
+  archive.save(id({ roomId: 'room-2' }), { ...meta, source: 'another room' });
+  archive.moveDrafts('room-1', 'p1', 'p9');
+  const next = { roomId: 'room-1', participantId: 'p9' };
+  expect(archive.list(next).map((d) => d.source)).toEqual(['written before']);
+  expect(archive.list(who)).toEqual([]);
+  // The new membership starts from the starter, on the same question too.
+  expect(archive.read(id({ participantId: 'p9' }))).toBeNull();
+  expect(archive.latestForRound({ ...next, roundId: 'round-1' })).toBeNull();
+  expect(archive.read(id({ participantId: 'p2' })).source).toBe('someone else');
+  expect(archive.read(id({ roomId: 'room-2' })).source).toBe('another room');
+
+  // Moving twice keeps every draft, and leaving the room still clears them all.
+  archive.save(id({ participantId: 'p9' }), { ...meta, source: 'second visit' });
+  archive.moveDrafts('room-1', 'p9', 'p12');
+  expect(archive.list({ roomId: 'room-1', participantId: 'p12' }).map((d) => d.source)).toEqual(['second visit', 'written before']);
+  archive.clearRoom('room-1');
+  expect(archive.list({ roomId: 'room-1', participantId: 'p12' })).toEqual([]);
+});
+
+test('a move without space keeps the draft available in this tab', () => {
+  archive.save(id(), { ...meta, source: 'kept' });
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  archive.moveDrafts('room-1', 'p1', 'p9');
+  expect(archive.list({ roomId: 'room-1', participantId: 'p9' }).map((d) => d.source)).toEqual(['kept']);
+  full.mockRestore();
 });
 
 test('clearing one room leaves other rooms alone', () => {
