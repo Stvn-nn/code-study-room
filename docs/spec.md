@@ -1,6 +1,6 @@
 # CodeStudy Room specification and evidence
 
-The layout in [ARCHITECTURE.md](../ARCHITECTURE.md) is unchanged. This page lists what was added to it, the decisions behind the product, and the evidence for each requirement. Message and component details are in [contracts.md](contracts.md).
+The layout is in [ARCHITECTURE.md](../ARCHITECTURE.md). This page lists what was added to the first version of it, the decisions behind the product, and the evidence for each requirement. Message and component details are in [contracts.md](contracts.md).
 
 ## Additions to the architecture
 
