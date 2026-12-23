@@ -74,16 +74,16 @@ The four commits below were exported to an empty folder, installed with `npm ci`
 
 | Branch | Commit |
 | --- | --- |
-| `csr/room-foundation` | `1be3a21b6633f44c2bdc97d737748a737bacf865` |
-| `csr/room-backend` | `f6b2a19d93dcd26f394ae0a59380c0244036dc85` |
-| `csr/room-core` | `fa25ea81640231672ee8a0fceb1b757b02daa8d7` |
-| `csr/room-features` | `9921c58c567bb9481d1934d30ae0c0018861e68e` |
+| `csr/room-foundation` | `6df33d6349112ba0d39a129c4f011698152eeace` |
+| `csr/room-backend` | `215672064674b2414a0cfcfd944bf3ce7eed08ce` |
+| `csr/room-core` | `ef7fa96c817590fc471d5785e5bc158a1e1d5bae` |
+| `csr/room-features` | `bba681fe7f158bd5ef7e06fd5a2a5a3f7fb6bd37` |
 
-The three specialist branches start at `6b2aa52a425494572f001b7fc6c433c7e5b28b14`. Screenshots at 390, 768 and 1440px and at 200% zoom were compared with the mockups by eye. Firefox, Safari, real phones and screen readers were not tried with this design.
+The three specialist branches start at `6a3b9c4deff039f610ac3014b76e7de5021dfcf3`. Screenshots at 390, 768 and 1440px and at 200% zoom were compared with the mockups by eye. Firefox, Safari, real phones and screen readers were not tried with this design.
 
 ### Browser runs, 22 December 2026
 
-Commit `881fcf6b758ff5a65e8371b3bdb25eb56c707a9f` on `csr/browser-run` was exported to an empty folder, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed: 1,048 tests in 45 files with none skipped, 28 browser tests, and all other stages.
+Commit `c11f0870a68794489a506474d5abf6d78a6e0965` on `csr/browser-run` was exported to an empty folder, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed: 1,048 tests in 45 files with none skipped, 28 browser tests, and all other stages.
 
 Checked once more, outside the suite:
 
@@ -106,11 +106,11 @@ The committed trees of all four branches were exported to an empty folder outsid
 
 | Branch | Commit |
 | --- | --- |
-| `csr/core` | `4b8c09e88c6ee113422a8aed6569bf964fcd23ff` |
-| `csr/backend` | `f3f13327a530260b26bd9ff21cdb7af4b70f33a9` |
-| `csr/features` | `ff30900620d1c7fdf870a13eaa9be3648daef24e` |
+| `csr/core` | `02aa092b6399b7146f576f3cf57b366e3eb4a799` |
+| `csr/backend` | `e5c4a1da650c399edb889753288747ce43e938e2` |
+| `csr/features` | `c182c1f0a34f5a5ca8c374619d4790b159392e91` |
 
-All branches start at `7f893b6430ae67d3409fe3d4cf0508af4e35bbfa`. The screenshots from the browser suite were also reviewed by eye at 390, 768 and 1440px and at 200% zoom.
+All branches start at `8285c154ae839cd9ca4c7615d017ace15b2482e0`. The screenshots from the browser suite were also reviewed by eye at 390, 768 and 1440px and at 200% zoom.
 
 **What the fake sandbox proves.** `tests/fakes/judge0.mjs` really runs Python and JavaScript. For Java, C, C++ and C# it returns prepared answers, so it proves how results are handled, not that those languages run. The starter programs for Java, C and C++ were compiled and run separately for every input shape in use. The C# starters have not been compiled.
 
