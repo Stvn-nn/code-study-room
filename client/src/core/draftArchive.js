@@ -170,6 +170,28 @@ export function createDraftArchive({ storage = browserStorage(), now = () => Dat
         });
     },
 
+    /**
+     * Hand the drafts of an earlier membership to a new one. Each keeps the question it was written
+     * for, marked with the earlier membership, so it is listed as an earlier draft and never takes the
+     * place of the starter the new membership begins with. Untouched starters are dropped.
+     */
+    moveDrafts(roomId, from, to) {
+      for (const key of allKeys()) {
+        const parts = partsOf(key);
+        if (parts.roomId !== roomId || parts.participantId !== from) continue;
+        const { record } = load(key);
+        if (!record) continue; // an unreadable entry stays where it is
+        if (record.untouched) {
+          remove(key);
+          continue;
+        }
+        const roundId = parts.roundId.includes('#') ? parts.roundId : `${parts.roundId}#${from}`;
+        // Without room for the copy, this tab holds it and the stored original stays.
+        if (write(keyOf({ ...parts, participantId: to, roundId }), record).ok) remove(key);
+        else memory.delete(key);
+      }
+    },
+
     clearRoom(roomId) {
       const own = `${encodeURIComponent(roomId)}:`;
       for (const key of allKeys()) if (key.startsWith(DRAFT + own)) remove(key);

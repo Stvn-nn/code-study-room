@@ -1,6 +1,6 @@
 // The one WebSocket in the app, and the client store built on it. Behavior: docs/contracts.md.
 import {
-  BROWSER_LIMITS, clientMessage, FEEDBACK_LEVELS, LIMITS, parseServerMessage, RESULTS, RoomError, TIMINGS,
+  BROWSER_LIMITS, clientMessage, CLOSE_CODES, FEEDBACK_LEVELS, LIMITS, parseServerMessage, RESULTS, RoomError, TIMINGS,
 } from '@codestudy/shared';
 import { createBrowserRunner } from './browserRunner.js';
 import { browserStorage, createDraftArchive } from './draftArchive.js';
@@ -24,7 +24,7 @@ function defaultUrl() {
 
 const noRoom = () => ({
   room: null, self: null, session: null, roster: null, submission: null, submittedRounds: [],
-  runs: {}, feedback: {}, peers: {}, pendingLevel: null,
+  runs: {}, feedback: {}, peers: {}, pendingLevel: null, removal: null,
 });
 const idleRun = Object.freeze({ status: 'idle', result: null, stale: false });
 const emptyStatus = (roundId) => ({ roundId, mine: null, collection: null, participants: [] });
@@ -86,6 +86,10 @@ export function createRoomClient(options = {}) {
   const browserLanguages = new Set();
   const jobs = new Set(); // runs this browser still has to load, run or report
   const difficulty = { busy: false, waiting: null, callers: [] };
+  // Removal by a host. Both live only as long as this page: a removed room is never resumed by
+  // itself, and only a page that was there can tell which drafts were written by which membership.
+  const removedRooms = new Set();
+  let formerMembership = null; // { roomId, participantId }
   let provider = null;
   let leaving = false;
 
@@ -119,6 +123,12 @@ export function createRoomClient(options = {}) {
     } catch {
       // Without storage a reload cannot resume, which the draft messages already explain.
     }
+  }
+
+  // The room to go back to after a reload or a dropped connection.
+  function rememberedRoomId() {
+    const roomId = remembered()?.roomId;
+    return removedRooms.has(roomId) ? undefined : roomId;
   }
 
   function unremember(roomId) {
@@ -261,13 +271,18 @@ export function createRoomClient(options = {}) {
     connectTimer = setTimeout(lost, timings.ackTimeoutMs);
     ws.onopen = () => { if (ws === socket) opened(); };
     ws.onmessage = (event) => { if (ws === socket) receive(event.data); };
-    ws.onclose = () => { if (ws === socket) lost(); };
+    ws.onclose = (closing) => {
+      if (ws !== socket) return;
+      // The close code alone says enough, should the event before it never arrive.
+      if (closing?.code === CLOSE_CODES.removed && removedFrom(currentRoomId())) return;
+      lost();
+    };
     ws.onerror = () => {}; // A close event always follows.
   }
 
   function opened() {
     clearTimeout(connectTimer);
-    const roomId = state.room?.id ?? remembered()?.roomId;
+    const roomId = state.room?.id ?? rememberedRoomId();
     if (!roomId) {
       goLive();
       return;
@@ -345,6 +360,7 @@ export function createRoomClient(options = {}) {
       if (!entry) return;
       settle(message.requestId, null, new RoomError(code, text));
       if (code === 'EDITOR_ELSEWHERE' && state.self) set({ self: { ...state.self, holdsEditor: false } });
+      if (code === 'REMOVED') removedFrom(entry.message.roomId);
       if (code === 'ROOM_EXPIRED' && entry.type !== 'room.resume' && state.room) {
         forgetRoom({ notice: { code, message: 'This room has ended.' } });
       }
@@ -435,6 +451,7 @@ export function createRoomClient(options = {}) {
       ? state.session : snapshot.session;
     const roster = same && state.roster && snapshot.roster.revision < state.roster.revision
       ? state.roster : snapshot.roster;
+    rejoined(snapshot);
     for (const { roundId, title, level } of snapshot.submittedRounds) roundInfo.set(roundId, { title, level });
     rememberRound(session.round);
     noteCollection(snapshot.submission.collection?.id);
@@ -452,12 +469,25 @@ export function createRoomClient(options = {}) {
     for (const waiter of [...revisionWaiters]) if (session.revision > waiter.base) waiter.done(true);
   }
 
+  // Back in the room the host removed this page from: its drafts follow the new membership, and are
+  // offered as earlier drafts. Entering any other room ends that memory.
+  function rejoined({ room, self }) {
+    removedRooms.delete(room.id);
+    const former = formerMembership;
+    formerMembership = null;
+    if (former?.roomId === room.id && former.participantId !== self.participantId) {
+      archive.moveDrafts(room.id, former.participantId, self.participantId);
+    }
+  }
+
   function enterRoom({ snapshot }) {
     applySnapshot(snapshot);
     set({ restoring: false, announcement: '' });
   }
 
-  function forgetRoom({ roomId = state.room?.id ?? remembered()?.roomId, clearDrafts = true, notice = null } = {}) {
+  const currentRoomId = () => state.room?.id ?? remembered()?.roomId;
+
+  function forgetRoom({ roomId = currentRoomId(), clearDrafts = true, notice = null, refusal = 'ROOM_EXPIRED' } = {}) {
     if (roomId) {
       unremember(roomId);
       if (clearDrafts) archive.clearRoom(roomId);
@@ -473,13 +503,26 @@ export function createRoomClient(options = {}) {
     for (const timer of runTimers.values()) clearTimeout(timer);
     runTimers.clear();
     difficulty.waiting = null;
+    refuseAdjustments(new RoomError(refusal));
     for (const waiter of [...revisionWaiters]) waiter.done(false);
     for (const [requestId, entry] of [...pending]) {
-      if (roomId && entry.message.roomId === roomId && entry.type !== 'room.leave') {
-        settle(requestId, null, new RoomError('ROOM_EXPIRED'));
+      // A room.leave still gets its own answer, unless the host got there first.
+      if (roomId && entry.message.roomId === roomId && (entry.type !== 'room.leave' || refusal === 'REMOVED')) {
+        settle(requestId, null, new RoomError(refusal));
       }
     }
     set({ ...noRoom(), restoring: false, notice, announcement: '' });
+  }
+
+  // The host removed this person. Drafts stay, and the lobby gets a connection of its own.
+  function removedFrom(roomId) {
+    if (!roomId || (state.room && state.room.id !== roomId)) return false;
+    removedRooms.add(roomId);
+    if (state.room && state.self) formerMembership = { roomId, participantId: state.self.participantId };
+    const { message } = new RoomError('REMOVED');
+    forgetRoom({ roomId, clearDrafts: false, refusal: 'REMOVED', notice: { code: 'REMOVED', message } });
+    cycle();
+    return true;
   }
 
   function setRun(roundId, record) {
@@ -681,6 +724,10 @@ export function createRoomClient(options = {}) {
       if (state.room) set({ room: { ...state.room, ...code } });
     },
     'room.closed': ({ reason }) => {
+      if (reason === 'removed') {
+        removedFrom(currentRoomId());
+        return;
+      }
       if (!state.room) return;
       const text = {
         expired: { code: 'ROOM_EXPIRED', message: 'This room has ended.' },
@@ -751,6 +798,40 @@ export function createRoomClient(options = {}) {
     base: true, apply: ({ session }) => applySession(session),
   });
 
+  /* ------------------------------------------------------------ adjustments */
+
+  // One at a time: each change needs the revision the one before it left behind.
+  const adjustments = [];
+  let adjusting = false;
+
+  function sendAdjustment() {
+    let next = adjustments.shift();
+    while (next && next.roomId !== state.room?.id) {
+      next.reject(new RoomError('ROOM_EXPIRED'));
+      next = adjustments.shift();
+    }
+    adjusting = Boolean(next);
+    if (!next) return;
+    // The queue moves on before the caller hears back, so a change made then is not held up.
+    const then = (answer) => (value) => {
+      sendAdjustment();
+      answer(value);
+    };
+    sessionCommand('session.adjust', next.change).then(then(next.resolve), then(next.reject));
+  }
+
+  function adjust(change) {
+    if (!state.room || !state.session) return Promise.reject(new RoomError('ROOM_NOT_FOUND', 'Join a room first.'));
+    return new Promise((resolve, reject) => {
+      adjustments.push({ roomId: state.room.id, change, resolve, reject });
+      if (!adjusting) sendAdjustment();
+    });
+  }
+
+  function refuseAdjustments(error) {
+    for (const { reject } of adjustments.splice(0)) reject(error);
+  }
+
   /* ------------------------------------------------------------------ store */
 
   return {
@@ -764,7 +845,7 @@ export function createRoomClient(options = {}) {
       if (wanted) return;
       wanted = true;
       archive.cleanup();
-      let saved = remembered();
+      let saved = rememberedRoomId() ? remembered() : null;
       if (saved?.expiresAt && saved.expiresAt < serverNow()) {
         forgetRoom({ roomId: saved.roomId, notice: { code: 'ROOM_EXPIRED', message: 'This room has ended.' } });
         saved = null;
@@ -784,6 +865,7 @@ export function createRoomClient(options = {}) {
       generation += 1;
       clearTimeout(reconnectTimer);
       detach();
+      refuseAdjustments(offlineError());
       for (const requestId of [...pending.keys()]) settle(requestId, null, offlineError());
       for (const entry of collections.values()) clearTimeout(entry.timer);
       for (const roundId of [...runTimers.keys()]) giveUpOnRun(roundId);
@@ -822,6 +904,8 @@ export function createRoomClient(options = {}) {
         }
         leaving = false;
       }
+      // Removed while leaving: the lobby is already there, and the drafts stay as after any removal.
+      if (removedRooms.has(roomId)) return {};
       forgetRoom({ roomId });
       if (!told) cycle();
       return {};
@@ -840,6 +924,24 @@ export function createRoomClient(options = {}) {
     }),
 
     setDifficulty,
+    adjust,
+
+    // One removal at a time. state.removal outlives the dialog that asked, so it can be shown again.
+    removeParticipants(participantIds) {
+      if (state.removal) {
+        return Promise.reject(new RoomError('RATE_LIMITED', 'The last removal is still waiting for its answer. Give it a moment.'));
+      }
+      const removal = { participantIds: [...participantIds] };
+      set({ removal });
+      return roomCommand('room.removeParticipants', { participantIds: removal.participantIds }, {
+        apply: ({ roster }) => {
+          // A repeated answer carries the roster of the first one, which may be old by now.
+          const newer = !state.roster || roster.revision > state.roster.revision;
+          set({ removal: null, ...(newer ? { roster } : {}) });
+        },
+      }).finally(() => { if (state.removal === removal) set({ removal: null }); });
+    },
+
     select: (choice) => sessionCommand('session.select', choice),
     next: () => sessionCommand('session.next', {}),
     configure: (settings) => sessionCommand('session.configure', settings),

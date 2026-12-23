@@ -1,3 +1,6 @@
+import { TRACE_LANGUAGE } from '@codestudy/shared';
+import Icon from '../Icon.jsx';
+
 // The question, exactly as written. Everything here is untrusted text and is only ever rendered as text.
 const PROVENANCE_LABEL = {
   curated: 'Curated exercise',
@@ -26,18 +29,58 @@ export function PromptText({ text }) {
   });
 }
 
-export default function QuestionPanel({ round, language, reviewRequested, reviewDisabled, onRequestReview }) {
+/** One bordered box: what goes in, a hairline, what comes out. */
+function Example({ example, number, numbered }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h2 className="type-label">{numbered ? `Example ${number}` : 'Example'}</h2>
+      <div className="csr-work-example">
+        <div>
+          <p className="type-caption text-ink-muted">Input</p>
+          <Block label={`Example ${number} input`}>{example.input}</Block>
+        </div>
+        <div>
+          <p className="type-caption text-ink-muted">Output</p>
+          <Block label={`Example ${number} output`}>{example.output}</Block>
+        </div>
+      </div>
+      {example.note && <p className="type-caption whitespace-pre-wrap break-words">{example.note}</p>}
+    </div>
+  );
+}
+
+export default function QuestionPanel({
+  session, language, live, busy, reviewRequested, onRequestReview, onNext,
+}) {
+  const { round, position, count } = session;
   const { exercise, task } = round;
-  const support = exercise.languages[language];
+  // A tracing answer is plain text, whatever language the learner practices in.
+  const support = exercise.languages[task.kind === 'trace' ? TRACE_LANGUAGE : language];
+  const last = position >= count;
 
   return (
     <section aria-label="Question" className="flex min-w-0 flex-col gap-3">
-      <p className="type-caption text-ink-muted">{`${exercise.unitTitle} · ${exercise.level}`}</p>
-      <h1 className="type-section break-words">{exercise.title}</h1>
-      <p className="type-caption text-ink-muted">
-        {PROVENANCE_LABEL[exercise.provenance]}
-        {exercise.checks === 'none' ? ' · No automatic checks' : ''}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="type-caption text-ink-muted">{`Question ${position} of ${count}`}</p>
+        {onNext && (
+          <button
+            type="button" className="csr-btn csr-btn-icon csr-work-next" aria-label="Next question"
+            disabled={!live || busy || last} onClick={onNext}
+          >
+            <Icon name="chevron-right" />
+          </button>
+        )}
+      </div>
+      {onNext && last && <p className="type-caption text-ink-muted">This is the last one in the set.</p>}
+
+      <div className="flex flex-col gap-1">
+        <h1 className="type-title break-words">{exercise.title}</h1>
+        <p className="type-caption text-ink-muted">{`${exercise.unitTitle} · ${exercise.level}`}</p>
+        <p className="type-caption text-ink-muted">
+          {PROVENANCE_LABEL[exercise.provenance]}
+          {exercise.checks === 'none' ? ' · No automatic checks' : ''}
+        </p>
+      </div>
 
       {task.instructions && <div className="type-label"><PromptText text={task.instructions} /></div>}
       <PromptText text={exercise.prompt} />
@@ -72,14 +115,7 @@ export default function QuestionPanel({ round, language, reviewRequested, review
       )}
 
       {exercise.examples.map((example, index) => (
-        <div key={index} className="flex flex-col gap-1">
-          <h2 className="type-label">{`Example ${index + 1}`}</h2>
-          <p className="type-caption text-ink-muted">Input</p>
-          <Block label={`Example ${index + 1} input`}>{example.input}</Block>
-          <p className="type-caption text-ink-muted">Output</p>
-          <Block label={`Example ${index + 1} output`}>{example.output}</Block>
-          {example.note && <p className="type-caption whitespace-pre-wrap">{example.note}</p>}
-        </div>
+        <Example key={index} example={example} number={index + 1} numbered={exercise.examples.length > 1} />
       ))}
 
       {exercise.restrictions.length > 0 && (
@@ -97,10 +133,10 @@ export default function QuestionPanel({ round, language, reviewRequested, review
 
       <div>
         <button
-          type="button" className="csr-btn csr-btn-quiet" aria-pressed={reviewRequested} disabled={reviewDisabled}
+          type="button" className="csr-btn csr-btn-plain csr-work-review" aria-pressed={reviewRequested} disabled={!live}
           onClick={() => onRequestReview(!reviewRequested)}
         >
-          Review this concept again
+          <Icon name="bookmark" /> Review later
         </button>
       </div>
     </section>

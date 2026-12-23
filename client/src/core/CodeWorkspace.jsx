@@ -3,11 +3,26 @@ import { LANGUAGES, LIMITS, TRACE_LANGUAGE } from '@codestudy/shared';
 import { createDraftArchive, DRAFT_UNREADABLE } from './draftArchive.js';
 import { MONACO_LANGUAGE, useMonaco } from './monacoLoader.js';
 import { applyMonacoTheme, baseEditorOptions } from './monacoTheme.js';
-import QuestionPanel from './QuestionPanel.jsx';
+import Icon from '../Icon.jsx';
 
 const LF = 1; // EndOfLinePreference.LF, so a stored draft never depends on the computer it was typed on
 const TOO_LONG = `Your code is longer than ${LIMITS.sourceLength.toLocaleString('en-US')} characters. Shorten it to run or submit.`;
-const EDITOR_HEIGHT = { height: 'calc(var(--s16) * 8)' };
+const FILE_NAMES = {
+  Python: 'main.py', JavaScript: 'main.js', Java: 'Main.java', 'C++': 'main.cpp', C: 'main.c', 'C#': 'Program.cs',
+  [TRACE_LANGUAGE]: 'answer.txt',
+};
+const VIEWS = ['code', 'compare'];
+const OUTCOME_ICON = {
+  passed: { name: 'check-circle', className: 'text-success' },
+  attention: { name: 'alert', className: 'text-issue' },
+  idle: { name: 'terminal', className: '' },
+};
+
+// What the mark beside "Output" says. A check is only for the current code matching every case.
+function outcomeOf({ status, result, stale }) {
+  if (status === 'running' || !result || stale || result.status === 'completed') return 'idle';
+  return result.status === 'passed' ? 'passed' : 'attention';
+}
 
 function starterFor({ exercise, task }, language) {
   if (task.kind === 'trace') return '';
@@ -31,8 +46,8 @@ const submissionText = (submission, participantId) => {
 
 export default function CodeWorkspace({
   roomId, participantId, session, language, onLanguageChange, connection, holdsEditor, onClaimEditor,
-  run, submission, runnerConfigured, reviewRequested, onRequestReview, onRun, onEdit, onSubmit,
-  registerBufferProvider, feedback,
+  run, submission, runnerConfigured, onRun, onEdit, onSubmit, registerBufferProvider,
+  expanded = false, onExpandedChange, compareCount = 0, feedback, compare,
 }) {
   const { round } = session;
   const roundId = round.id;
@@ -57,6 +72,9 @@ export default function CodeWorkspace({
   const [unreadableKey, setUnreadableKey] = useState(null);
   const [editorFailed, setEditorFailed] = useState(false);
   const [tabMoves, setTabMoves] = useState(false);
+  const [view, setView] = useState('code');
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [outputOpen, setOutputOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [stdin, setStdin] = useState('');
   const [chosenKey, setChosenKey] = useState('');
@@ -65,6 +83,9 @@ export default function CodeWorkspace({
   const [panelRound, setPanelRound] = useState(roundId);
   if (panelRound !== roundId) {
     setPanelRound(roundId);
+    setView('code');
+    setDraftsOpen(false);
+    setOutputOpen(false);
     setCustomOpen(false);
     setStdin('');
     setChosenKey('');
@@ -82,6 +103,12 @@ export default function CodeWorkspace({
   const copyRef = useRef(null);
   const keepRef = useRef(null);
   const focusAfterRef = useRef(null);
+  const tabRefs = useRef({});
+  const compareRef = useRef(null);
+  const draftsRef = useRef(null);
+  const stripRef = useRef(null);
+  const outputRef = useRef(null);
+  const drawerRef = useRef(null);
 
   useLayoutEffect(() => {
     onEditRef.current = onEdit;
@@ -216,6 +243,14 @@ export default function CodeWorkspace({
     if (wanted === 'copy') copyRef.current?.focus();
   }, [replacing]);
 
+  // A new question closes the other views. Focus inside one moves to what opened it.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (compareRef.current.contains(active)) tabRefs.current.code.focus();
+    if (stripRef.current.contains(active)) draftsRef.current.focus();
+    if (drawerRef.current.contains(active)) outputRef.current.focus();
+  }, [roundId]);
+
   const source = draft.key === target.key ? draft.source : target.meta.starter;
   const earlier = useMemo(() => archive.list({ roomId, participantId }).filter((d) => !(
     d.roundId === target.id.roundId && d.exerciseId === target.id.exerciseId && d.language === target.id.language
@@ -267,6 +302,7 @@ export default function CodeWorkspace({
 
   const send = (withInput) => {
     setRequested(editorLanguage);
+    setOutputOpen(true);
     return onRun({ language: editorLanguage, source: currentSource(), ...(withInput ? { stdin } : {}) });
   };
 
@@ -280,62 +316,137 @@ export default function CodeWorkspace({
   else if (running) runStatus = trace ? 'Checking your answer…' : 'Running your code…';
   else if (run.result) runStatus = `${run.result.message}${run.stale ? ' Your code has changed since this run.' : ''}`;
 
+  const outcome = outcomeOf(run);
+  const customShown = outputOpen && customOpen;
+  const toggleCustom = () => {
+    setCustomOpen(!customShown);
+    if (!customShown) setOutputOpen(true);
+  };
+
+  const onTabKey = (event) => {
+    const other = VIEWS[1 - VIEWS.indexOf(view)];
+    const next = { ArrowLeft: other, ArrowRight: other, Home: VIEWS[0], End: VIEWS[1] }[event.key];
+    if (!next) return;
+    event.preventDefault();
+    setView(next);
+    tabRefs.current[next].focus();
+  };
+  const tab = (name, icon, label) => (
+    <button
+      ref={(node) => { tabRefs.current[name] = node; }} type="button" role="tab" className="csr-tab" id={`${id}-tab-${name}`}
+      aria-selected={view === name} aria-controls={`${id}-${name}`} tabIndex={view === name ? 0 : -1}
+      onClick={() => setView(name)}
+    >
+      <Icon name={icon} /> {label}
+    </button>
+  );
+
+  const closeOnEscape = (close, opener) => (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.stopPropagation();
+    close(false);
+    opener.current.focus();
+  };
+
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <QuestionPanel
-          round={round} language={editorLanguage} reviewRequested={reviewRequested}
-          reviewDisabled={!live} onRequestReview={onRequestReview}
-        />
+    <section aria-label="Code editor" className="csr-work">
+      <h2 className="sr-only">Your code</h2>
 
-        <section aria-label="Code editor" className="flex min-w-0 flex-col gap-3 lg:col-span-2">
-          <h2 className="sr-only">Your code</h2>
-          <div className="flex flex-wrap items-end gap-3">
-            {trace ? (
-              <p className="type-caption text-ink-muted">Plain text. Write what the program prints.</p>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <label className="csr-label" htmlFor={`${id}-language`}>Language</label>
-                <select id={`${id}-language`} className="csr-field" value={language} onChange={(e) => changeLanguage(e.target.value)}>
-                  {LANGUAGES.map((name) => (
-                    <option key={name} value={name}>
-                      {round.exercise.languages[name]?.status === 'unavailable' ? `${name} (cannot run here)` : name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {earlier.length > 0 && (
-              <div className="flex min-w-0 flex-wrap items-end gap-2">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <label className="csr-label" htmlFor={`${id}-earlier`}>Earlier drafts</label>
-                  <select
-                    id={`${id}-earlier`} className="csr-field w-full" value={chosen.key}
-                    onChange={(e) => { setChosenKey(e.target.value); setReplacing(null); }}
-                  >
-                    {earlier.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-                  </select>
-                </div>
-                <button ref={copyRef} type="button" className="csr-btn csr-btn-secondary" disabled={!holdsEditor} onClick={copyEarlier}>
-                  Copy into editor
-                </button>
-              </div>
-            )}
-          </div>
-
-          {replacing && (
-            <div role="group" aria-label="Replace your code" className="csr-notice flex flex-col gap-2">
-              <p>
-                {`Replace your current code with the draft “${replacing.label}”?`}
-                {replacing.language !== editorLanguage ? ` It was written in ${replacing.language}.` : ''}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="csr-btn csr-btn-secondary" onClick={() => finishReplace(true)}>Replace code</button>
-                <button ref={keepRef} type="button" className="csr-btn csr-btn-quiet" onClick={() => finishReplace(false)}>Keep my code</button>
-              </div>
-            </div>
+      <div className="csr-work-bar">
+        <div role="tablist" aria-label="Workspace views" className="csr-tabs" onKeyDown={onTabKey}>
+          {tab('code', 'file', FILE_NAMES[editorLanguage])}
+          {tab('compare', 'compare', compareCount ? `Compare (${compareCount})` : 'Compare')}
+        </div>
+        <div className="csr-work-tools">
+          {trace ? (
+            <p className="type-caption text-ink-muted">Plain text. Write what the program prints.</p>
+          ) : (
+            <>
+              <label className="sr-only" htmlFor={`${id}-language`}>Language</label>
+              <select
+                id={`${id}-language`} className="csr-field csr-field-compact" value={language}
+                onChange={(e) => changeLanguage(e.target.value)}
+              >
+                {LANGUAGES.map((name) => (
+                  <option key={name} value={name}>
+                    {round.exercise.languages[name]?.status === 'unavailable' ? `${name} (cannot run here)` : name}
+                  </option>
+                ))}
+              </select>
+            </>
           )}
+          <button
+            ref={draftsRef} type="button" className="csr-btn csr-btn-plain" aria-expanded={draftsOpen}
+            aria-controls={`${id}-drafts`} onClick={() => { setDraftsOpen((open) => !open); setReplacing(null); }}
+          >
+            {/* The count is for the eye only, so the button keeps one name. */}
+            <span>Drafts and keys{earlier.length > 0 && <span aria-hidden="true">{` · ${earlier.length}`}</span>}</span>
+          </button>
+          <button
+            type="button" className="csr-btn csr-btn-icon csr-work-wide" aria-label="Wide editor"
+            aria-pressed={expanded} onClick={() => onExpandedChange(!expanded)}
+          >
+            <Icon name={expanded ? 'shrink' : 'expand'} />
+          </button>
+        </div>
+      </div>
 
+      <div
+        ref={stripRef} id={`${id}-drafts`} className="csr-work-strip" hidden={!draftsOpen}
+        onKeyDown={closeOnEscape(setDraftsOpen, draftsRef)}
+      >
+        {earlier.length > 0 && (
+          <div className="flex min-w-0 flex-wrap items-end gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <label className="csr-label" htmlFor={`${id}-earlier`}>Earlier drafts</label>
+              <select
+                id={`${id}-earlier`} className="csr-field w-full" value={chosen.key}
+                onChange={(e) => { setChosenKey(e.target.value); setReplacing(null); }}
+              >
+                {earlier.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+              </select>
+            </div>
+            <button ref={copyRef} type="button" className="csr-btn csr-btn-secondary" disabled={!holdsEditor} onClick={copyEarlier}>
+              Copy into editor
+            </button>
+          </div>
+        )}
+
+        {replacing && (
+          <div role="group" aria-label="Replace your code" className="csr-notice flex flex-col gap-2">
+            <p>
+              {`Replace your current code with the draft “${replacing.label}”?`}
+              {replacing.language !== editorLanguage ? ` It was written in ${replacing.language}.` : ''}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="csr-btn csr-btn-secondary" onClick={() => finishReplace(true)}>Replace code</button>
+              <button ref={keepRef} type="button" className="csr-btn csr-btn-quiet" onClick={() => finishReplace(false)}>Keep my code</button>
+            </div>
+          </div>
+        )}
+
+        {/* With the text box there is no Tab setting, so an empty strip would look broken. */}
+        {failed && earlier.length === 0 && <p className="type-caption text-ink-muted">No earlier drafts yet.</p>}
+
+        {!failed && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="type-caption text-ink-muted">
+              {tabMoves ? 'Tab now moves to the next control.' : 'Tab indents your code.'}
+              {' Press Control+M (Control+Shift+M on a Mac) to switch.'}
+            </p>
+            <button
+              type="button" className="csr-btn csr-btn-quiet" aria-pressed={tabMoves} disabled={!kit}
+              onClick={() => kit.setTabMovesFocus(!tabMoves)}
+            >
+              Tab key moves focus
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Both views stay mounted, so the editor keeps its text, undo history and scroll position. */}
+      <div role="tabpanel" id={`${id}-code`} aria-labelledby={`${id}-tab-code`} className="csr-work-panel" hidden={view !== 'code'}>
+        <div className="csr-work-notices">
           {!holdsEditor && (
             <div className="csr-notice flex flex-wrap items-center gap-3">
               <p>You are editing in another tab. This copy is read-only.</p>
@@ -344,94 +455,105 @@ export default function CodeWorkspace({
               </button>
             </div>
           )}
-
           {unreadableKey === target.key && <p role="alert" className="csr-notice">{DRAFT_UNREADABLE}</p>}
           {storageMessage && <p role="alert" className="csr-notice">{storageMessage}</p>}
-
-          {failed ? (
-            <>
-              <p role="alert" className="csr-notice">
-                The code editor did not load, so here is a plain text box instead. Reload the page to try again.
-              </p>
-              <textarea
-                aria-label="Code" className="csr-field type-code w-full" style={EDITOR_HEIGHT} spellCheck="false"
-                autoCapitalize="off" autoComplete="off" readOnly={!holdsEditor} value={source}
-                onChange={(e) => { save(target.id, target.meta, e.target.value); setDraft({ key: target.key, source: e.target.value }); }}
-              />
-            </>
-          ) : (
-            <>
-              {monacoStatus === 'loading' && <p role="status">Loading the code editor…</p>}
-              <div className="w-full min-w-0 resize-y overflow-hidden rounded-field border border-control-line" style={EDITOR_HEIGHT}>
-                <div ref={hostRef} className="h-full w-full" data-testid="editor-host" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="type-caption text-ink-muted">
-                  {tabMoves ? 'Tab now moves to the next control.' : 'Tab indents your code.'}
-                  {' Press Control+M (Control+Shift+M on a Mac) to switch.'}
-                </p>
-                <button
-                  type="button" className="csr-btn csr-btn-quiet" aria-pressed={tabMoves} disabled={!kit}
-                  onClick={() => kit.setTabMovesFocus(!tabMoves)}
-                >
-                  Tab key moves focus
-                </button>
-              </div>
-            </>
+          {failed && (
+            <p role="alert" className="csr-notice">
+              The code editor did not load, so here is a plain text box instead. Reload the page to try again.
+            </p>
           )}
+          {!failed && monacoStatus === 'loading' && <p role="status">Loading the code editor…</p>}
+        </div>
+        <div className="csr-work-editor">
+          {failed ? (
+            <textarea
+              aria-label="Code" className="csr-field type-code csr-work-host csr-work-plain" spellCheck="false"
+              autoCapitalize="off" autoComplete="off" readOnly={!holdsEditor} value={source}
+              onChange={(e) => { save(target.id, target.meta, e.target.value); setDraft({ key: target.key, source: e.target.value }); }}
+            />
+          ) : (
+            <div ref={hostRef} className="csr-work-host" data-testid="editor-host" />
+          )}
+        </div>
+      </div>
 
-          <div className="flex flex-wrap gap-2">
+      <div
+        ref={compareRef} role="tabpanel" id={`${id}-compare`} aria-labelledby={`${id}-tab-compare`}
+        className="csr-work-panel" hidden={view !== 'compare'} tabIndex={0}
+      >
+        {compare}
+      </div>
+
+      <div
+        ref={drawerRef} id={`${id}-output`} role="region" aria-label="Output and feedback" className="csr-work-drawer"
+        hidden={!outputOpen} onKeyDown={closeOnEscape(setOutputOpen, outputRef)}
+      >
+        {!trace && (
+          <div id={`${id}-custom`} hidden={!customOpen} className="flex flex-col gap-2">
+            <label className="csr-label" htmlFor={`${id}-stdin`}>Input for your program</label>
+            <textarea
+              id={`${id}-stdin`} className="csr-field type-code w-full" rows={4} spellCheck="false"
+              maxLength={LIMITS.stdinLength} value={stdin} onChange={(e) => setStdin(e.target.value)}
+            />
+            <div>
+              <button
+                type="button" className="csr-btn csr-btn-secondary" disabled={Boolean(runBlock) || running}
+                aria-describedby={runBlock ? `${id}-blocked` : undefined} onClick={() => send(true)}
+              >
+                Run with this input
+              </button>
+            </div>
+          </div>
+        )}
+        {feedback}
+      </div>
+
+      <div className="csr-work-foot">
+        <div className="csr-work-lead">
+          <div className="csr-work-output" data-open={outputOpen}>
+            <button
+              ref={outputRef} type="button" className="csr-btn csr-btn-plain" aria-expanded={outputOpen}
+              aria-controls={`${id}-output`} data-outcome={outcome} onClick={() => setOutputOpen((open) => !open)}
+            >
+              <Icon {...OUTCOME_ICON[outcome]} /> Output
+            </button>
+            <p role="status" aria-label="Run status" className="csr-work-status">{runStatus}</p>
+            <Icon name={outputOpen ? 'chevron-down' : 'chevron-up'} />
+          </div>
+          {!trace && (
+            <div className="csr-work-custom">
+              <button
+                type="button" className="csr-btn csr-btn-plain" aria-expanded={customShown} aria-controls={`${id}-custom`}
+                onClick={toggleCustom}
+              >
+                Custom input
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="csr-work-actions">
+          <p role="status" aria-label="Submission status" className="csr-work-submission type-caption text-ink-muted">
+            {submissionText(mine, participantId)}
+          </p>
+          <div className="csr-work-buttons">
             <button
               type="button" className="csr-btn csr-btn-secondary" aria-busy={running}
               aria-describedby={runBlock ? `${id}-blocked` : undefined}
               disabled={Boolean(runBlock) || running} onClick={() => send(false)}
             >
-              Run
+              <Icon name="play" /> Run
             </button>
             <button
               type="button" className="csr-btn csr-btn-primary" disabled={Boolean(shared) || submitted}
               aria-describedby={shared ? `${id}-blocked` : undefined}
               onClick={() => onSubmit({ language: editorLanguage, source: currentSource() })}
             >
-              Submit
+              Submit <Icon name="arrow-right" />
             </button>
-            {!trace && (
-              <button
-                type="button" className="csr-btn csr-btn-quiet" aria-expanded={customOpen} aria-controls={`${id}-custom`}
-                onClick={() => setCustomOpen((open) => !open)}
-              >
-                Custom input
-              </button>
-            )}
           </div>
-          {runBlock && <p id={`${id}-blocked`} className="type-caption text-ink-muted">{runBlock}</p>}
-          <p role="status" aria-label="Submission status" className="type-label">
-            {submissionText(mine, participantId)}
-          </p>
-
-          {!trace && (
-            <div id={`${id}-custom`} hidden={!customOpen} className="flex flex-col gap-2">
-              <label className="csr-label" htmlFor={`${id}-stdin`}>Input for your program</label>
-              <textarea
-                id={`${id}-stdin`} className="csr-field type-code w-full" rows={4} spellCheck="false"
-                maxLength={LIMITS.stdinLength} value={stdin} onChange={(e) => setStdin(e.target.value)}
-              />
-              <div>
-                <button
-                  type="button" className="csr-btn csr-btn-secondary" disabled={Boolean(runBlock) || running}
-                  onClick={() => send(true)}
-                >
-                  Run with this input
-                </button>
-              </div>
-            </div>
-          )}
-
-          <p role="status" aria-label="Run status" className="type-body">{runStatus}</p>
-        </section>
+        </div>
+        {runBlock && <p id={`${id}-blocked`} className="csr-work-reason type-caption text-ink-muted">{runBlock}</p>}
       </div>
-
-      {feedback}
-    </div>
+    </section>
   );
 }

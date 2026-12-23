@@ -5,7 +5,6 @@ import { Block } from './QuestionPanel.jsx';
 
 // Below this width the two versions are shown inline, one above the other.
 const WIDE = '(min-width: 48rem)';
-const DIFF_HEIGHT = { height: 'calc(var(--s16) * 7)' };
 // Monaco drops these labels on any options pass that does not carry them, so every update sends them.
 const PANE_LABELS = { originalAriaLabel: 'Your submitted code', modifiedAriaLabel: 'Classmate’s submitted code' };
 const ORIGIN = { individual: '', collected: ' · collected by the host', late: ' · submitted late' };
@@ -87,7 +86,7 @@ function Comparison({ mine, theirs }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="csr-work-comparison">
       {wide ? (
         <div className="grid grid-cols-2 gap-3">
           <p className="type-label break-words">{yourLabel}</p>
@@ -97,8 +96,8 @@ function Comparison({ mine, theirs }) {
         <p className="type-label break-words">{`${yourLabel} (lines marked −) and ${theirLabel} (lines marked +)`}</p>
       )}
       {status === 'loading' && <p role="status">Loading the comparison…</p>}
-      <div className="w-full min-w-0 overflow-hidden rounded-field border border-control-line" style={DIFF_HEIGHT}>
-        <div ref={hostRef} className="h-full w-full" data-testid="diff-host" />
+      <div className="csr-work-diff">
+        <div ref={hostRef} className="csr-work-host" data-testid="diff-host" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="csr-btn csr-btn-secondary" disabled={!kit} onClick={() => editorRef.current?.goToDiff('previous')}>
@@ -171,7 +170,7 @@ export default function PeerDiffViewer({ currentRoundId, rounds, peers, selfId, 
   };
 
   return (
-    <section aria-label="Compare approaches" className="csr-section flex min-w-0 flex-col gap-3">
+    <section aria-label="Compare approaches" className="csr-work-compare">
       <h2>Compare approaches</h2>
 
       {!submittedCurrent && (
