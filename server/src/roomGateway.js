@@ -2,7 +2,7 @@
 // room take effect one at a time in arrival order, and a repeated request always meets a stored reply.
 import { randomInt, randomUUID } from 'node:crypto';
 import {
-  ack, ERRORS, event, nack, parseClientMessage, RoomError, TRACE_LANGUAGE,
+  ack, CLOSE_CODES, ERRORS, event, nack, parseClientMessage, RoomError, TRACE_LANGUAGE,
 } from '@codestudy/shared';
 import { browserResult } from './codeRunner.js';
 import { describeRun, judgeChecked, judgeTrace } from './evaluation.js';
@@ -17,6 +17,8 @@ const RUNS_IN_FLIGHT = 3;
 const RUNS_REMEMBERED = 30;
 const ROOMS_PER_SESSION = 10;
 const FAILED_JOINS_PER_ADDRESS = 10;
+// Per room. A browser older than that is refused as unknown instead of removed.
+const REMOVALS_REMEMBERED = 1000;
 // A refused or failed attempt never ran, so the same request ID may try again.
 const NOT_REMEMBERED = new Set(['RATE_LIMITED', 'INTERNAL']);
 
@@ -32,7 +34,7 @@ export function createRoomGateway({
   const codes = new Map(); // code -> roomId
   const ended = new Map(); // room IDs and codes of ended rooms, so late visitors get a clear answer
   const connections = new Set();
-  const sessionReplies = new Map(); // session -> Map(requestId -> { type, roomId } | { error })
+  const sessionReplies = new Map(); // session -> Map(requestId -> { roomId, membership } | { error })
   const messageLimit = createRateLimiter({ perMinute: limits.messagesPerMinute, now });
   const joinLimit = createRateLimiter({ perMinute: limits.joinAttemptsPerMinute, now });
   const failedJoinLimit = createRateLimiter({ perMinute: limits.joinAttemptsPerMinute * FAILED_JOINS_PER_ADDRESS, now });
@@ -138,9 +140,14 @@ export function createRoomGateway({
     codes.set(code, room.id);
   }
 
+  /** Names in use by anyone else, and names on work whose author was removed. */
+  const takenNames = (room, self = null) => [...room.authors, ...everyone(room).filter((p) => p !== self).map((p) => p.displayName)];
+
   function addParticipant(room, session, name, isOwner) {
+    room.removed.delete(session);
+    room.memberships += 1;
     const participant = {
-      id: randomUUID(), session, name, displayName: displayNameFor(name, everyone(room).map((p) => p.displayName)),
+      id: randomUUID(), membership: room.memberships, session, name, displayName: displayNameFor(name, takenNames(room)),
       isOwner, listed: true, left: false, connections: new Set(), editor: null, graceTimer: null,
       replies: new Map(), runs: new Map(), runCount: 0, reviewUnits: new Set(),
     };
@@ -166,6 +173,20 @@ export function createRoomGateway({
     feedback.transfer(room.id, old, participant.id);
   }
 
+  /** Take every connection from a participant at once. Returns them, so they can be told afterwards. */
+  function release(participant) {
+    const tabs = [...participant.connections];
+    for (const tab of tabs) {
+      tab.room = null;
+      tab.participant = null;
+    }
+    participant.connections.clear();
+    participant.editor = null;
+    clearTimeout(participant.graceTimer);
+    forgetBrowserRuns(participant);
+    return tabs;
+  }
+
   function closeRoom(room, reason, except = null) {
     if (!rooms.delete(room.id)) return;
     codes.delete(room.code);
@@ -173,15 +194,8 @@ export function createRoomGateway({
     if (room.code) remember(ended, room.code, true, 2000);
     for (const collection of room.collections.values()) collection.timers.forEach(clearTimeout);
     for (const participant of everyone(room)) {
-      clearTimeout(participant.graceTimer);
       for (const run of participant.runs.values()) run.abort?.abort();
-      forgetBrowserRuns(participant);
-      for (const connection of [...participant.connections]) {
-        if (connection !== except) send(connection, event('room.closed', { reason }));
-        connection.room = null;
-        connection.participant = null;
-      }
-      participant.connections.clear();
+      for (const tab of release(participant)) if (tab !== except) send(tab, event('room.closed', { reason }));
     }
     submissions.deleteRoom(room.id);
     feedback.deleteRoom(room.id);
@@ -279,6 +293,7 @@ export function createRoomGateway({
       id: randomUUID(), solo, origin: publicOrigin ?? connection.origin, code: '', codeExpiresAt: time + timings.roomLifetimeMs,
       expiresAt: time + timings.roomLifetimeMs, session, rounds: new Map([[session.round.id, session.round]]),
       participants: new Map(), bySession: new Map(), rosterRevision: 0, collections: new Map(), signal: false, owner: null,
+      memberships: 0, removed: new Map(), authors: new Set(),
     };
     room.owner = addParticipant(room, connection.session, name, true);
     rooms.set(room.id, room);
@@ -303,8 +318,7 @@ export function createRoomGateway({
     let renamed = false;
     if (!participant) participant = addParticipant(room, connection.session, name, false);
     else if (participant.name !== name) {
-      const others = everyone(room).filter((p) => p !== participant).map((p) => p.displayName);
-      Object.assign(participant, { name, displayName: displayNameFor(name, others) });
+      Object.assign(participant, { name, displayName: displayNameFor(name, takenNames(room, participant)) });
       renamed = true;
     }
     return attach(connection, room, participant) || renamed;
@@ -320,7 +334,10 @@ export function createRoomGateway({
       // The first reply may have been lost with its connection, so this one gets the same room.
       const room = rooms.get(earlier.roomId);
       if (!room) throw new RoomError('ROOM_EXPIRED');
-      return entered(connection, attach(connection, room, room.bySession.get(connection.session)));
+      const participant = room.bySession.get(connection.session);
+      // It asked for a membership that the host has ended. Only a new request can start another one.
+      if (participant?.membership !== earlier.membership) throw new RoomError('REMOVED');
+      return entered(connection, attach(connection, room, participant));
     }
     if (!joinLimit.take(connection.session)) throw new RoomError('RATE_LIMITED');
     try {
@@ -329,7 +346,7 @@ export function createRoomGateway({
       let changed = true;
       if (type === 'room.create') createRoom(connection, { ...payload, name });
       else changed = join(connection, findByCode(connection, payload.code), name);
-      remember(replies, requestId, { roomId: connection.room.id }, limits.requestIdMemory);
+      remember(replies, requestId, { roomId: connection.room.id, membership: connection.participant.membership }, limits.requestIdMemory);
       return entered(connection, changed);
     } catch (error) {
       if (error instanceof RoomError && !NOT_REMEMBERED.has(error.code)) remember(replies, requestId, { error }, limits.requestIdMemory);
@@ -341,7 +358,7 @@ export function createRoomGateway({
     const room = rooms.get(roomId);
     if (!room || room.expiresAt <= now()) throw new RoomError('ROOM_EXPIRED');
     const participant = room.bySession.get(connection.session);
-    if (!participant || participant.left) throw new RoomError('UNAUTHENTICATED');
+    if (!participant || participant.left) throw new RoomError(room.removed.has(connection.session) ? 'REMOVED' : 'UNAUTHENTICATED');
     if (!participant.listed && !participant.isOwner && listed(room).length >= limits.roomParticipants) throw new RoomError('ROOM_FULL');
     return entered(connection, attach(connection, room, participant));
   }
@@ -354,16 +371,46 @@ export function createRoomGateway({
         if (room.solo) { closeRoom(room, 'left', connection); return; }
         participant.left = true;
         participant.listed = false;
-        clearTimeout(participant.graceTimer);
-        for (const other of [...participant.connections]) {
-          if (other !== connection) send(other, event('room.closed', { reason: 'left' }));
-          other.room = null;
-          other.participant = null;
-        }
-        participant.connections.clear();
-        participant.editor = null;
-        forgetBrowserRuns(participant);
+        for (const tab of release(participant)) if (tab !== connection) send(tab, event('room.closed', { reason: 'left' }));
         rosterChanged(room);
+      },
+    };
+  }
+
+  /** End a membership together with every way back to it. Returns the connections it had. */
+  function revoke(room, participant) {
+    room.participants.delete(participant.id);
+    room.bySession.delete(participant.session);
+    remember(room.removed, participant.session, true, REMOVALS_REMEMBERED);
+    // Submitted work stays, so nobody else may go by the name on it.
+    for (const roundId of submissions.roundsOf(room.id, participant.id)) room.authors.add(submissions.mine(room.id, roundId, participant.id).authorName);
+    for (const { entries } of room.collections.values()) entries.delete(participant.id);
+    for (const run of participant.runs.values()) run.abort?.abort();
+    return release(participant);
+  }
+
+  function removeParticipants({ room, message: { payload } }) {
+    if (room.solo) throw new RoomError('NOT_FOUND', 'Nobody else is in a solo session.');
+    const ids = [...new Set(payload.participantIds)];
+    if (ids.includes(room.owner.id)) throw new RoomError('PAYLOAD_INVALID', 'The host cannot be removed.');
+    // Someone whose connection timed out can still come back, so that way back can be taken too.
+    const targets = ids.map((id) => room.participants.get(id)).filter((p) => p && !p.left);
+    const removed = targets.map((p) => p.id);
+    const tabs = targets.flatMap((p) => revoke(room, p));
+    const finished = [...room.collections.values()].filter(isAnswered);
+    finished.forEach((collection) => endCollection(room, collection));
+    // Counted before the reply, so one revision always means one list.
+    if (removed.length) room.rosterRevision += 1;
+    return {
+      result: { removed, unavailable: ids.filter((id) => !removed.includes(id)), roster: roster(room) },
+      after: () => {
+        if (!removed.length) return;
+        for (const tab of tabs) {
+          send(tab, event('room.closed', { reason: 'removed' }));
+          tab.ws.close(CLOSE_CODES.removed, 'Removed from the room');
+        }
+        rosterChanged(room, { counted: true });
+        for (const { roundId } of finished) if (roundId !== room.session.round.id) sendStatus(room, room.rounds.get(roundId));
       },
     };
   }
@@ -421,10 +468,11 @@ export function createRoomGateway({
         const collection = room.collections.get(round.id);
         const entry = collection?.entries.get(participant.id);
         if (entry?.state === 'pending') entry.state = 'submitted';
-        if (collection?.status === 'collecting' && ![...collection.entries.values()].some((e) => e.state === 'pending')) finishCollection(room, collection);
+        if (collection && isAnswered(collection)) finishCollection(room, collection);
         else sendStatus(room, round);
-        for (const id of submissions.submitters(room.id, round.id)) {
-          tell(room.participants.get(id), 'peers.available', { roundId: round.id, submissions: submissions.list(room.id, round.id, id) });
+        // The author of a submission may have been removed since.
+        for (const viewer of submissions.submitters(room.id, round.id).map((id) => room.participants.get(id)).filter(Boolean)) {
+          tell(viewer, 'peers.available', { roundId: round.id, submissions: submissions.list(room.id, round.id, viewer.id) });
         }
       },
     };
@@ -449,13 +497,19 @@ export function createRoomGateway({
   }
   const askPending = (room, participant) => { for (const c of room.collections.values()) ask(room, participant, c); };
 
-  function finishCollection(room, collection) {
-    if (collection.status !== 'collecting') return;
+  /** Still open, although nobody is waited for any longer. */
+  const isAnswered = ({ status, entries }) => status === 'collecting' && ![...entries.values()].some((e) => e.state === 'pending');
+
+  function endCollection(room, collection) {
     collection.status = 'complete';
     collection.timers.forEach(clearTimeout);
     const missing = [...collection.entries].filter(([, entry]) => entry.state === 'pending');
     for (const [, entry] of missing) entry.state = 'unavailable';
     submissions.markUnavailable(room.id, collection.roundId, missing.map(([id]) => id));
+  }
+  function finishCollection(room, collection) {
+    if (collection.status !== 'collecting') return;
+    endCollection(room, collection);
     sendStatus(room, room.rounds.get(collection.roundId));
   }
 
@@ -522,7 +576,8 @@ export function createRoomGateway({
   }
 
   function finishRun(room, participant, run, round, judged) {
-    if (!rooms.has(room.id)) return;
+    // Nobody is waiting for this result once the room has ended or its member was removed.
+    if (!rooms.has(room.id) || room.participants.get(participant.id) !== participant) return;
     clearTimeout(run.browser?.timer);
     run.browser = null;
     const { attemptId, nextFeedback } = feedback.record({
@@ -599,6 +654,7 @@ export function createRoomGateway({
 
   const HANDLERS = {
     'room.leave': leave,
+    'room.removeParticipants': removeParticipants,
     'room.rotateCode': ({ room, connection }) => {
       if (room.solo) throw new RoomError('NOT_FOUND', 'A solo session has no code.');
       issueCode(room);
@@ -690,6 +746,8 @@ export function createRoomGateway({
   }
 
   function receive(connection, data, isBinary) {
+    // The server has already ended this connection, so what still arrives on it must not take effect.
+    if (connection.ws.readyState !== 1) return;
     const refuse = (requestId, code) => send(connection, nack(requestId, { code, ...ERRORS[code] }));
     const withinLimit = messageLimit.take(connection.session);
     if (!withinLimit) {
@@ -745,7 +803,8 @@ export function createRoomGateway({
     for (const room of [...rooms.values()]) if (room.expiresAt <= time) closeRoom(room, 'expired');
     for (const limiter of [messageLimit, joinLimit, failedJoinLimit, runLimit]) limiter.sweep();
     const known = new Set([...connections].map((c) => c.session));
-    for (const room of rooms.values()) for (const session of room.bySession.keys()) known.add(session);
+    // Removed ones too, or their old join request would be forgotten and could run again as a new one.
+    for (const room of rooms.values()) for (const session of [...room.bySession.keys(), ...room.removed.keys()]) known.add(session);
     for (const session of sessionReplies.keys()) if (!known.has(session)) sessionReplies.delete(session);
   }
   const sweeper = setInterval(sweep, timings.sweepIntervalMs);
