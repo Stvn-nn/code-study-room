@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { LIMITS } from '@codestudy/shared';
+import Icon from '../Icon.jsx';
 import { useModal } from './useModal.js';
 
 const ACCEPT = '.pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp,.txt,.md,.py,.java,.cpp,.cc,.cs,.c,.h,.js,.ts,.json,.csv';
@@ -96,102 +97,109 @@ function Library({ uploads, state, onAddFiles, onPaste, onRetry, onDelete, onCle
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="type-section">Custom study</h2>
-        <button type="button" className="csr-btn csr-btn-secondary" onClick={onClose}>Close</button>
+    <>
+      <div className="csr-dialog-head">
+        <Icon name="upload" />
+        <h2 id={titleId}>Custom study</h2>
+        <button type="button" className="csr-btn csr-btn-icon" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </button>
       </div>
-      <p className="max-w-measure text-ink-muted">
-        Only you see your sources. Classmates see only the questions you review and share.
-        Remove names, answers and other private details before sharing.
-      </p>
+      <div className="csr-dialog-body">
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="max-w-measure text-ink-muted">
+            Only you see your sources. Classmates see only the questions you review and share.
+            Remove names, answers and other private details before sharing.
+          </p>
 
-      {!uploads.enabled ? (
-        <p className="csr-notice">Uploads are turned off on this server.</p>
-      ) : (
-        <>
-          {!uploads.ocr && (
-            <p className="type-caption text-ink-muted">
-              This server cannot read text in photos or scanned pages. Paste that text instead.
-            </p>
+          {!uploads.enabled ? (
+            <p className="csr-notice">Uploads are turned off on this server.</p>
+          ) : (
+            <>
+              {!uploads.ocr && (
+                <p className="type-caption text-ink-muted">
+                  This server cannot read text in photos or scanned pages. Paste that text instead.
+                </p>
+              )}
+              <div
+                className="csr-drop flex flex-col gap-2" data-over={over} data-testid="drop-target"
+                onDragOver={(event) => { event.preventDefault(); setOver(true); }}
+                onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(false); }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOver(false);
+                  addFiles(event.dataTransfer?.files);
+                }}
+              >
+                <label className="csr-label" htmlFor={`${id}-files`}>Add files</label>
+                <input
+                  id={`${id}-files`} className="csr-file" type="file" multiple accept={ACCEPT}
+                  aria-describedby={`${id}-help`}
+                  onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }}
+                />
+                <p id={`${id}-help`} className="type-caption text-ink-muted">
+                  Choose files or drop them here: PDF, image, Word, PowerPoint, text or code.
+                  Up to {LIMITS.materialsPerBatch} at a time, {MEGABYTES} MB each.
+                </p>
+              </div>
+              <form onSubmit={addText} className="flex flex-col items-start gap-2">
+                <label className="csr-label w-full" htmlFor={`${id}-paste`}>Paste text or code</label>
+                <textarea
+                  id={`${id}-paste`} className="csr-field csr-field-code" rows={4} spellCheck={false} value={text}
+                  onChange={(event) => setText(event.target.value)}
+                />
+                <button type="submit" className="csr-btn csr-btn-secondary">Add text</button>
+              </form>
+            </>
           )}
-          <div
-            className="csr-drop flex flex-col gap-2" data-over={over} data-testid="drop-target"
-            onDragOver={(event) => { event.preventDefault(); setOver(true); }}
-            onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(false); }}
-            onDrop={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setOver(false);
-              addFiles(event.dataTransfer?.files);
-            }}
-          >
-            <label className="csr-label" htmlFor={`${id}-files`}>Add files</label>
-            <input
-              id={`${id}-files`} className="csr-file" type="file" multiple accept={ACCEPT}
-              aria-describedby={`${id}-help`}
-              onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }}
-            />
-            <p id={`${id}-help`} className="type-caption text-ink-muted">
-              Choose files or drop them here: PDF, image, Word, PowerPoint, text or code.
-              Up to {LIMITS.materialsPerBatch} at a time, {MEGABYTES} MB each.
-            </p>
-          </div>
-          <form onSubmit={addText} className="flex flex-col items-start gap-2">
-            <label className="csr-label w-full" htmlFor={`${id}-paste`}>Paste text or code</label>
-            <textarea
-              id={`${id}-paste`} className="csr-field csr-field-code" rows={4} spellCheck={false} value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-            <button type="submit" className="csr-btn csr-btn-secondary">Add text</button>
-          </form>
-        </>
-      )}
 
-      {problem && <p role="alert" className="csr-notice">{problem}</p>}
-      {state.error && <p role="alert" className="csr-notice">{messageOf(state.error)}</p>}
-      {state.status === 'loading' && <p role="status">Loading your sources…</p>}
+          {problem && <p role="alert" className="csr-notice">{problem}</p>}
+          {state.error && <p role="alert" className="csr-notice">{messageOf(state.error)}</p>}
+          {state.status === 'loading' && <p role="status">Loading your sources…</p>}
 
-      {(uploads.enabled || sources > 0) && (
-        <div className="csr-section flex flex-col gap-2">
-          <h3 id={`${id}-sources`}>Sources</h3>
-          {sources === 0 && <p className="text-ink-muted">Nothing added yet.</p>}
-          <ul aria-label="Sources" className="flex flex-col">
-            {state.uploads.map((upload) => (
-              <Source
-                key={upload.id} name={upload.name} state={SENDING[upload.status]} error={messageOf(upload.error)}
-                onRetry={upload.status === 'failed' ? () => attempt(() => onRetry(upload.id)) : null}
-                onDelete={upload.status === 'failed' ? () => attempt(() => onDelete(upload.id)) : null}
-              />
-            ))}
-            {materials.map((material) => (
-              <Source
-                key={material.id} name={material.name} state={readingState(material)} error={material.error}
-                warnings={material.pages.filter((page) => page.warning).map((page) => `Page ${page.number}: ${page.warning}`)}
-                onRetry={material.status === 'failed' ? () => attempt(() => onRetry(material.id)) : null}
-                onDelete={() => attempt(() => onDelete(material.id))}
-              />
-            ))}
-          </ul>
-          {total.total > 0 && (
-            <p role="status" aria-label="Question counts" className="type-label">
-              Ready: {total.ready} · Needs review: {total.review} · Unavailable: {total.unavailable}
-              {total.excluded > 0 && ` · Excluded: ${total.excluded}`}
-            </p>
-          )}
-          {sources > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className="csr-btn csr-btn-quiet" onClick={() => attempt(onClear)}>
-                Clear private sources
-              </button>
-              <p className="type-caption text-ink-muted">Removes every source and draft set you have not shared.</p>
+          {(uploads.enabled || sources > 0) && (
+            <div className="csr-section flex flex-col gap-2">
+              <h3 id={`${id}-sources`}>Sources</h3>
+              {sources === 0 && <p className="text-ink-muted">Nothing added yet.</p>}
+              <ul aria-label="Sources" className="flex flex-col">
+                {state.uploads.map((upload) => (
+                  <Source
+                    key={upload.id} name={upload.name} state={SENDING[upload.status]} error={messageOf(upload.error)}
+                    onRetry={upload.status === 'failed' ? () => attempt(() => onRetry(upload.id)) : null}
+                    onDelete={upload.status === 'failed' ? () => attempt(() => onDelete(upload.id)) : null}
+                  />
+                ))}
+                {materials.map((material) => (
+                  <Source
+                    key={material.id} name={material.name} state={readingState(material)} error={material.error}
+                    warnings={material.pages.filter((page) => page.warning).map((page) => `Page ${page.number}: ${page.warning}`)}
+                    onRetry={material.status === 'failed' ? () => attempt(() => onRetry(material.id)) : null}
+                    onDelete={() => attempt(() => onDelete(material.id))}
+                  />
+                ))}
+              </ul>
+              {total.total > 0 && (
+                <p role="status" aria-label="Question counts" className="type-label">
+                  Ready: {total.ready} · Needs review: {total.review} · Unavailable: {total.unavailable}
+                  {total.excluded > 0 && ` · Excluded: ${total.excluded}`}
+                </p>
+              )}
             </div>
           )}
+
+          {(uploads.enabled || materials.length > 0) && children}
+        </div>
+      </div>
+      {sources > 0 && (
+        <div className="csr-dialog-foot">
+          <button type="button" className="csr-btn csr-btn-quiet" onClick={() => attempt(onClear)}>
+            Clear private sources
+          </button>
+          <p className="min-w-0 type-caption text-ink-muted">Removes every source and draft set you have not shared.</p>
         </div>
       )}
-
-      {(uploads.enabled || materials.length > 0) && children}
-    </div>
+    </>
   );
 }
 
@@ -200,9 +208,9 @@ function keepFileInPage(event) {
   if (Array.from(event.dataTransfer?.types ?? []).includes('Files')) event.preventDefault();
 }
 
-export default function StudyUpload({ open, onClose, ...library }) {
+export default function StudyUpload({ open, onClose, fallbackRef, ...library }) {
   const titleId = useId();
-  const dialog = useModal(open, onClose);
+  const dialog = useModal(open, onClose, fallbackRef);
   return (
     <dialog
       {...dialog} className="csr-dialog csr-dialog-wide" aria-labelledby={titleId}

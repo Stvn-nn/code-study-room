@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import Icon from '../Icon.jsx';
 import { useModal } from './useModal.js';
 
 const QUIET = 4;
@@ -43,54 +44,64 @@ function JoinCard({ joinUrl, code, codeExpiresAt, loopbackOnly, onRotate, onClos
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="type-section">Join this room</h2>
-        <button type="button" className="csr-btn csr-btn-quiet" onClick={onClose}>Close</button>
+    <>
+      <div className="csr-dialog-head">
+        <Icon name="user-plus" />
+        <h2 id={titleId}>Join this room</h2>
+        <button type="button" className="csr-btn csr-btn-icon" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </button>
       </div>
 
-      {loopbackOnly && (
-        <p className="csr-notice">
-          This address only works on this computer. A phone or another computer cannot open it.
-        </p>
-      )}
+      <div className="csr-dialog-body">
+        <div className="flex min-w-0 flex-col gap-4">
+          {loopbackOnly && (
+            <p className="csr-notice">
+              This address only works on this computer. A phone or another computer cannot open it.
+            </p>
+          )}
 
-      {shape ? (
-        <svg
-          className="csr-qr" role="img" aria-label={`QR code for ${joinUrl}`}
-          viewBox={`0 0 ${shape.side} ${shape.side}`} shapeRendering="crispEdges"
-        >
-          <path d={shape.path} fill="currentColor" />
-        </svg>
-      ) : <p className="csr-notice">The QR code could not be drawn. Use the link or the room code.</p>}
+          {shape ? (
+            <svg
+              className="csr-qr" role="img" aria-label={`QR code for ${joinUrl}`}
+              viewBox={`0 0 ${shape.side} ${shape.side}`} shapeRendering="crispEdges"
+            >
+              <path d={shape.path} fill="currentColor" />
+            </svg>
+          ) : <p className="csr-notice">The QR code could not be drawn. Use the link or the room code.</p>}
 
-      <p className="text-center">
-        <span className="block type-caption text-ink-muted">Room code</span>
-        <span className="csr-code">{code}</span>
-        {codeExpiresAt ? (
-          <span className="block type-caption text-ink-muted">
-            Works until {new Date(codeExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          </span>
-        ) : null}
-      </p>
+          <p className="text-center">
+            <span className="block type-caption text-ink-muted">Room code</span>
+            <span className="csr-code">{code}</span>
+            {codeExpiresAt ? (
+              <span className="block type-caption text-ink-muted">
+                Works until {new Date(codeExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </span>
+            ) : null}
+          </p>
 
-      <div className="flex min-w-0 flex-col gap-2">
-        <label className="csr-label" htmlFor={linkId}>Join link</label>
-        <input
-          id={linkId} ref={link} className="csr-field csr-field-code" readOnly value={joinUrl}
-          onFocus={(event) => event.target.select()}
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className="csr-btn csr-btn-primary" onClick={copyLink}>Copy link</button>
-          {onRotate && <button type="button" className="csr-btn csr-btn-secondary" onClick={onRotate}>New code</button>}
+          <div className="flex min-w-0 flex-col gap-2">
+            <label className="csr-label" htmlFor={linkId}>Join link</label>
+            <input
+              id={linkId} ref={link} className="csr-field csr-field-code" readOnly value={joinUrl}
+              onFocus={(event) => event.target.select()}
+            />
+            <p role="status" className="type-caption text-ink-muted">
+              {copied === 'copied' && 'Link copied.'}
+              {copied === 'manual' && 'This browser did not allow copying. The link is selected: press Ctrl+C (Command+C on a Mac), or type it in.'}
+            </p>
+            {onRotate && <p className="type-caption text-ink-muted">A new code replaces this one. People already here stay.</p>}
+          </div>
         </div>
-        <p role="status" className="type-caption text-ink-muted">
-          {copied === 'copied' && 'Link copied.'}
-          {copied === 'manual' && 'This browser did not allow copying. The link is selected: press Ctrl+C (Command+C on a Mac), or type it in.'}
-        </p>
-        {onRotate && <p className="type-caption text-ink-muted">A new code replaces this one. People already here stay.</p>}
       </div>
-    </div>
+
+      <div className="csr-dialog-foot">
+        {onRotate && <button type="button" className="csr-btn csr-btn-secondary" onClick={onRotate}>New code</button>}
+        <button type="button" className="csr-btn csr-btn-primary ml-auto" onClick={copyLink}>
+          <Icon name="copy" /> Copy link
+        </button>
+      </div>
+    </>
   );
 }
 

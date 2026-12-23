@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
@@ -169,6 +169,40 @@ describe('StudyUpload', () => {
     show({ state: { status: 'loading', error: { message: 'Something went wrong on our side. Try again.' } } });
     expect(screen.getByText('Loading your sources…')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong on our side.');
+  });
+
+  test('returns focus to the fallback when its opener is gone', async () => {
+    function Harness() {
+      const [view, setView] = useState('closed');
+      const settings = useRef(null);
+      return (
+        <>
+          <button ref={settings} type="button" onClick={() => setView('menu')}>Room settings</button>
+          {view === 'menu' && <button type="button" onClick={() => setView('upload')}>Custom study</button>}
+          <StudyUpload
+            open={view === 'upload'} uploads={{ enabled: true, ocr: false }} state={empty} fallbackRef={settings}
+            onClose={() => setView('closed')}
+            onAddFiles={() => {}} onPaste={() => {}} onRetry={() => {}} onDelete={() => {}} onClear={() => {}}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Room settings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Custom study' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Room settings' })).toHaveFocus();
+  });
+
+  test('keeps its title and Close outside the scrolling part, and offers to clear only when there is something', () => {
+    const { unmount } = show();
+    expect(screen.getByRole('button', { name: 'Close' }).closest('.csr-dialog-head')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Paste text or code' }).closest('.csr-dialog-body')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear private sources' })).toBeNull();
+    unmount();
+    show({ state: { materials: [material()] } });
+    expect(screen.getByRole('button', { name: 'Clear private sources' }).closest('.csr-dialog-foot')).not.toBeNull();
   });
 
   test('Close returns focus to the opener', async () => {

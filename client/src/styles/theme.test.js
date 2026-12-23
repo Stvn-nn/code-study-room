@@ -51,6 +51,7 @@ describe('contrast', () => {
     ['on-primary', 'primary'], ['on-primary', 'primary-hover'], ['on-primary', 'primary-pressed'],
     ['on-primary', 'danger'], ['on-primary', 'danger-hover'], ['danger', 'diff-remove'],
     ['issue', 'surface'], ['presence', 'surface'],
+    ['ink', 'line'], ['surface', 'ink-muted'],
   ])('text %s on %s meets 4.5:1', (foreground, background) => {
     expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
   });
@@ -67,6 +68,10 @@ describe('shared classes', () => {
   test.each([
     'csr-btn', 'csr-btn-primary', 'csr-btn-secondary', 'csr-btn-quiet', 'csr-field', 'csr-label', 'csr-section',
     'csr-notice', 'csr-evidence', 'csr-dialog', 'csr-dot', 'csr-dot-active', 'csr-dot-stale', 'csr-skip',
+    'csr-btn-plain', 'csr-btn-danger', 'csr-btn-danger-soft', 'csr-btn-icon', 'csr-btn-wide', 'csr-btn-row',
+    'csr-segments', 'csr-segment', 'csr-segments-quiet', 'csr-rows', 'csr-row', 'csr-row-label', 'csr-switch',
+    'csr-tabs', 'csr-tab', 'csr-avatar', 'csr-tag', 'csr-field-code', 'csr-field-compact', 'csr-check',
+    'csr-dialog-wide', 'csr-dialog-head', 'csr-dialog-body', 'csr-dialog-foot', 'csr-compare', 'csr-summary',
   ])('.%s is defined', (name) => {
     expect(rules).toMatch(new RegExp(`\\.${name}(?![\\w-])`));
   });
@@ -78,11 +83,41 @@ describe('shared classes', () => {
     expect(rules).toMatch(/\.csr-btn:active \{[^}]*var\(--press\)/);
     expect(rules).toMatch(/min-height: var\(--hit\)/);
   });
+  test('no button or segment fades its colors, so enabling swaps label and background together', () => {
+    const fading = [...rules.matchAll(/([^{}]*\.csr-(?:btn|segment|tab)[^{}]*)\{[^{}]*?transition(?:-property)?:([^;}]*)/g)]
+      .filter(([, , value]) => /\b(?:all|color|background(?:-color)?)\b/.test(value))
+      .map(([, selector]) => selector.trim());
+    expect(fading).toEqual([]);
+    expect(rules).toMatch(/\.csr-btn \{[^}]*transition: box-shadow[^;]*transform/);
+  });
+  test('the removal check box is filled with the primary color', () => {
+    expect(rules).toMatch(/\.csr-tick > input\[type="checkbox"\] \{[^}]*appearance: none/);
+    expect(rules).toMatch(/\.csr-tick > input:checked \{[^}]*background: var\(--primary\)/);
+  });
+  test('a flush button is pulled out by exactly its padding and edge', () => {
+    expect(rules).toMatch(/\.csr-btn-quiet \{[^}]*padding-inline: var\(--s2\)/);
+    expect(rules).toMatch(/\.csr-btn-flush \{ margin-inline-start: calc\(\(var\(--s2\) \+ var\(--hairline\)\) \* -1\); \}/);
+  });
   test('motion and forced colors are handled', () => {
     expect(rules).toContain('@media (prefers-reduced-motion: reduce)');
     expect(rules).toContain('@media (forced-colors: active)');
   });
   test('a closed dialog is never forced to display', () => {
     expect(rules.match(/\.csr-dialog(?:-wide)? \{[^}]*\}/g).join()).not.toMatch(/[{;]\s*display:/);
+    // Every rule that does display a dialog is limited to an open one.
+    for (const [selector] of rules.matchAll(/\.csr-dialog(?![\w-])[^,{}]*\{[^}]*[{;]\s*display:/g)) {
+      expect(selector).toContain('[open]');
+    }
+  });
+  test('a hidden element stays hidden whatever its class displays', () => {
+    expect(rules).toMatch(/\[hidden\][^{]*\{\s*display: none !important;/);
+  });
+  test('buttons use the field radius, and only the removal launcher is a pill', () => {
+    expect(rules).toMatch(/\.csr-btn \{[^}]*border-radius: var\(--radius-field\)/);
+    const pills = [...rules.matchAll(/(\.csr-btn[\w-]*) \{[^}]*border-radius: var\(--radius-pill\)/g)].map((m) => m[1]);
+    expect(pills).toEqual(['.csr-btn-danger-soft']);
+  });
+  test('the only page breakpoints are the structural ones', () => {
+    for (const [, width] of rules.matchAll(/@media \((?:min|max)-width: ([^)]+)\)/g)) expect(['48rem', '72rem']).toContain(width);
   });
 });
