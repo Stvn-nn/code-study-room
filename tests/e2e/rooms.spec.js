@@ -1,6 +1,6 @@
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
-import { createRoom, createTest, editor, expect, joinRoom, names, people, question, writeCode } from './harness.js';
+import { createRoom, createTest, editor, expect, joinRoom, names, openJoining, people, question, writeCode } from './harness.js';
 
 const test = createTest();
 
@@ -46,6 +46,7 @@ test('an unknown code is explained and a replaced code stops working', async ({ 
   await owner.page.getByRole('button', { name: 'New code' }).click();
   await expect(owner.page.getByTestId('room-code')).not.toHaveText(code);
   const late = await person();
+  await openJoining(late.page);
   await late.page.getByRole('textbox', { name: 'Your name' }).fill('Ben');
   await late.page.getByRole('textbox', { name: 'Room code' }).fill(code);
   await late.page.getByRole('button', { name: 'Join room' }).click();

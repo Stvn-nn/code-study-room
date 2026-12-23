@@ -1,6 +1,6 @@
 // Programs that run in the learner's own browser, with no sandbox configured at all: the free setup.
 import {
-  authored, bugOf, compare, createRoom, createTest, editor, expect, feedback, joinRoom, names, run, runStatus, startSolo, submit, writeCode,
+  authored, bugOf, compare, createRoom, createTest, editor, expect, feedback, joinRoom, names, openCompare, run, runStatus, startSolo, submit, writeCode,
 } from './harness.js';
 
 const test = createTest({ env: { JUDGE0_URL: '', JUDGE0_LANGUAGE_IDS: '{}' } });
@@ -135,6 +135,7 @@ test('in a room everyone runs their own code, and other languages can still be w
   await submit(ben.page);
   await submit(owner.page);
   await expect(names(owner.page).filter({ hasText: 'Ben' })).toContainText('Submitted');
+  await openCompare(owner.page);
   await compare(owner.page).getByRole('button', { name: 'Compare with Ben' }).click();
   await expect(compare(owner.page)).toContainText('bens-java-marker');
 });

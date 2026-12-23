@@ -1,6 +1,6 @@
 import {
-  authored, compare, createRoom, createTest, editor, expect, feedback, forceSubmit, host, joinRoom, mySubmission, question, questionTitle,
-  run, setLevel, startSolo, submit, writeCode,
+  authored, closeSettings, compare, createRoom, createTest, editor, expect, feedback, forceSubmit, host, joinRoom, mySubmission, openCompare, openSettings, question, questionTitle,
+  run, setLevel, settings, startSolo, submit, writeCode,
 } from './harness.js';
 
 const test = createTest();
@@ -23,6 +23,7 @@ test('a level change gives everyone a new exercise at once and keeps drafts and 
   await expect(ben.page.getByRole('status', { name: 'Session updates' })).toContainText('Challenge');
   await expect(ben.page.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('JavaScript');
   await expect(editor(ben.page)).not.toContainText('bens first draft');
+  await ben.page.getByRole('button', { name: 'Drafts and keys' }).click();
   await ben.page.getByRole('button', { name: 'Copy into editor' }).click();
   await expect(editor(ben.page)).toContainText('bens first draft');
   expect(JSON.stringify(owner.received)).not.toContain('bens first draft');
@@ -41,6 +42,7 @@ test('rapid level changes settle on the last choice everywhere', async ({ person
   const code = await createRoom(owner);
   const ben = await person();
   await joinRoom(ben, code, 'Ben');
+  await openSettings(owner.page);
   const levels = host(owner.page).getByRole('group', { name: 'Difficulty' });
   await levels.evaluate((group) => {
     const press = (name) => [...group.querySelectorAll('button')].find((b) => b.textContent.includes(name)).click();
@@ -65,6 +67,7 @@ test('collecting and changing level at once still saves the first question', asy
     await expect(questionTitle(page)).toHaveText(title('Practice'));
     await expect(mySubmission(page)).toHaveText('Not submitted yet.');
   }
+  await openCompare(owner.page);
   await compare(owner.page).getByRole('button', { name: 'Compare with Ben' }).click();
   await expect(compare(owner.page)).toContainText('ben on the first question');
   await submit(ben.page);
@@ -75,14 +78,12 @@ test('tracing, debugging and exam sessions change the task for the room', async 
   const { page } = owner;
   await startSolo(owner);
   const configure = async (values) => {
-    await host(page).getByRole('button', { name: 'Session options' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Session options' });
-    for (const [name, value] of Object.entries(values)) {
-      if (name === 'Minutes') await dialog.getByRole('spinbutton', { name }).fill(value);
-      else await dialog.getByRole('combobox', { name }).selectOption(value);
-    }
-    await dialog.getByRole('button', { name: 'Apply' }).click();
-    await expect(dialog).toBeHidden();
+    await openSettings(page);
+    await settings(page).getByText('More session options').click();
+    for (const [name, value] of Object.entries(values)) await settings(page).getByRole('combobox', { name }).selectOption(value);
+    await settings(page).getByRole('button', { name: 'Apply' }).click();
+    await expect(settings(page).getByRole('status', { name: 'Session options status' })).toHaveText('Options applied.');
+    await closeSettings(page);
   };
 
   await configure({ Activity: 'Code tracing' });
@@ -95,10 +96,39 @@ test('tracing, debugging and exam sessions change the task for the room', async 
   await expect(question(page).getByRole('heading', { name: /Code to fix/ })).toBeVisible();
   await expect(editor(page)).toContainText('int(input())');
 
-  await configure({ Activity: 'Mock exam', Mode: 'Exam simulation', Minutes: '20' });
+  await configure({ Activity: 'Mock exam', Mode: 'Exam simulation' });
+  await openSettings(page);
+  await expect(settings(page).getByRole('switch', { name: 'Allow hints' })).toBeDisabled();
+  await settings(page).getByRole('combobox', { name: 'Timer' }).selectOption('20');
+  await closeSettings(page);
   await expect(page.getByRole('timer', { name: 'Session time' })).toContainText(/(19|20):\d\d left/);
   await writeCode(page, 'print(0)\n');
   await run(page);
   await expect(feedback(page)).toContainText('Hints are off for this session.');
   await expect(feedback(page).getByRole('button', { name: 'Show a hint' })).toHaveCount(0);
+});
+
+test('the timer and hints change at once for everyone and keep the question, its number and the drafts', async ({ person }) => {
+  const owner = await person();
+  const code = await createRoom(owner);
+  const ben = await person();
+  await joinRoom(ben, code, 'Ben');
+  await owner.page.getByRole('button', { name: 'Next question' }).click();
+  for (const { page } of [owner, ben]) await expect(question(page)).toContainText('Question 2 of 10');
+  await expect(ben.page.getByRole('button', { name: 'Next question' })).toHaveCount(0);
+  const title = await questionTitle(ben.page).innerText();
+  await writeCode(ben.page, 'print("nothing right yet")\n');
+  await run(ben.page);
+  await expect(feedback(ben.page).getByRole('button', { name: 'Show a hint' })).toBeVisible();
+
+  await openSettings(owner.page);
+  await settings(owner.page).getByRole('combobox', { name: 'Timer' }).selectOption('10');
+  await settings(owner.page).getByRole('switch', { name: 'Allow hints' }).uncheck();
+  await expect(ben.page.getByRole('timer', { name: 'Session time' })).toContainText(/(9|10):\d\d left/);
+  await expect(feedback(ben.page).getByRole('button', { name: 'Show a hint' })).toHaveCount(0);
+  await expect(question(ben.page)).toContainText('Question 2 of 10');
+  await expect(questionTitle(ben.page)).toHaveText(title);
+  await expect(editor(ben.page)).toContainText('nothing right yet');
+  await settings(owner.page).getByRole('combobox', { name: 'Timer' }).selectOption('0');
+  await expect(ben.page.getByRole('timer', { name: 'Session time' })).toHaveCount(0);
 });

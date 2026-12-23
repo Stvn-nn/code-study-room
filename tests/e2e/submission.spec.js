@@ -1,5 +1,5 @@
 import {
-  compare, createRoom, createTest, expect, forceSubmit, host, joinRoom, mySubmission, names, rawCommands, submit, whereabouts, writeCode,
+  closeSettings, compare, createRoom, createTest, expect, forceSubmit, host, joinRoom, mySubmission, names, openCompare, openSettings, rawCommands, submit, whereabouts, writeCode,
 } from './harness.js';
 
 const test = createTest();
@@ -35,10 +35,12 @@ test('approaches are shared only among people who submitted, and never before', 
 
   await writeCode(ben.page, '# bens-marker\nprint(input())\n');
   await submit(ben.page);
+  await openCompare(ben.page);
   await compare(ben.page).getByRole('button', { name: 'Compare with Ana' }).click();
   await expect(compare(ben.page)).toContainText('anas-private-marker');
   await expect(compare(ben.page)).toContainText('bens-marker');
   // Ana already submitted, so Ben's work appears for Ana without a reload.
+  await openCompare(ana.page);
   await expect(compare(ana.page).getByRole('button', { name: 'Compare with Ben' })).toBeVisible();
 
   const log = app.logs.join('\n');
@@ -51,6 +53,7 @@ test('only the host can collect, even with a hand-written request', async ({ per
   const code = await createRoom(owner);
   const ben = await person();
   await joinRoom(ben, code, 'Ben');
+  await expect(ben.page.getByRole('button', { name: 'Difficulty & room settings' })).toHaveCount(0);
   await expect(host(ben.page)).toHaveCount(0);
   const { roomId, roundId } = whereabouts(ben);
   const replies = await rawCommands(ben.page, [
@@ -99,10 +102,13 @@ test('a class submission takes current code, survives duplicates and says who is
   const again = await rawCommands(ana.page, [{ type: 'room.resume', roomId: place.roomId }, reply]);
   expect(again[1].type).toBe('ack');
 
+  await openSettings(owner.page);
   await expect(host(owner.page).getByRole('status', { name: 'Class submission' }))
     .toHaveText('Class submission finished: 3 of 4 received. Not received from Ben. They can still submit.');
+  await closeSettings(owner.page);
   await expect(names(owner.page).filter({ hasText: 'Ben' })).toContainText('Unavailable');
   await expect(mySubmission(cy.page)).toHaveText('Submitted in Python.');
+  await openCompare(owner.page);
   const list = compare(owner.page).getByRole('list', { name: 'Submitted classmates' });
   await expect(list.getByRole('button', { name: 'Compare with Ana' })).toHaveCount(1);
   await expect(list.getByRole('button', { name: 'Compare with Cy' })).toHaveCount(1);

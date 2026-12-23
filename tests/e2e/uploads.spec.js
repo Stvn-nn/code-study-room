@@ -1,4 +1,4 @@
-import { authored, createRoom, createTest, expect, host, joinRoom, question, questionTitle, setLevel, whereabouts } from './harness.js';
+import { authored, createRoom, createTest, expect, host, joinRoom, openSettings, question, questionTitle, setLevel, whereabouts } from './harness.js';
 
 const test = createTest();
 const NOTES = `1. Complete this function so that it returns the total. [host-only-marker]
@@ -14,6 +14,7 @@ test('a private question becomes four reviewed levels, and only the approved tex
   const ben = await person();
   await joinRoom(ben, code, 'Ben');
 
+  await openSettings(page);
   await host(page).getByRole('button', { name: 'Custom study' }).click();
   const dialog = page.getByRole('dialog', { name: 'Custom study' });
   await dialog.getByLabel('Add files').setInputFiles({ name: 'week-3.txt', mimeType: 'text/plain', buffer: Buffer.from(NOTES) });
@@ -57,6 +58,7 @@ test('a private question becomes four reviewed levels, and only the approved tex
   expect(await status(ben.page)).toBe(403);
   expect(await status(ben.page, 'DELETE')).toBe(403);
 
+  await openSettings(page);
   await host(page).getByRole('button', { name: 'Use the built-in questions' }).click();
   await expect(questionTitle(ben.page)).toHaveText(authored('u4.foundation').title);
 });
