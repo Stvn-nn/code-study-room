@@ -66,6 +66,19 @@ export function createSubmissionStore({ now = Date.now, maxRoomBytes = DEFAULT_R
     isUnavailable: (roomId, roundId, participantId) => peek(roomId, roundId)?.unavailable.has(participantId) ?? false,
     submitters: (roomId, roundId) => [...(peek(roomId, roundId)?.byParticipant.keys() ?? [])],
 
+    /** The same person under a new public ID. Order, content and authorship stay as they were. */
+    transfer(roomId, fromId, toId) {
+      const room = rooms.get(roomId);
+      for (const round of room?.rounds.values() ?? []) {
+        if (round.unavailable.delete(fromId)) round.unavailable.add(toId);
+        const submission = round.byParticipant.get(fromId);
+        if (!submission) continue;
+        const moved = Object.freeze({ ...submission, participantId: toId });
+        round.byParticipant = new Map([...round.byParticipant].map(([id, own]) => (id === fromId ? [toId, moved] : [id, own])));
+        room.ids.set(moved.id, moved);
+      }
+    },
+
     /** Rounds one participant submitted to, newest submission first. */
     roundsOf(roomId, participantId) {
       const rounds = [...(rooms.get(roomId)?.rounds ?? [])].filter(([, round]) => round.byParticipant.has(participantId));

@@ -78,6 +78,20 @@ test('an unavailable mark never replaces work and a late submission clears it', 
   expect(store.isUnavailable('room', 'r1', 'bo')).toBe(false);
   expect(store.submitters('room', 'r1')).toEqual(['ada', 'bo']);
 });
+test('a person under a new ID keeps their work, and the old ID opens nothing', () => {
+  store.commit(entry());
+  store.commit(bo());
+  store.commit(bo({ roundId: 'r2', submissionId: 's-bo-2' }));
+  store.markUnavailable('room', 'r2', ['ada']);
+  store.transfer('room', 'ada', 'ada-2');
+  expect(store.list('room', 'r1', 'ada-2').map((s) => [s.participantId, s.id, s.authorName])).toEqual([['ada-2', 's-ada', 'Ada'], ['bo', 's-bo', 'Bo']]);
+  expect(store.open('room', 'r1', 'bo', 's-ada')).toMatchObject({ participantId: 'ada-2', source: 'print("ada")', submittedAt: 42 });
+  expect([store.isUnavailable('room', 'r2', 'ada'), store.isUnavailable('room', 'r2', 'ada-2')]).toEqual([false, true]);
+  expect(codeOf(() => store.list('room', 'r1', 'ada'))).toBe('NOT_SUBMITTED');
+  expect(codeOf(() => store.commit(entry({ participantId: 'ada-2', submissionId: 'other' })))).toBe('ALREADY_SUBMITTED');
+  store.transfer('nowhere', 'ada-2', 'ada');
+  expect(store.size()).toBe(1);
+});
 test('deleting a room removes everything in it', () => {
   store.commit(entry());
   store.deleteRoom('room');

@@ -149,6 +149,23 @@ export function createRoomGateway({
     return participant;
   }
 
+  /**
+   * Leaving ends a membership, so whoever joins again gets a new public ID and a host command that was
+   * meant for the old one cannot reach them. It is still the same person, so their work comes along.
+   */
+  function renewId(room, participant) {
+    const old = participant.id;
+    participant.id = randomUUID();
+    room.participants.delete(old);
+    room.participants.set(participant.id, participant);
+    for (const { entries } of room.collections.values()) {
+      if (entries.has(old)) entries.set(participant.id, entries.get(old));
+      entries.delete(old);
+    }
+    submissions.transfer(room.id, old, participant.id);
+    feedback.transfer(room.id, old, participant.id);
+  }
+
   function closeRoom(room, reason, except = null) {
     if (!rooms.delete(room.id)) return;
     codes.delete(room.code);
@@ -213,6 +230,7 @@ export function createRoomGateway({
       replaced.room = null;
       replaced.participant = null;
     }
+    if (participant.left && !participant.isOwner) renewId(room, participant);
     const changed = !participant.listed || participant.connections.size === 0;
     clearTimeout(participant.graceTimer);
     participant.graceTimer = null;
@@ -536,7 +554,7 @@ export function createRoomGateway({
     if (participant.runCount >= limits.runsPerRoomLifetime) {
       throw new RoomError('RATE_LIMITED', 'You have used every run for this room. You can still edit and submit your code.');
     }
-    if ([...participant.runs.values()].filter((r) => !r.result).length >= RUNS_IN_FLIGHT || !runLimit.take(participant.id)) throw new RoomError('RATE_LIMITED');
+    if ([...participant.runs.values()].filter((r) => !r.result).length >= RUNS_IN_FLIGHT || !runLimit.take(`${room.id} ${participant.session}`)) throw new RoomError('RATE_LIMITED');
 
     const checked = round.exercise.checks === 'verified' && stdin === undefined;
     const entry = {

@@ -251,6 +251,29 @@ describe('presence', () => {
     expect(await tab.next('room.closed')).toEqual({ reason: 'left' });
     expect((await ada.send('room.leave', {}, { requestId })).type).toBe('ack');
   });
+  test('leaving ends a membership: whoever joins again has a new ID, their own work and their name', async () => {
+    const [owner, ada, bo] = await shared.room(['Ada', 'Bo']);
+    const roundId = ada.round().id;
+    const old = ada.self.participantId;
+    const { submission } = (await ada.submit('print("ada")')).result;
+    await bo.submit('print("bo")');
+    await ada.ok('room.leave');
+    const snapshot = await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    expect(snapshot.self.participantId).not.toBe(old);
+    expect(snapshot.submission.mine).toEqual({ ...submission, participantId: snapshot.self.participantId });
+    expect(snapshot.submittedRounds.map((r) => r.roundId)).toEqual([roundId]);
+    await until(() => owner.roster().activeCount === 3);
+    expect(names(owner)).toEqual(['Host', 'Bo', 'Ada']);
+    expect(stateOf(owner, ada)).toBe('submitted');
+    expect(JSON.stringify(owner.last('submission.status'))).not.toContain(old);
+    expect((await ada.submit('print("again")')).error.code).toBe('ALREADY_SUBMITTED');
+    expect((await bo.ok('peers.open', { submissionId: submission.id }, { roundId })).submission).toMatchObject({ participantId: snapshot.self.participantId, source: 'print("ada")' });
+    expect((await ada.ok('peers.list', {}, { roundId })).submissions).toHaveLength(2);
+    // The host is one person for as long as the room is open.
+    const { participantId } = owner.self;
+    await owner.ok('room.leave');
+    expect((await owner.enter('room.join', { name: 'Host', code: ada.room.code })).self.participantId).toBe(participantId);
+  });
 });
 
 describe('authorization', () => {
@@ -529,6 +552,18 @@ describe('submit for everyone', () => {
     await back.enter('room.resume', {}, { roomId: owner.room.id });
     expect((await answer(back, await back.next('submission.collect'), 'back in time')).result.submission.origin).toBe('collected');
   });
+  test('someone who left and joined again is asked again under the new ID', async () => {
+    const [owner, ada] = await patient.room(['Ada']);
+    await force(owner);
+    const { submissionId } = await ada.next('submission.collect');
+    await ada.ok('room.leave');
+    await ada.enter('room.join', { name: 'Ada', code: owner.room.code });
+    const request = await ada.next('submission.collect', (r) => r.attempt === 2);
+    expect(request.submissionId).toBe(submissionId);
+    expect((await answer(ada, request, 'back again')).result.submission).toMatchObject({ participantId: ada.self.participantId, origin: 'collected' });
+    await until(() => stateOf(owner, ada) === 'submitted');
+    expect(owner.last('submission.status').participants).toHaveLength(2);
+  });
   test('moving the editor moves the request', async () => {
     const [owner, ada] = await patient.room(['Ada']);
     const tab = await patient.client(ada.cookie);
@@ -700,6 +735,9 @@ describe('running code', () => {
     expect((await bo.run(...instant)).type).toBe('ack');
     server.clock.advance(30_000);
     expect((await ada.run(...instant)).type).toBe('ack');
+    expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
+    await ada.ok('room.leave');
+    await ada.enter('room.join', { name: 'Ada', code: ada.room.code });
     expect((await ada.run(...instant)).error.code).toBe('RATE_LIMITED');
     const capped = await start({ env: fake.env, limits: { runsPerRoomLifetime: 1 } });
     const [host] = await capped.room();
