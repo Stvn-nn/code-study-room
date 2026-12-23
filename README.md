@@ -4,7 +4,9 @@
 
 Learning to code can feel lonely. You read the example and it makes sense. Then you face an empty file, nothing works, and it seems like everyone else already gets it. Most of the time, they're stuck on something too.
 
-I made CodeStudy Room so you don't have to work through that part alone. Open a room, send your classmates the link, and work on the same question together. Everyone writes their own answer, and your classmates can't see your code until it's submitted.
+CodeStudy Room was made to help with that problem, and AI was used efficiently to help solve it. That process means explaining a problem clearly, checking what the AI gives you, and testing it before you trust it. It's one that anyone going into this field should become familiar with.
+
+You don't have to work through the hard part alone. Open a room, send your classmates the link, and work on the same question together. Everyone writes their own answer, and your classmates can't see your code until it's submitted.
 
 Getting it wrong is a normal part of this. There are no points and no grades here. When your output doesn't match, you can ask for a small hint first. If you're still stuck, you can see the idea behind it, and then get help with the exact spot in your own code. Take as many tries as you need.
 
