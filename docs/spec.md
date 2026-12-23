@@ -61,13 +61,26 @@ Status is one of: verified, verified with fixtures, blocked. Evidence names the 
 | 20 | Live AI review and generation | Backend | Manual run with credentials | blocked: no API key |
 | 21 | Python and JavaScript run in the learner's browser, with the server judging, no sandbox, no network for the program and endless loops stopped | Core, Backend | `tests/e2e/browser-run.spec.js`, `client/src/core/*Runner.test.js`, `server/src/roomGateway.test.js` | verified in Chromium. Also tried by hand-written script in Firefox and WebKit. |
 | 22 | Free hosting from `render.yaml` | Orchestrator | Manual deployment | blocked: not deployed yet. Its start command was rehearsed on one computer behind HTTPS. |
-| 23 | The host removes one or several people, who lose access in every tab and cannot come back without joining again | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/removal.spec.js` | in progress |
-| 24 | The removal dialog stays open through every removal, failure and change of the list | Features | `client/src/features/RemoveParticipants.test.jsx`, `tests/e2e/removal.spec.js` | in progress |
-| 25 | Three names, then More (N) and Show less, from the same roster | Features | `client/src/features/ParticipantRoster.test.jsx`, `tests/e2e/removal.spec.js` | in progress |
-| 26 | Apple-blue lobby, two-column workspace and room settings | Core, Features | `tests/e2e/design.spec.js` | in progress |
+| 23 | The host removes one or several people, who lose access in every tab and cannot come back without joining again | Backend, Core | `server/src/roomGateway.test.js`, `tests/e2e/removal.spec.js` | verified in Chromium, with real sockets and several browsers |
+| 24 | The removal dialog stays open through every removal, failure and change of the list | Features | `client/src/features/RemoveParticipants.test.jsx`, `tests/e2e/removal.spec.js` | verified in Chromium |
+| 25 | Three names, then More (N) and Show less, from the same roster | Features | `client/src/features/ParticipantRoster.test.jsx`, `tests/e2e/removal.spec.js` | verified in Chromium, up to 25 people |
+| 26 | Apple-blue lobby, two-column workspace and room settings | Core, Features | `tests/e2e/design.spec.js` | verified in Chromium only |
 <!-- evidence:end -->
 
 ## Verification record
+
+### Apple-blue design and participant removal, 23 December 2026
+
+The four commits below were exported to an empty folder, installed with `npm ci`, and checked with `bash scripts/verify.sh`. Everything passed: 1,267 tests in 48 files with none skipped, 36 browser tests, and all other stages.
+
+| Branch | Commit |
+| --- | --- |
+| `csr/room-foundation` | `1be3a21b6633f44c2bdc97d737748a737bacf865` |
+| `csr/room-backend` | `f6b2a19d93dcd26f394ae0a59380c0244036dc85` |
+| `csr/room-core` | `fa25ea81640231672ee8a0fceb1b757b02daa8d7` |
+| `csr/room-features` | `9921c58c567bb9481d1934d30ae0c0018861e68e` |
+
+The three specialist branches start at `6b2aa52a425494572f001b7fc6c433c7e5b28b14`. Screenshots at 390, 768 and 1440px and at 200% zoom were compared with the mockups by eye. Firefox, Safari, real phones and screen readers were not tried with this design.
 
 ### Browser runs, 22 December 2026
 
@@ -104,6 +117,7 @@ All branches start at `7f893b6430ae67d3409fe3d4cf0508af4e35bbfa`. The screenshot
 
 ## Known limits
 
+- Removal is not a ban. Someone who still has the room code can join again, so the host makes a new code first to keep them out.
 - Rooms, submissions and uploads live in the memory of one server process. A restart ends them.
 - Uploads stay off in production until document reading is isolated and the PyMuPDF license is settled. On Windows the document reader has no memory limit.
 - Preparing four AI variations can take minutes in one request, so a proxy in front of the server needs a long timeout.
