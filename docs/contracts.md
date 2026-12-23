@@ -16,12 +16,11 @@ Materials endpoints are for the room owner only and answer 403 to everyone else.
 | Method and path | Body | Reply |
 | --- | --- | --- |
 | `GET /materials` | | `MaterialsViewSchema` |
-| `POST /materials?name=` | raw bytes | 202 `MaterialSchema` with status `queued` |
-| `POST /materials/:id/reparse` | | 202 `MaterialSchema` |
+| `POST /materials` | `MaterialUploadSchema`: what the host's browser read from one file | 201 `MaterialSchema` |
 | `DELETE /materials/:id`, `DELETE /materials` | | `{ "ok": true }`. Clearing also deletes draft packs and discards AI results in flight. |
 | `GET /materials/:id/pages/:number` | | `image/jpeg` |
 | `PATCH /items/:id` | `ItemPatchSchema` | `MaterialItemSchema` |
-| `POST /items/:id/reparse` | | `MaterialItemSchema`, re-read from its own pages |
+| `POST /items/:id/reparse` | `RereadSchema`: what the browser found when it read the question's pages again | `MaterialItemSchema` |
 | `POST /items/:id/review` | `ConsentSchema` | `MaterialItemSchema` with an AI suggestion or an added reason |
 | `POST /items/:id/packs` | `PreparePackSchema` | `PackSchema` |
 | `PATCH /packs/:id` | `PackPatchSchema` | `PackSchema`. Editing a verified variant sets `checks` to `none`. |
@@ -76,6 +75,10 @@ Consequences, accepted by the project owner: a learner who inspects the traffic 
 
 **Isolation in the browser.** Programs run only in workers built from `client/src/core/pythonRunner.js` and `javascriptRunner.js`, which the build puts in `/assets/runner/`. The server gives that folder its own policy: evaluation is allowed, and requests are refused (`connect-src 'none'`). One exception remains: `import()` can ask this app's own server for an address, but the program cannot read the reply, and no such address changes anything. The page itself keeps the strict policy, so a program copied from a classmate cannot act for the learner or send anything away. The page fetches the Python files and hands them to the worker.
 
+**Reading study files.** The host's browser reads PDF, Word, PowerPoint, photos, text and code in one worker, `client/src/core/documentWorker.js`, from the same folder with the same policy, so a harmful file has no network and no session. The page hands it the library files it asks for. PDF.js reads PDF pages, Tesseract recognizes text in pictures, and `reader/document.py` in Pyodide splits the text into questions. Code in a file is read and never run. A file has 3 minutes. The file stays in the browser: the server gets page texts, small page pictures and questions, checks their size and shape, and decides what to flag. It never trusts them to be well meant. A `language` in the upload is the one to answer in, and counts only for code in a language outside `LANGUAGES`.
+
+**Languages of a question.** `exercise.languages` lists the languages a question accepts. The workspace offers only those and switches to one of them if needed. The learner's own choice is kept for the next question.
+
 **Feedback.** Levels open in order: hint, concept, repair. Skipping ahead is `PAYLOAD_INVALID`. Repeating an open level returns the same text. When hints are off the reply is `HINTS_DISABLED`. If the evidence fits no single known bug, `confident` is false and the text asks a question.
 
 **Peers.** `peers.list` and `peers.open` need the caller's own submission in that same round. Otherwise the reply is `NOT_SUBMITTED`. `peers.available` goes only to participants who submitted in that round.
@@ -121,7 +124,7 @@ Actions: `create({ name, solo, unitId, level })`, `join({ name, code })`, `leave
 
 `removeParticipants` allows one request at a time and applies the roster from the ack if it is newer. It resolves with `{ removed, unavailable, roster }`. If no answer arrives in time it rejects, and the host sees who is still there from the roster. On `room.closed { reason: 'removed' }` or a `REMOVED` refusal the client forgets the room without clearing its drafts, shows the `REMOVED` message as `notice`, and opens a fresh connection for the lobby. It never resumes that room by itself.
 
-`createMaterialsClient({ fetchImpl })` state is `{ status: 'idle'|'loading'|'ready'|'error', uploads: [{ id, name, status: 'waiting'|'sending'|'failed', error }], materials, packs, error }`. Actions are the names used in `App.jsx`. `retry(id)` takes a failed upload ID, which sends the file again, or the ID of a material that failed to be read, which reads it again. It polls only while a material is queued or being read. `setRoom(null)` clears everything.
+`createMaterialsClient({ fetchImpl, openReader })` state is `{ status: 'idle'|'loading'|'ready'|'error', uploads: [{ id, name, status: 'waiting'|'reading'|'sending'|'failed', error }], materials, packs, error }`. Actions are the names used in `App.jsx`. `addFiles(files, { language })` reads and sends one file at a time. `retry(id)` takes a failed upload ID. `reparseItem(id)` reads the question's pages again in the other of two ways: by the text of the file, or by recognizing its picture. It never polls. `setRoom(null)` clears everything.
 
 ## Shared class names
 
@@ -163,11 +166,12 @@ Browser tests find elements by these names. Sentence case, exact text.
 | ParticipantRoster | region "Participants" with that heading; text "3 active" with the dot directly to its left; list "Participant names"; button "More (2)" or "Show less"; button "Remove" for the host |
 | RemoveParticipants | dialog "Remove participants" described by "Select people to remove from this room."; list "People you can remove" with one check box per person, named by the display name; buttons "Done", "Remove (2)" and "Close"; status "Removal status"; text "No other participants in this room" |
 | RoomSettings | dialog "Room settings"; buttons "Close", "Done"; text "Changes sync live" |
-| OwnerControls | region "Host controls" inside Room settings; group "Difficulty" with one toggle button per level; buttons "Submit for everyone", "Custom study"; status "Class submission" |
+| OwnerControls | region "Host controls" inside Room settings; group "Difficulty" with one toggle button per level; buttons "Submit for everyone" and, when uploads are on, "Custom study"; status "Class submission" |
 | PeerDiffViewer | region "Compare approaches"; combo box "Question" when several rounds exist; list "Submitted classmates" with buttons "Compare with NAME", "Previous difference", "Next difference" |
 | Confirmations | "Submit for everyone" asks "Collect now" or "Cancel"; "Delete set" asks "Confirm delete" or "Keep set"; "Copy into editor" may ask "Replace code" or "Keep my code" |
 | Also | combo box "Published sets" with "Use this set"; button "Use the built-in questions"; group "Another room" with "Leave and join CODE" and "Stay here" |
 | QrJoinModal | dialog "Join this room"; image "QR code for JOIN_URL"; text box "Join link"; buttons "Copy link", "New code", "Close" |
 | SessionBuilder | combo box "Timer" ("Off", minutes, "Custom…" that opens number field "Minutes" with button "Set timer"); switch "Allow hints"; disclosure "More session options" with combo boxes "Mode", "Activity", "Question pool", number field "Questions", check box "Random order" and button "Apply"; status "Session options status" |
 | StudyUpload | dialog "Custom study"; file input "Add files"; text box "Paste text or code"; buttons "Add text", "Clear private sources", "Close"; list "Sources" |
+| LanguageChoice | dialog "Choose a language" over StudyUpload; one radio button per language in the group "Language for answers"; buttons "Use Python", "Leave it out" or "Leave them out", "Close" |
 | MaterialReview | list "Extracted questions"; region "Review question"; text box "Question text"; buttons "Accept suggestion", "Reject suggestion", "Restore original", "Exclude", "Read again", "Prepare four levels"; combo boxes "Concept", "Source level", "Practice type"; check box "I reviewed all four questions"; button "Share with room" |

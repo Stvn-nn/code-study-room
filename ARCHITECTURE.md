@@ -26,6 +26,7 @@ code-study-room/
 │   │   │   ├── PeerDiffViewer.jsx # Side-by-side post-submission code comparison (Monaco diff editor)
 │   │   │   ├── RoomLobby.jsx # Solo session launcher and join-code entry
 │   │   │   ├── OwnerControls.jsx # Host controls, including submitting for everyone
+│   │   │   ├── documentWorker.js, reader/ # Read the host's files (PDF, photos, code and more) in the host's own browser
 │   │   │   ├── browserRunner.js # Runs Python and JavaScript in the student's own browser
 │   │   │   ├── draftArchive.js # Private drafts, kept only in this browser
 │   │   │   └── wsClient.js # WebSocket client with reconnection and backoff logic
@@ -36,6 +37,7 @@ code-study-room/
 │   │   │   ├── RoomSettings.jsx # Difficulty, unit, timer and hints for the room
 │   │   │   ├── QrJoinModal.jsx # Join link, room code and scannable QR code
 │   │   │   ├── FeedbackPanel.jsx # Displays three-level diagnostic feedback (no points)
+│   │   │   ├── LanguageChoice.jsx # Asks which language to answer in, for code nobody can type here
 │   │   │   └── StudyUpload.jsx, MaterialReview.jsx, PackEditor.jsx # The host's own study material
 │   │   ├── styles/
 │   │   │   └── theme.css # Visual styling
@@ -50,7 +52,7 @@ code-study-room/
 │   │   ├── codeRunner.js # Client for an optional hosted sandbox (Judge0-compatible)
 │   │   ├── feedbackEngine.js # Three-stage pipeline: diagnosis, concept retrieval, feedback
 │   │   ├── submissionStore.js # Tracks submissions, diagnostic summaries, and peer review access
-│   │   └── materials/ # Reads and checks the host's own study material
+│   │   └── materials/ # Checks the host's own study material and prepares questions from it
 │   └── package.json
 └── tests/ # Contract tests, browser tests and test data
 ```

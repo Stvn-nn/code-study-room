@@ -1,6 +1,6 @@
 # Contributor setup
 
-Students need only a browser. Contributors need Node 22.22+, 24.15+ or 26, Python 3.12, and Bash (Git Bash on Windows).
+Students need only a browser. Contributors need Node 22.22+, 24.15+ or 26, and Bash (Git Bash on Windows). Python 3.12 is needed only for the tests, which make sample documents and run programs with it.
 
 ```bash
 npm ci
@@ -23,6 +23,8 @@ npm run dev                       # client on http://localhost:5173, server on 4
 ## Running code
 
 Python and JavaScript run in the learner's own browser and need no setup. The Python runtime is Pyodide, which is CPython built for browsers. How this works and how it is isolated is in [contracts.md](contracts.md). Set `BROWSER_RUN=off` to turn it off.
+
+TypeScript, Go, Ruby, PHP, Kotlin, Swift and Rust are for writing and comparing only. To add a language, start in `shared/src/constants.js`, `languages.js` and `starters.js`, then add its logo to `client/public/languages/`.
 
 Java, C, C++ and C# need a hosted sandbox. Those services usually charge for every check, and one run makes 4 to 9 checks. A language you list for the sandbox runs there instead of in the browser, so list Python or JavaScript only if private test inputs must stay on the server.
 

@@ -25,8 +25,8 @@ The layout is in [ARCHITECTURE.md](../ARCHITECTURE.md). This page lists what was
 3. Each participant has one frozen submission per round. They may keep running code.
 4. Drafts never leave the browser for safekeeping. On a class submission, anyone who does not answer is marked unavailable and may submit late.
 5. Rooms live in memory for up to four hours in one server process. A restart ends them.
-6. Uploads are off in production until document workers are isolated and the PyMuPDF license (AGPL or commercial) is settled.
-7. Python and JavaScript run in the learner's own browser, because students and their host cannot pay for a sandbox. Approved on 22 December 2026. It replaces the earlier rule that all code runs in a hosted sandbox and that private test inputs never reach a browser. The server still compares results and diagnoses, and learner code still never runs on the app host. Java, C, C++ and C# need a Judge0-compatible sandbox, and without one the app says they cannot run.
+6. The host's own browser reads uploaded files. Approved on 23 December 2026. It replaces the reader on the server, which needed Python packages with an unsuitable license (PyMuPDF, AGPL or commercial) and kept uploads off online. The server gets only pages and questions, and uploads are on unless `UPLOADS_ENABLED=false`.
+7. Python and JavaScript run in the learner's own browser, because students and their host cannot pay for a sandbox. Approved on 22 December 2026. It replaces the earlier rule that all code runs in a hosted sandbox and that private test inputs never reach a browser. The server still compares results and diagnoses, and learner code still never runs on the app host. Java, C, C++ and C# need a Judge0-compatible sandbox, and without one the app says they cannot run. TypeScript, Go, Ruby, PHP, Kotlin, Swift and Rust can be written, submitted and compared, and never run.
 8. The Apple-blue design replaces the Capri tokens, the pill buttons and the right-hand column. Approved on 23 December 2026.
 9. The host can remove people. Removal is not a ban, and earlier submissions stay. Approved on 23 December 2026.
 10. Tailwind v4 replaces plain CSS, as the project rule requires. Only approved tokens are exposed.
@@ -52,11 +52,11 @@ Status is one of: verified, verified with fixtures, blocked. Evidence names the 
 | 12 | Sandbox outages are separate from learner difficulty | Backend | `server/src/codeRunner.test.js`, `tests/e2e/solo.spec.js` | verified with fixtures: fake sandbox |
 | 13 | The host's level change replaces the exercise for everyone at once | All | `tests/e2e/session.spec.js` | verified |
 | 14 | Drafts survive level changes, reloads and are restored as a copy | Core | `client/src/core/draftArchive.test.js`, `tests/e2e/session.spec.js` | verified |
-| 15 | Upload, review, prepare four levels and share only approved text | Backend, Features | `server/src/materials/*.test.js`, `tests/e2e/uploads.spec.js` | verified with fixtures: test documents. Text recognition in images was not run, because Tesseract is not installed. |
+| 15 | Upload, review, prepare four levels and share only approved text | All | `client/src/core/reader/documentReader.test.js`, `server/src/materials/*.test.js`, `tests/e2e/uploads.spec.js`, `tests/e2e/files.spec.js` | verified with test documents and the real reading engines, in Chromium |
 | 16 | AI review and variations need consent and fail closed | Backend | `server/src/materials/problemGenerator.test.js` | verified with fixtures: scripted AI replies |
 | 17 | Tracing, debugging, concept, challenge and mock exam formats | Backend, Core | `server/src/sessionEngine.test.js`, `tests/e2e/session.spec.js` | verified with fixtures: fake sandbox |
 | 18 | Works at 390, 768 and 1440px, 200% zoom, keyboard only and reduced motion | Core, Features | `tests/e2e/design.spec.js` | verified in Chromium only |
-| 19 | Live execution in six languages on a real sandbox | Backend | Manual run with credentials | blocked: no sandbox credentials |
+| 19 | Live execution in the six languages a sandbox can run on a real sandbox | Backend | Manual run with credentials | blocked: no sandbox credentials |
 | 20 | Live AI review and generation | Backend | Manual run with credentials | blocked: no API key |
 | 21 | Python and JavaScript run in the learner's browser, with the server judging, no sandbox, no network for the program and endless loops stopped | Core, Backend | `tests/e2e/browser-run.spec.js`, `client/src/core/*Runner.test.js`, `server/src/roomGateway.test.js` | verified in Chromium. Also tried by hand-written script in Firefox and WebKit. |
 | 22 | Free hosting from `render.yaml` | Orchestrator | Manual deployment | blocked: not deployed yet. Its start command was rehearsed on one computer behind HTTPS. |
@@ -118,7 +118,11 @@ All branches start at `7f893b6430ae67d3409fe3d4cf0508af4e35bbfa`. The screenshot
 
 - Removal is not a ban. Someone who still has the room code can join again, so the host makes a new code first to keep them out.
 - Rooms, submissions and uploads live in the memory of one server process. A restart ends them.
-- Uploads stay off in production until document reading is isolated and the PyMuPDF license is settled. On Windows the document reader has no memory limit.
+- Reading the first file downloads about 7 to 11 MB, depending on its type. The browser keeps it after that. An older phone may run out of memory on a long scan.
+- Text recognition knows English only and can mistake symbols, such as 0 and O. Handwriting is not supported. Every recognized question is flagged for the host.
+- Code is never translated. For a file in a language nobody can type here, the host chooses the language for answers and edits the question.
+- After a reload, a question cannot be read again from its page until the host adds the file again.
+- The redesigned menus need Chrome or Edge 135, or Safari 27. Other browsers show their own plain menus, which work the same.
 - Preparing four AI variations can take minutes in one request, so a proxy in front of the server needs a long timeout.
 - Rules in an uploaded question are found by text patterns. The host should check the Restrictions field before sharing.
 - If the connection drops before the editor has loaded, a plain text box appears until the page is reloaded.
