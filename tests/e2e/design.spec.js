@@ -67,6 +67,8 @@ for (const { label, ...context } of SIZES) {
       await count.click();
     }
     await expect(people(page).getByText('2 active')).toBeInViewport();
+    // At most two rows of controls, so a phone still shows the question.
+    expect((await page.getByRole('banner').boundingBox()).height).toBeLessThanOrEqual(110);
     await crowd(app, code, ['Jordan', 'Alex']);
     await expect(names(page)).toHaveCount(3);
     await people(page).getByRole('button', { name: 'More (1)' }).click();

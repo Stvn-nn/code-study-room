@@ -51,7 +51,7 @@ function RoomCode({ code, onBlocked }) {
   };
   return (
     <span className="flex items-center gap-1">
-      <span className="text-ink-muted">Room code <strong className="type-label text-ink" data-testid="room-code">{code}</strong></span>
+      <span className="text-ink-muted"><span className="hidden md:inline">Room code</span><span className="md:hidden">Code</span> <strong className="type-label text-ink" data-testid="room-code">{code}</strong></span>
       <button type="button" className="csr-btn csr-btn-icon" aria-label="Copy room code" onClick={copy}>
         <Icon name={copied === code ? 'check' : 'copy'} />
       </button>

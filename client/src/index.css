@@ -94,6 +94,14 @@
   .csr-mark > .csr-icon { inline-size: var(--s8); block-size: var(--s8); }
   .csr-header-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
   .csr-divided { padding-inline-start: var(--s4); border-inline-start: var(--hairline) solid var(--line); }
+  /* Two short rows on a phone, so the question is on the first screen. */
+  @media (width < 48rem) {
+    .csr-header { gap: var(--s0) var(--s2); }
+    .csr-header-group { gap: var(--s0) var(--s2); }
+    .csr-divided { padding-inline-start: var(--s1); border-inline-start: 0; }
+    .csr-header .csr-btn { padding-inline: var(--s1); }
+    .csr-mark > .csr-icon { inline-size: var(--s6); block-size: var(--s6); }
+  }
   .csr-icon { flex: none; inline-size: var(--s5); block-size: var(--s5); }
   .csr-main { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; }
   .csr-main:focus { outline: none; }
